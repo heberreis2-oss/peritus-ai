@@ -3,7 +3,7 @@ import Link from "next/link";
 const menuItems = [
   { label: "Dashboard", href: "/" },
   { label: "Nova Avaliação", href: "/avaliacoes/new" },
-  { label: "Clientes", href: "#" },
+  { label: "Clientes", href: "/clientes" },
   { label: "Imóveis", href: "#" },
   { label: "Avaliações", href: "#" },
   { label: "Pesquisa de Mercado", href: "#" },
