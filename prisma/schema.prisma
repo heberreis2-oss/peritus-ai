@@ -1,0 +1,298 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TipoPessoa {
+  FISICA
+  JURIDICA
+}
+
+enum StatusCadastro {
+  ATIVO
+  INATIVO
+}
+
+enum TipoImovel {
+  APARTAMENTO
+  CASA
+  TERRENO
+  SALA_COMERCIAL
+  LOJA
+  GALPAO
+  PREDIO
+  RURAL
+  OUTRO
+}
+
+enum FinalidadeAvaliacao {
+  COMPRA_VENDA
+  LOCACAO
+  FINANCIAMENTO
+  GARANTIA
+  JUDICIAL
+  INVENTARIO
+  DESAPROPRIACAO
+  OUTRA
+}
+
+enum StatusAvaliacao {
+  RASCUNHO
+  EM_ANDAMENTO
+  EM_REVISAO
+  CONCLUIDA
+  CANCELADA
+}
+
+enum StatusPesquisa {
+  RASCUNHO
+  EM_ANDAMENTO
+  CONCLUIDA
+  CANCELADA
+}
+
+enum StatusLaudo {
+  RASCUNHO
+  EM_ELABORACAO
+  REVISAO
+  CONCLUIDO
+  CANCELADO
+}
+
+enum TipoMovimentacao {
+  RECEITA
+  DESPESA
+}
+
+enum StatusFinanceiro {
+  PENDENTE
+  PAGO
+  ATRASADO
+  CANCELADO
+}
+
+model Cliente {
+  id           String         @id @default(cuid())
+  codigo       String         @unique
+  tipoPessoa   TipoPessoa     @default(FISICA)
+  nome         String
+  cpfCnpj      String?        @unique
+  rg           String?
+  email        String?
+  telefone     String?
+  celular      String?
+  cep          String?
+  logradouro   String?
+  numero       String?
+  complemento  String?
+  bairro       String?
+  cidade       String?
+  estado       String?
+  observacoes  String?
+  status       StatusCadastro @default(ATIVO)
+  criadoEm     DateTime       @default(now())
+  atualizadoEm DateTime       @updatedAt
+
+  imoveis       Imovel[]
+  avaliacoes    Avaliacao[]
+  laudos        Laudo[]
+  movimentacoes MovimentacaoFinanceira[]
+
+  @@index([nome])
+  @@index([cidade])
+}
+
+model Imovel {
+  id        String   @id @default(cuid())
+  codigo    String   @unique
+  clienteId String?
+  cliente   Cliente? @relation(fields: [clienteId], references: [id], onDelete: SetNull)
+
+  titulo      String
+  tipo        TipoImovel
+  finalidade  String?
+  cep         String?
+  logradouro  String?
+  numero      String?
+  complemento String?
+  bairro      String?
+  cidade      String?
+  estado      String?
+  latitude    Decimal?   @db.Decimal(10, 7)
+  longitude   Decimal?   @db.Decimal(10, 7)
+
+  areaTerreno       Decimal?       @db.Decimal(12, 2)
+  areaConstruida    Decimal?       @db.Decimal(12, 2)
+  areaPrivativa     Decimal?       @db.Decimal(12, 2)
+  quartos           Int?
+  suites            Int?
+  banheiros         Int?
+  vagas             Int?
+  anoConstrucao     Int?
+  padraoConstrutivo String?
+  conservacao       String?
+  descricao         String?
+  observacoes       String?
+  status            StatusCadastro @default(ATIVO)
+  criadoEm          DateTime       @default(now())
+  atualizadoEm      DateTime       @updatedAt
+
+  avaliacoes Avaliacao[]
+  laudos     Laudo[]
+
+  @@index([clienteId])
+  @@index([cidade, bairro])
+  @@index([tipo])
+}
+
+model Avaliacao {
+  id        String   @id @default(cuid())
+  codigo    String   @unique
+  clienteId String?
+  cliente   Cliente? @relation(fields: [clienteId], references: [id], onDelete: SetNull)
+  imovelId  String?
+  imovel    Imovel?  @relation(fields: [imovelId], references: [id], onDelete: SetNull)
+
+  titulo               String
+  finalidade           FinalidadeAvaliacao
+  dataVistoria         DateTime?
+  dataReferencia       DateTime?
+  valorAvaliado        Decimal?            @db.Decimal(15, 2)
+  valorMetroQuadrado   Decimal?            @db.Decimal(15, 2)
+  metodoAvaliacao      String?
+  grauFundamentacao    String?
+  grauPrecisao         String?
+  responsavelTecnico   String?
+  registroProfissional String?
+  observacoes          String?
+  status               StatusAvaliacao     @default(RASCUNHO)
+  criadoEm             DateTime            @default(now())
+  atualizadoEm         DateTime            @updatedAt
+
+  pesquisas PesquisaMercado[]
+  laudos    Laudo[]
+
+  @@index([clienteId])
+  @@index([imovelId])
+  @@index([status])
+}
+
+model PesquisaMercado {
+  id          String     @id @default(cuid())
+  codigo      String     @unique
+  avaliacaoId String?
+  avaliacao   Avaliacao? @relation(fields: [avaliacaoId], references: [id], onDelete: SetNull)
+
+  titulo             String
+  finalidade         FinalidadeAvaliacao?
+  cidade             String?
+  estado             String?
+  bairroRegiao       String?
+  tipologia          TipoImovel?
+  areaMinima         Decimal?             @db.Decimal(12, 2)
+  areaMaxima         Decimal?             @db.Decimal(12, 2)
+  valorMinimo        Decimal?             @db.Decimal(15, 2)
+  valorMaximo        Decimal?             @db.Decimal(15, 2)
+  quantidadeAmostras Int?
+  dataPesquisa       DateTime?
+  observacoes        String?
+  status             StatusPesquisa       @default(RASCUNHO)
+  criadoEm           DateTime             @default(now())
+  atualizadoEm       DateTime             @updatedAt
+
+  amostras AmostraMercado[]
+
+  @@index([avaliacaoId])
+  @@index([cidade, bairroRegiao])
+  @@index([status])
+}
+
+model AmostraMercado {
+  id         String          @id @default(cuid())
+  pesquisaId String
+  pesquisa   PesquisaMercado @relation(fields: [pesquisaId], references: [id], onDelete: Cascade)
+
+  fonte              String?
+  endereco           String?
+  bairro             String?
+  cidade             String?
+  estado             String?
+  tipoImovel         TipoImovel?
+  area               Decimal?    @db.Decimal(12, 2)
+  valorOferta        Decimal?    @db.Decimal(15, 2)
+  valorMetroQuadrado Decimal?    @db.Decimal(15, 2)
+  fatorOferta        Decimal?    @db.Decimal(8, 4)
+  valorHomogeneizado Decimal?    @db.Decimal(15, 2)
+  link               String?
+  telefoneContato    String?
+  observacoes        String?
+  criadoEm           DateTime    @default(now())
+  atualizadoEm       DateTime    @updatedAt
+
+  @@index([pesquisaId])
+  @@index([cidade, bairro])
+}
+
+model Laudo {
+  id          String     @id @default(cuid())
+  codigo      String     @unique
+  clienteId   String?
+  cliente     Cliente?   @relation(fields: [clienteId], references: [id], onDelete: SetNull)
+  imovelId    String?
+  imovel      Imovel?    @relation(fields: [imovelId], references: [id], onDelete: SetNull)
+  avaliacaoId String?
+  avaliacao   Avaliacao? @relation(fields: [avaliacaoId], references: [id], onDelete: SetNull)
+
+  titulo               String
+  tipo                 String
+  finalidade           FinalidadeAvaliacao?
+  dataEmissao          DateTime?
+  valorAvaliado        Decimal?             @db.Decimal(15, 2)
+  metodoAvaliacao      String?
+  grauFundamentacao    String?
+  responsavelTecnico   String?
+  registroProfissional String?
+  descricaoImovel      String?
+  conclusao            String?
+  observacoes          String?
+  arquivoUrl           String?
+  status               StatusLaudo          @default(RASCUNHO)
+  criadoEm             DateTime             @default(now())
+  atualizadoEm         DateTime             @updatedAt
+
+  @@index([clienteId])
+  @@index([imovelId])
+  @@index([avaliacaoId])
+  @@index([status])
+}
+
+model MovimentacaoFinanceira {
+  id        String   @id @default(cuid())
+  codigo    String   @unique
+  clienteId String?
+  cliente   Cliente? @relation(fields: [clienteId], references: [id], onDelete: SetNull)
+
+  tipo              TipoMovimentacao
+  descricao         String
+  categoria         String?
+  valor             Decimal          @db.Decimal(15, 2)
+  dataVencimento    DateTime
+  dataPagamento     DateTime?
+  clienteFornecedor String?
+  formaPagamento    String?
+  numeroDocumento   String?
+  centroCusto       String?
+  observacoes       String?
+  status            StatusFinanceiro @default(PENDENTE)
+  criadoEm          DateTime         @default(now())
+  atualizadoEm      DateTime         @updatedAt
+
+  @@index([clienteId])
+  @@index([tipo])
+  @@index([status])
+  @@index([dataVencimento])
+}

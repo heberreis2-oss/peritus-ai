@@ -1,9 +1,23 @@
 "use client";
 
 import SearchInput from "@/components/ui/SearchInput";
-import { clientesMock, type Cliente, type ClienteTipo } from "@/data/clientes";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+
+export type ClienteTipo = "Pessoa Física" | "Pessoa Jurídica";
+
+export type ClienteListItem = {
+  id: string;
+  nome: string;
+  cpfCnpj: string;
+  telefone: string;
+  cidade: string;
+  tipo: ClienteTipo;
+};
+
+type ClientesListProps = {
+  clientes: ClienteListItem[];
+};
 
 const tipoStyles: Record<ClienteTipo, string> = {
   "Pessoa Física": "bg-blue-100 text-blue-700",
@@ -48,26 +62,67 @@ function ViewIcon() {
   );
 }
 
-function filterClientes(clientes: Cliente[], query: string): Cliente[] {
-  const term = query.trim().toLowerCase();
-  if (!term) return clientes;
-
-  return clientes.filter(
-    (cliente) =>
-      cliente.nome.toLowerCase().includes(term) ||
-      cliente.cpfCnpj.includes(term) ||
-      cliente.telefone.includes(term) ||
-      cliente.cidade.toLowerCase().includes(term) ||
-      cliente.tipo.toLowerCase().includes(term),
-  );
+function somenteNumeros(valor: string) {
+  return valor.replace(/\D/g, "");
 }
 
-export default function ClientesList() {
+function formatarCpfCnpj(valor: string) {
+  const numeros = somenteNumeros(valor);
+
+  if (numeros.length === 11) {
+    return numeros.replace(
+      /^(\d{3})(\d{3})(\d{3})(\d{2})$/,
+      "$1.$2.$3-$4",
+    );
+  }
+
+  if (numeros.length === 14) {
+    return numeros.replace(
+      /^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,
+      "$1.$2.$3/$4-$5",
+    );
+  }
+
+  return valor || "Não informado";
+}
+
+function filterClientes(
+  clientes: ClienteListItem[],
+  query: string,
+): ClienteListItem[] {
+  const termo = query.trim().toLowerCase();
+  const termoNumerico = somenteNumeros(query);
+
+  if (!termo) {
+    return clientes;
+  }
+
+  return clientes.filter((cliente) => {
+    const cpfCnpjNumerico = somenteNumeros(cliente.cpfCnpj);
+    const telefoneNumerico = somenteNumeros(cliente.telefone);
+
+    return (
+      cliente.nome.toLowerCase().includes(termo) ||
+      cliente.cpfCnpj.toLowerCase().includes(termo) ||
+      cliente.telefone.toLowerCase().includes(termo) ||
+      cliente.cidade.toLowerCase().includes(termo) ||
+      cliente.tipo.toLowerCase().includes(termo) ||
+      (termoNumerico.length > 0 &&
+        cpfCnpjNumerico.includes(termoNumerico)) ||
+      (termoNumerico.length > 0 &&
+        telefoneNumerico.includes(termoNumerico))
+    );
+  });
+}
+
+export default function ClientesList({
+  clientes,
+}: ClientesListProps) {
   const [search, setSearch] = useState("");
 
   const filteredClientes = useMemo(
-    () => filterClientes(clientesMock, search),
-    [search],
+    () => filterClientes(clientes, search),
+    [clientes, search],
   );
 
   return (
@@ -101,6 +156,7 @@ export default function ClientesList() {
                 <th className="px-5 py-3 font-semibold">Ações</th>
               </tr>
             </thead>
+
             <tbody className="divide-y divide-slate-100">
               {filteredClientes.length === 0 ? (
                 <tr>
@@ -108,7 +164,9 @@ export default function ClientesList() {
                     colSpan={6}
                     className="px-5 py-8 text-center text-slate-500"
                   >
-                    Nenhum cliente encontrado.
+                    {clientes.length === 0
+                      ? "Nenhum cliente cadastrado."
+                      : "Nenhum cliente encontrado."}
                   </td>
                 </tr>
               ) : (
@@ -120,35 +178,45 @@ export default function ClientesList() {
                     <td className="px-5 py-4 font-medium text-slate-900">
                       {cliente.nome}
                     </td>
+
                     <td className="px-5 py-4 text-slate-600">
-                      {cliente.cpfCnpj}
+                      {formatarCpfCnpj(cliente.cpfCnpj)}
                     </td>
+
                     <td className="px-5 py-4 text-slate-600">
-                      {cliente.telefone}
+                      {cliente.telefone || "Não informado"}
                     </td>
+
                     <td className="px-5 py-4 text-slate-600">
-                      {cliente.cidade}
+                      {cliente.cidade || "Não informada"}
                     </td>
+
                     <td className="px-5 py-4">
                       <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${tipoStyles[cliente.tipo]}`}
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                          tipoStyles[cliente.tipo]
+                        }`}
                       >
                         {cliente.tipo}
                       </span>
                     </td>
+
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-blue-600"
                           aria-label={`Visualizar ${cliente.nome}`}
+                          title="Visualizar cliente"
                         >
                           <ViewIcon />
                         </button>
+
                         <button
                           type="button"
                           className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-blue-600"
                           aria-label={`Editar ${cliente.nome}`}
+                          title="Editar cliente"
                         >
                           <EditIcon />
                         </button>
