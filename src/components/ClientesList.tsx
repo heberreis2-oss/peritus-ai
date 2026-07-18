@@ -203,23 +203,23 @@ export default function ClientesList({
 
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-2">
-                        <button
-                          type="button"
+                        <Link
+                          href={`/clientes/${cliente.id}`}
                           className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-blue-600"
                           aria-label={`Visualizar ${cliente.nome}`}
                           title="Visualizar cliente"
                         >
                           <ViewIcon />
-                        </button>
+                        </Link>
 
-                        <button
-                          type="button"
+                        <Link
+                          href={`/clientes/${cliente.id}/editar`}
                           className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-blue-600"
                           aria-label={`Editar ${cliente.nome}`}
                           title="Editar cliente"
                         >
                           <EditIcon />
-                        </button>
+                        </Link>
                       </div>
                     </td>
                   </tr>

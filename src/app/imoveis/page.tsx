@@ -1,70 +1,320 @@
 import AppLayout from "@/components/AppLayout";
+import {
+  obterLabelStatusImovel,
+  obterLabelTipoImovel,
+} from "@/data/imoveis";
+import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 
-export default function ImoveisPage() {
+type ImoveisPageProps = {
+  searchParams: Promise<{
+    q?: string;
+  }>;
+};
+
+function montarEndereco(imovel: {
+  logradouro: string | null;
+  numero: string | null;
+  bairro: string | null;
+}) {
+  const ruaNumero = [
+    imovel.logradouro,
+    imovel.numero,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  const partes = [ruaNumero, imovel.bairro].filter(Boolean);
+
+  if (partes.length === 0) {
+    return "Endereço não informado";
+  }
+
+  return partes.join(" - ");
+}
+
+export default async function ImoveisPage({
+  searchParams,
+}: ImoveisPageProps) {
+  const parametros = await searchParams;
+  const pesquisa = parametros.q?.trim() ?? "";
+
+  const imoveis = await prisma.imovel.findMany({
+    where: pesquisa
+      ? {
+          OR: [
+            {
+              codigo: {
+                contains: pesquisa,
+                mode: "insensitive",
+              },
+            },
+            {
+              titulo: {
+                contains: pesquisa,
+                mode: "insensitive",
+              },
+            },
+            {
+              logradouro: {
+                contains: pesquisa,
+                mode: "insensitive",
+              },
+            },
+            {
+              bairro: {
+                contains: pesquisa,
+                mode: "insensitive",
+              },
+            },
+            {
+              cidade: {
+                contains: pesquisa,
+                mode: "insensitive",
+              },
+            },
+            {
+              cliente: {
+                nome: {
+                  contains: pesquisa,
+                  mode: "insensitive",
+                },
+              },
+            },
+          ],
+        }
+      : undefined,
+    select: {
+      id: true,
+      codigo: true,
+      titulo: true,
+      tipo: true,
+      logradouro: true,
+      numero: true,
+      bairro: true,
+      cidade: true,
+      estado: true,
+      status: true,
+      cliente: {
+        select: {
+          nome: true,
+        },
+      },
+    },
+    orderBy: {
+      criadoEm: "desc",
+    },
+  });
+
   return (
     <AppLayout
       title="Imóveis"
       subtitle="Gerencie todos os imóveis cadastrados"
       activeItem="Imóveis"
     >
-      <div className="flex items-center justify-between mb-6">
+      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <Link
           href="/imoveis/novo"
-          className="rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 transition"
+          className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white transition hover:bg-blue-700"
         >
           + Novo Imóvel
         </Link>
 
-        <input
-          type="text"
-          placeholder="Pesquisar imóveis..."
-          className="w-80 rounded-lg border border-slate-300 px-4 py-2"
-        />
+        <form
+          method="GET"
+          className="flex w-full gap-2 lg:w-auto"
+        >
+          <input
+            type="search"
+            name="q"
+            defaultValue={pesquisa}
+            placeholder="Código, título, cidade ou cliente..."
+            className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 lg:w-80"
+          />
+
+          <button
+            type="submit"
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 font-medium text-slate-700 transition hover:bg-slate-50"
+          >
+            Pesquisar
+          </button>
+
+          {pesquisa && (
+            <Link
+              href="/imoveis"
+              className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              Limpar
+            </Link>
+          )}
+        </form>
       </div>
 
-      <div className="rounded-xl border bg-white overflow-hidden">
-        <table className="w-full">
-          <thead className="bg-slate-100">
-            <tr>
-              <th className="p-4 text-left">Código</th>
-              <th className="p-4 text-left">Tipo</th>
-              <th className="p-4 text-left">Endereço</th>
-              <th className="p-4 text-left">Cidade</th>
-              <th className="p-4 text-left">Situação</th>
-              <th className="p-4 text-center">Ações</th>
-            </tr>
-          </thead>
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        {imoveis.length === 0 ? (
+          <div className="px-6 py-16 text-center">
+            <h2 className="text-lg font-semibold text-slate-900">
+              {pesquisa
+                ? "Nenhum imóvel encontrado"
+                : "Nenhum imóvel cadastrado"}
+            </h2>
 
-          <tbody>
-            <tr className="border-t">
-              <td className="p-4">IMV-001</td>
-              <td className="p-4">Casa</td>
-              <td className="p-4">Rua das Flores, 120</td>
-              <td className="p-4">São Paulo</td>
-              <td className="p-4">
-                <span className="rounded-full bg-green-100 px-3 py-1 text-sm text-green-700">
-                  Disponível
-                </span>
-              </td>
-              <td className="p-4 text-center">👁 ✏️</td>
-            </tr>
+            <p className="mt-2 text-sm text-slate-500">
+              {pesquisa
+                ? "Tente pesquisar usando outro código, título, endereço, cidade ou cliente."
+                : "Cadastre o primeiro imóvel para começar."}
+            </p>
 
-            <tr className="border-t">
-              <td className="p-4">IMV-002</td>
-              <td className="p-4">Apartamento</td>
-              <td className="p-4">Av. Paulista, 800</td>
-              <td className="p-4">São Paulo</td>
-              <td className="p-4">
-                <span className="rounded-full bg-yellow-100 px-3 py-1 text-sm text-yellow-700">
-                  Em avaliação
-                </span>
-              </td>
-              <td className="p-4 text-center">👁 ✏️</td>
-            </tr>
-          </tbody>
-        </table>
+            {!pesquisa && (
+              <Link
+                href="/imoveis/novo"
+                className="mt-5 inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white transition hover:bg-blue-700"
+              >
+                Cadastrar imóvel
+              </Link>
+            )}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[1050px]">
+              <thead className="bg-slate-100">
+                <tr>
+                  <th className="px-4 py-3 text-left text-sm font-semibold text-slate-700">
+                    Código
+                  </th>
+
+                  <th className="px-4 py-3 text-left text-sm font-semibold text-slate-700">
+                    Imóvel
+                  </th>
+
+                  <th className="px-4 py-3 text-left text-sm font-semibold text-slate-700">
+                    Tipo
+                  </th>
+
+                  <th className="px-4 py-3 text-left text-sm font-semibold text-slate-700">
+                    Endereço
+                  </th>
+
+                  <th className="px-4 py-3 text-left text-sm font-semibold text-slate-700">
+                    Cidade
+                  </th>
+
+                  <th className="px-4 py-3 text-left text-sm font-semibold text-slate-700">
+                    Cliente
+                  </th>
+
+                  <th className="px-4 py-3 text-left text-sm font-semibold text-slate-700">
+                    Status
+                  </th>
+
+                  <th className="px-4 py-3 text-center text-sm font-semibold text-slate-700">
+                    Ações
+                  </th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {imoveis.map((imovel) => {
+                  const statusAtivo =
+                    imovel.status === "ATIVO";
+
+                  return (
+                    <tr
+                      key={imovel.id}
+                      className="border-t border-slate-200 transition hover:bg-slate-50"
+                    >
+                      <td className="whitespace-nowrap px-4 py-4 text-sm font-medium text-slate-900">
+                        {imovel.codigo}
+                      </td>
+
+                      <td className="px-4 py-4">
+                        <div className="max-w-56">
+                          <p className="truncate text-sm font-medium text-slate-900">
+                            {imovel.titulo}
+                          </p>
+                        </div>
+                      </td>
+
+                      <td className="whitespace-nowrap px-4 py-4 text-sm text-slate-600">
+                        {obterLabelTipoImovel(imovel.tipo)}
+                      </td>
+
+                      <td className="px-4 py-4 text-sm text-slate-600">
+                        <div className="max-w-64">
+                          <p className="truncate">
+                            {montarEndereco(imovel)}
+                          </p>
+                        </div>
+                      </td>
+
+                      <td className="whitespace-nowrap px-4 py-4 text-sm text-slate-600">
+                        {imovel.cidade
+                          ? `${imovel.cidade}${
+                              imovel.estado
+                                ? `/${imovel.estado}`
+                                : ""
+                            }`
+                          : "Não informada"}
+                      </td>
+
+                      <td className="px-4 py-4 text-sm text-slate-600">
+                        <div className="max-w-48">
+                          <p className="truncate">
+                            {imovel.cliente?.nome ??
+                              "Sem cliente vinculado"}
+                          </p>
+                        </div>
+                      </td>
+
+                      <td className="whitespace-nowrap px-4 py-4">
+                        <span
+                          className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
+                            statusAtivo
+                              ? "bg-green-100 text-green-700"
+                              : "bg-slate-200 text-slate-700"
+                          }`}
+                        >
+                          {obterLabelStatusImovel(
+                            imovel.status,
+                          )}
+                        </span>
+                      </td>
+
+                      <td className="whitespace-nowrap px-4 py-4">
+                        <div className="flex items-center justify-center gap-2">
+                          <Link
+                            href={`/imoveis/${imovel.id}`}
+                            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+                          >
+                            Visualizar
+                          </Link>
+
+                          <Link
+                            href={`/imoveis/${imovel.id}/editar`}
+                            className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
+                          >
+                            Editar
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
+
+      {imoveis.length > 0 && (
+        <p className="mt-4 text-sm text-slate-500">
+          {imoveis.length}{" "}
+          {imoveis.length === 1
+            ? "imóvel encontrado"
+            : "imóveis encontrados"}
+          .
+        </p>
+      )}
     </AppLayout>
   );
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { TipoPessoa } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { clienteSchema } from "@/lib/validations/cliente";
 import { revalidatePath } from "next/cache";
@@ -29,11 +30,8 @@ function gerarCodigoCliente() {
   return `CLI-${ano}${mes}${dia}-${hora}${minuto}${segundo}-${aleatorio}`;
 }
 
-export async function criarCliente(
-  estadoAnterior: ClienteActionState,
-  formData: FormData,
-): Promise<ClienteActionState> {
-  const dados = {
+function extrairDadosFormulario(formData: FormData) {
+  return {
     nome: String(formData.get("nome") ?? ""),
     cpfCnpj: String(formData.get("cpfCnpj") ?? ""),
     rg: String(formData.get("rg") ?? ""),
@@ -49,24 +47,69 @@ export async function criarCliente(
     estado: String(formData.get("estado") ?? ""),
     observacoes: String(formData.get("observacoes") ?? ""),
   };
+}
 
+function prepararDadosCliente(
+  dados: ReturnType<typeof extrairDadosFormulario>,
+) {
   const validacao = clienteSchema.safeParse(dados);
 
   if (!validacao.success) {
     return {
-      sucesso: false,
-      mensagem: "Revise os campos destacados.",
-      erros: validacao.error.flatten().fieldErrors,
+      sucesso: false as const,
+      estado: {
+        sucesso: false,
+        mensagem: "Revise os campos destacados.",
+        erros: validacao.error.flatten().fieldErrors,
+      } satisfies ClienteActionState,
     };
   }
 
-  const cpfCnpjNormalizado = somenteNumeros(validacao.data.cpfCnpj);
-  const tipoPessoa =
-    cpfCnpjNormalizado.length > 11 ? "JURIDICA" : "FISICA";
+  const cpfCnpjNormalizado = somenteNumeros(
+    validacao.data.cpfCnpj,
+  );
+
+  const tipoPessoa: TipoPessoa =
+    cpfCnpjNormalizado.length > 11
+      ? TipoPessoa.JURIDICA
+      : TipoPessoa.FISICA;
+
+  return {
+    sucesso: true as const,
+    dados: {
+      tipoPessoa,
+      nome: validacao.data.nome,
+      cpfCnpj: cpfCnpjNormalizado,
+      rg: validacao.data.rg,
+      telefone: validacao.data.telefone,
+      celular: validacao.data.whatsapp,
+      email: validacao.data.email,
+      cep: validacao.data.cep,
+      logradouro: validacao.data.rua,
+      numero: validacao.data.numero,
+      complemento: validacao.data.complemento,
+      bairro: validacao.data.bairro,
+      cidade: validacao.data.cidade,
+      estado: validacao.data.estado,
+      observacoes: validacao.data.observacoes,
+    },
+  };
+}
+
+export async function criarCliente(
+  _estadoAnterior: ClienteActionState,
+  formData: FormData,
+): Promise<ClienteActionState> {
+  const dadosFormulario = extrairDadosFormulario(formData);
+  const resultado = prepararDadosCliente(dadosFormulario);
+
+  if (!resultado.sucesso) {
+    return resultado.estado;
+  }
 
   const clienteExistente = await prisma.cliente.findUnique({
     where: {
-      cpfCnpj: cpfCnpjNormalizado,
+      cpfCnpj: resultado.dados.cpfCnpj,
     },
     select: {
       id: true,
@@ -76,7 +119,8 @@ export async function criarCliente(
   if (clienteExistente) {
     return {
       sucesso: false,
-      mensagem: "Já existe um cliente cadastrado com esse CPF ou CNPJ.",
+      mensagem:
+        "Já existe um cliente cadastrado com esse CPF ou CNPJ.",
       erros: {
         cpfCnpj: ["CPF ou CNPJ já cadastrado."],
       },
@@ -87,21 +131,7 @@ export async function criarCliente(
     await prisma.cliente.create({
       data: {
         codigo: gerarCodigoCliente(),
-        tipoPessoa,
-        nome: validacao.data.nome,
-        cpfCnpj: cpfCnpjNormalizado,
-        rg: validacao.data.rg,
-        telefone: validacao.data.telefone,
-        celular: validacao.data.whatsapp,
-        email: validacao.data.email,
-        cep: validacao.data.cep,
-        logradouro: validacao.data.rua,
-        numero: validacao.data.numero,
-        complemento: validacao.data.complemento,
-        bairro: validacao.data.bairro,
-        cidade: validacao.data.cidade,
-        estado: validacao.data.estado,
-        observacoes: validacao.data.observacoes,
+        ...resultado.dados,
       },
     });
   } catch (erro) {
@@ -116,4 +146,82 @@ export async function criarCliente(
 
   revalidatePath("/clientes");
   redirect("/clientes");
+}
+
+export async function editarCliente(
+  clienteId: string,
+  _estadoAnterior: ClienteActionState,
+  formData: FormData,
+): Promise<ClienteActionState> {
+  const dadosFormulario = extrairDadosFormulario(formData);
+  const resultado = prepararDadosCliente(dadosFormulario);
+
+  if (!resultado.sucesso) {
+    return resultado.estado;
+  }
+
+  const clienteAtual = await prisma.cliente.findUnique({
+    where: {
+      id: clienteId,
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  if (!clienteAtual) {
+    return {
+      sucesso: false,
+      mensagem: "Cliente não encontrado.",
+    };
+  }
+
+  const clienteComMesmoDocumento =
+    await prisma.cliente.findFirst({
+      where: {
+        cpfCnpj: resultado.dados.cpfCnpj,
+        NOT: {
+          id: clienteId,
+        },
+      },
+      select: {
+        id: true,
+      },
+    });
+
+  if (clienteComMesmoDocumento) {
+    return {
+      sucesso: false,
+      mensagem:
+        "Já existe outro cliente cadastrado com esse CPF ou CNPJ.",
+      erros: {
+        cpfCnpj: [
+          "CPF ou CNPJ já cadastrado para outro cliente.",
+        ],
+      },
+    };
+  }
+
+  try {
+    await prisma.cliente.update({
+      where: {
+        id: clienteId,
+      },
+      data: resultado.dados,
+    });
+  } catch (erro) {
+    console.error("Erro ao editar cliente:", erro);
+
+    return {
+      sucesso: false,
+      mensagem:
+        "Não foi possível atualizar o cliente. Tente novamente em alguns instantes.",
+    };
+  }
+
+  revalidatePath("/clientes");
+  revalidatePath(`/clientes/${clienteId}`);
+  revalidatePath(`/clientes/${clienteId}/editar`);
+
+  redirect(`/clientes/${clienteId}`);
 }
