@@ -1,7 +1,7 @@
-import { notFound } from "next/navigation";
-import Link from "next/link";
-
+import AppLayout from "@/components/AppLayout";
 import { prisma } from "@/lib/prisma";
+import Link from "next/link";
+import { notFound } from "next/navigation";
 
 type Props = {
   params: Promise<{
@@ -10,148 +10,194 @@ type Props = {
 };
 
 function campo(valor?: string | null) {
-  return valor && valor.trim() !== "" ? valor : "Não informado";
+  return valor && valor.trim() !== ""
+    ? valor
+    : "Não informado";
 }
 
-export default async function ClientePage({ params }: Props) {
+function CampoDetalhe({
+  label,
+  valor,
+}: {
+  label: string;
+  valor: string;
+}) {
+  return (
+    <div>
+      <dt className="text-sm font-medium text-slate-500">
+        {label}
+      </dt>
+
+      <dd className="mt-1 whitespace-pre-line text-sm font-medium text-slate-900">
+        {valor}
+      </dd>
+    </div>
+  );
+}
+
+export default async function ClientePage({
+  params,
+}: Props) {
   const { id } = await params;
 
-  const cliente = await prisma.cliente.findUnique({
-    where: {
-      id,
-    },
-  });
+  const cliente =
+    await prisma.cliente.findUnique({
+      where: {
+        id,
+      },
+    });
 
   if (!cliente) {
     notFound();
   }
 
   return (
-    <main className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <Link
-            href="/clientes"
-            className="text-sm text-blue-600 hover:underline"
-          >
-            ← Voltar
-          </Link>
-
-          <h1 className="mt-2 text-3xl font-bold text-slate-900">
-            {cliente.nome}
-          </h1>
-
-          <p className="mt-1 text-slate-500">
-            Código: {cliente.codigo}
-          </p>
-        </div>
-
-        <Link
-          href={`/clientes/${cliente.id}/editar`}
-          className="rounded-lg bg-blue-700 px-4 py-2 text-white hover:bg-blue-800"
-        >
-          Editar
-        </Link>
-      </div>
-
-      <section className="rounded-xl border bg-white p-6 shadow-sm">
-        <h2 className="mb-5 text-lg font-semibold">
-          Dados do Cliente
-        </h2>
-
-        <div className="grid gap-5 md:grid-cols-2">
-
+    <AppLayout
+      title="Detalhes do Cliente"
+      subtitle={`${cliente.codigo} — ${cliente.nome}`}
+      activeItem="Clientes"
+    >
+      <div className="space-y-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <p className="text-sm text-slate-500">Tipo</p>
-            <p className="font-medium">
-              {cliente.tipoPessoa === "FISICA"
-                ? "Pessoa Física"
-                : "Pessoa Jurídica"}
+            <h2 className="text-2xl font-bold text-slate-900">
+              {cliente.nome}
+            </h2>
+
+            <p className="mt-2 text-sm text-slate-500">
+              Código:{" "}
+              <span className="font-semibold text-slate-700">
+                {cliente.codigo}
+              </span>
             </p>
           </div>
 
-          <div>
-            <p className="text-sm text-slate-500">CPF/CNPJ</p>
-            <p className="font-medium">{campo(cliente.cpfCnpj)}</p>
-          </div>
+          <div className="flex flex-col-reverse gap-3 sm:flex-row">
+            <Link
+              href="/clientes"
+              className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              Voltar
+            </Link>
 
-          <div>
-            <p className="text-sm text-slate-500">RG</p>
-            <p className="font-medium">{campo(cliente.rg)}</p>
+            <Link
+              href={`/clientes/${cliente.id}/editar`}
+              className="inline-flex items-center justify-center rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800"
+            >
+              Editar cliente
+            </Link>
           </div>
-
-          <div>
-            <p className="text-sm text-slate-500">E-mail</p>
-            <p className="font-medium">{campo(cliente.email)}</p>
-          </div>
-
-          <div>
-            <p className="text-sm text-slate-500">Telefone</p>
-            <p className="font-medium">{campo(cliente.telefone)}</p>
-          </div>
-
-          <div>
-            <p className="text-sm text-slate-500">Celular</p>
-            <p className="font-medium">{campo(cliente.celular)}</p>
-          </div>
-
         </div>
-      </section>
 
-      <section className="rounded-xl border bg-white p-6 shadow-sm">
-        <h2 className="mb-5 text-lg font-semibold">
-          Endereço
-        </h2>
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h3 className="mb-6 text-lg font-semibold text-slate-900">
+            Dados do cliente
+          </h3>
 
-        <div className="grid gap-5 md:grid-cols-2">
+          <dl className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <CampoDetalhe
+              label="Tipo"
+              valor={
+                cliente.tipoPessoa ===
+                "FISICA"
+                  ? "Pessoa Física"
+                  : "Pessoa Jurídica"
+              }
+            />
 
-          <div>
-            <p className="text-sm text-slate-500">CEP</p>
-            <p className="font-medium">{campo(cliente.cep)}</p>
-          </div>
+            <CampoDetalhe
+              label="CPF/CNPJ"
+              valor={campo(cliente.cpfCnpj)}
+            />
 
-          <div>
-            <p className="text-sm text-slate-500">Logradouro</p>
-            <p className="font-medium">{campo(cliente.logradouro)}</p>
-          </div>
+            <CampoDetalhe
+              label="RG"
+              valor={campo(cliente.rg)}
+            />
 
-          <div>
-            <p className="text-sm text-slate-500">Número</p>
-            <p className="font-medium">{campo(cliente.numero)}</p>
-          </div>
+            <CampoDetalhe
+              label="E-mail"
+              valor={campo(cliente.email)}
+            />
 
-          <div>
-            <p className="text-sm text-slate-500">Complemento</p>
-            <p className="font-medium">{campo(cliente.complemento)}</p>
-          </div>
+            <CampoDetalhe
+              label="Telefone"
+              valor={campo(cliente.telefone)}
+            />
 
-          <div>
-            <p className="text-sm text-slate-500">Bairro</p>
-            <p className="font-medium">{campo(cliente.bairro)}</p>
-          </div>
+            <CampoDetalhe
+              label="Celular"
+              valor={campo(cliente.celular)}
+            />
 
-          <div>
-            <p className="text-sm text-slate-500">Cidade</p>
-            <p className="font-medium">{campo(cliente.cidade)}</p>
-          </div>
+            <CampoDetalhe
+              label="Status"
+              valor={
+                cliente.status === "ATIVO"
+                  ? "Ativo"
+                  : "Inativo"
+              }
+            />
+          </dl>
+        </section>
 
-          <div>
-            <p className="text-sm text-slate-500">Estado</p>
-            <p className="font-medium">{campo(cliente.estado)}</p>
-          </div>
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h3 className="mb-6 text-lg font-semibold text-slate-900">
+            Endereço
+          </h3>
 
-        </div>
-      </section>
+          <dl className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <CampoDetalhe
+              label="CEP"
+              valor={campo(cliente.cep)}
+            />
 
-      <section className="rounded-xl border bg-white p-6 shadow-sm">
-        <h2 className="mb-5 text-lg font-semibold">
-          Observações
-        </h2>
+            <CampoDetalhe
+              label="Logradouro"
+              valor={campo(
+                cliente.logradouro,
+              )}
+            />
 
-        <p className="text-slate-700 whitespace-pre-wrap">
-          {campo(cliente.observacoes)}
-        </p>
-      </section>
-    </main>
+            <CampoDetalhe
+              label="Número"
+              valor={campo(cliente.numero)}
+            />
+
+            <CampoDetalhe
+              label="Complemento"
+              valor={campo(
+                cliente.complemento,
+              )}
+            />
+
+            <CampoDetalhe
+              label="Bairro"
+              valor={campo(cliente.bairro)}
+            />
+
+            <CampoDetalhe
+              label="Cidade"
+              valor={campo(cliente.cidade)}
+            />
+
+            <CampoDetalhe
+              label="Estado"
+              valor={campo(cliente.estado)}
+            />
+          </dl>
+        </section>
+
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h3 className="mb-6 text-lg font-semibold text-slate-900">
+            Observações
+          </h3>
+
+          <p className="whitespace-pre-wrap text-sm leading-6 text-slate-700">
+            {campo(cliente.observacoes)}
+          </p>
+        </section>
+      </div>
+    </AppLayout>
   );
 }

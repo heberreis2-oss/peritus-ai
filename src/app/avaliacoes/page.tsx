@@ -1,48 +1,161 @@
 import AppLayout from "@/components/AppLayout";
+import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 
-const avaliacoes = [
-  {
-    id: "AVL-001",
-    cliente: "Maria Silva",
-    imovel: "Apartamento — Av. Paulista, 1200",
-    finalidade: "Compra e venda",
-    vistoria: "18/07/2026",
-    status: "Em andamento",
-  },
-  {
-    id: "AVL-002",
-    cliente: "João Pereira",
-    imovel: "Casa — Rua das Flores, 45",
-    finalidade: "Financiamento",
-    vistoria: "20/07/2026",
-    status: "Vistoria agendada",
-  },
-  {
-    id: "AVL-003",
-    cliente: "Tech Solutions Ltda",
-    imovel: "Sala comercial — Centro Empresarial",
-    finalidade: "Locação",
-    vistoria: "12/07/2026",
-    status: "Concluída",
-  },
-  {
-    id: "AVL-004",
-    cliente: "Ana Costa",
-    imovel: "Terreno — Jardim Verde",
-    finalidade: "Inventário",
-    vistoria: "22/07/2026",
-    status: "Em andamento",
-  },
-];
-
-const statusStyles: Record<string, string> = {
-  "Em andamento": "bg-blue-100 text-blue-700",
-  "Vistoria agendada": "bg-amber-100 text-amber-700",
-  Concluída: "bg-emerald-100 text-emerald-700",
+type AvaliacoesPageProps = {
+  searchParams: Promise<{
+    busca?: string;
+  }>;
 };
 
-export default function AvaliacoesPage() {
+const finalidadeLabels: Record<string, string> = {
+  COMPRA_VENDA: "Compra e venda",
+  LOCACAO: "Locação",
+  FINANCIAMENTO: "Financiamento",
+  GARANTIA: "Garantia",
+  JUDICIAL: "Judicial",
+  INVENTARIO: "Inventário",
+  DESAPROPRIACAO: "Desapropriação",
+  OUTRA: "Outra",
+};
+
+const statusLabels: Record<string, string> = {
+  RASCUNHO: "Rascunho",
+  EM_ANDAMENTO: "Em andamento",
+  EM_REVISAO: "Em revisão",
+  CONCLUIDA: "Concluída",
+  CANCELADA: "Cancelada",
+};
+
+const statusStyles: Record<string, string> = {
+  RASCUNHO:
+    "bg-slate-100 text-slate-700",
+  EM_ANDAMENTO:
+    "bg-blue-100 text-blue-700",
+  EM_REVISAO:
+    "bg-amber-100 text-amber-700",
+  CONCLUIDA:
+    "bg-emerald-100 text-emerald-700",
+  CANCELADA:
+    "bg-red-100 text-red-700",
+};
+
+function formatarData(
+  data: Date | null,
+) {
+  if (!data) {
+    return "Não informada";
+  }
+
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "UTC",
+  }).format(data);
+}
+
+function montarDescricaoImovel(imovel: {
+  titulo: string;
+  logradouro: string | null;
+  numero: string | null;
+  bairro: string | null;
+  cidade: string | null;
+} | null) {
+  if (!imovel) {
+    return "Não vinculado";
+  }
+
+  const partesEndereco = [
+    imovel.logradouro,
+    imovel.numero,
+    imovel.bairro,
+    imovel.cidade,
+  ].filter(Boolean);
+
+  if (partesEndereco.length === 0) {
+    return imovel.titulo;
+  }
+
+  return `${imovel.titulo} — ${partesEndereco.join(
+    ", ",
+  )}`;
+}
+
+export default async function AvaliacoesPage({
+  searchParams,
+}: AvaliacoesPageProps) {
+  const parametros = await searchParams;
+  const busca = parametros.busca?.trim() ?? "";
+
+  const avaliacoes =
+    await prisma.avaliacao.findMany({
+      where: busca
+        ? {
+            OR: [
+              {
+                codigo: {
+                  contains: busca,
+                  mode: "insensitive",
+                },
+              },
+              {
+                titulo: {
+                  contains: busca,
+                  mode: "insensitive",
+                },
+              },
+              {
+                cliente: {
+                  is: {
+                    nome: {
+                      contains: busca,
+                      mode: "insensitive",
+                    },
+                  },
+                },
+              },
+              {
+                imovel: {
+                  is: {
+                    titulo: {
+                      contains: busca,
+                      mode: "insensitive",
+                    },
+                  },
+                },
+              },
+            ],
+          }
+        : undefined,
+
+      select: {
+        id: true,
+        codigo: true,
+        titulo: true,
+        finalidade: true,
+        dataVistoria: true,
+        status: true,
+
+        cliente: {
+          select: {
+            nome: true,
+          },
+        },
+
+        imovel: {
+          select: {
+            titulo: true,
+            logradouro: true,
+            numero: true,
+            bairro: true,
+            cidade: true,
+          },
+        },
+      },
+
+      orderBy: {
+        criadoEm: "desc",
+      },
+    });
+
   return (
     <AppLayout
       title="Avaliações"
@@ -51,31 +164,66 @@ export default function AvaliacoesPage() {
     >
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <Link
-          href="/avaliacoes/new"
+          href="/avaliacoes/novo"
           className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
         >
           + Nova Avaliação
         </Link>
 
-        <input
-          type="search"
-          placeholder="Pesquisar avaliações..."
-          className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 sm:max-w-sm"
-        />
+        <form
+          action="/avaliacoes"
+          method="get"
+          className="flex w-full gap-2 sm:max-w-md"
+        >
+          <input
+            type="search"
+            name="busca"
+            defaultValue={busca}
+            placeholder="Pesquisar avaliações..."
+            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+          />
+
+          <button
+            type="submit"
+            className="rounded-lg bg-slate-800 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-900"
+          >
+            Buscar
+          </button>
+        </form>
       </div>
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="overflow-x-auto">
-          <table className="min-w-[900px] w-full text-left">
+          <table className="w-full min-w-[1000px] text-left">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
-                <th className="px-5 py-4">Código</th>
-                <th className="px-5 py-4">Cliente</th>
-                <th className="px-5 py-4">Imóvel</th>
-                <th className="px-5 py-4">Finalidade</th>
-                <th className="px-5 py-4">Vistoria</th>
-                <th className="px-5 py-4">Status</th>
-                <th className="px-5 py-4 text-right">Ações</th>
+                <th className="px-5 py-4">
+                  Código
+                </th>
+
+                <th className="px-5 py-4">
+                  Cliente
+                </th>
+
+                <th className="px-5 py-4">
+                  Imóvel
+                </th>
+
+                <th className="px-5 py-4">
+                  Finalidade
+                </th>
+
+                <th className="px-5 py-4">
+                  Vistoria
+                </th>
+
+                <th className="px-5 py-4">
+                  Status
+                </th>
+
+                <th className="px-5 py-4 text-right">
+                  Ações
+                </th>
               </tr>
             </thead>
 
@@ -86,52 +234,77 @@ export default function AvaliacoesPage() {
                   className="transition hover:bg-slate-50"
                 >
                   <td className="px-5 py-4 font-medium text-slate-900">
-                    {avaliacao.id}
+                    {avaliacao.codigo}
                   </td>
 
                   <td className="px-5 py-4 text-slate-700">
-                    {avaliacao.cliente}
+                    {avaliacao.cliente?.nome ??
+                      "Não vinculado"}
                   </td>
 
                   <td className="px-5 py-4 text-slate-700">
-                    {avaliacao.imovel}
+                    {montarDescricaoImovel(
+                      avaliacao.imovel,
+                    )}
                   </td>
 
                   <td className="px-5 py-4 text-slate-600">
-                    {avaliacao.finalidade}
+                    {finalidadeLabels[
+                      avaliacao.finalidade
+                    ] ?? avaliacao.finalidade}
                   </td>
 
                   <td className="px-5 py-4 text-slate-600">
-                    {avaliacao.vistoria}
+                    {formatarData(
+                      avaliacao.dataVistoria,
+                    )}
                   </td>
 
                   <td className="px-5 py-4">
                     <span
                       className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                        statusStyles[avaliacao.status]
+                        statusStyles[
+                          avaliacao.status
+                        ] ??
+                        "bg-slate-100 text-slate-700"
                       }`}
                     >
-                      {avaliacao.status}
+                      {statusLabels[
+                        avaliacao.status
+                      ] ?? avaliacao.status}
                     </span>
                   </td>
 
                   <td className="px-5 py-4 text-right">
-                    <button
-                      type="button"
+                    <Link
+                      href={`/avaliacoes/${avaliacao.id}`}
                       className="mr-3 text-sm font-semibold text-blue-600 hover:text-blue-800"
                     >
                       Ver
-                    </button>
+                    </Link>
 
-                    <button
-                      type="button"
+                    <Link
+                      href={`/avaliacoes/${avaliacao.id}/editar`}
                       className="text-sm font-semibold text-slate-600 hover:text-slate-900"
                     >
                       Editar
-                    </button>
+                    </Link>
                   </td>
                 </tr>
               ))}
+
+              {avaliacoes.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="px-5 py-12 text-center text-sm text-slate-500"
+                  >
+                    {busca
+                      ? "Nenhuma avaliação encontrada para a pesquisa informada."
+                      : "Nenhuma avaliação cadastrada."}
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

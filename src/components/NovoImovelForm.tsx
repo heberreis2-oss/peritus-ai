@@ -1,0 +1,870 @@
+"use client";
+
+import {
+  atualizarImovel,
+  criarImovel,
+  type ImovelActionState,
+} from "@/actions/imovel";
+import FormField from "@/components/ui/FormField";
+import SelectInput from "@/components/ui/SelectInput";
+import TextArea from "@/components/ui/TextArea";
+import TextInput from "@/components/ui/TextInput";
+import {
+  estadosBrasil,
+  tiposImovel,
+} from "@/data/imoveis";
+import Link from "next/link";
+import { useActionState, useState } from "react";
+
+type ClienteOption = {
+  id: string;
+  codigo: string;
+  nome: string;
+};
+
+export type ImovelFormData = {
+  id?: string;
+
+  clienteId: string;
+  titulo: string;
+  tipo: string;
+  finalidade: string;
+
+  cep: string;
+  logradouro: string;
+  numero: string;
+  complemento: string;
+  bairro: string;
+  cidade: string;
+  estado: string;
+
+  latitude: string;
+  longitude: string;
+
+  areaTerreno: string;
+  areaConstruida: string;
+  areaPrivativa: string;
+
+  quartos: string;
+  suites: string;
+  banheiros: string;
+  vagas: string;
+  anoConstrucao: string;
+
+  padraoConstrutivo: string;
+  conservacao: string;
+  descricao: string;
+  observacoes: string;
+};
+
+type NovoImovelFormProps = {
+  clientes: ClienteOption[];
+  initialData?: ImovelFormData;
+  modo?: "novo" | "editar";
+};
+
+const estadoInicial: ImovelActionState = {
+  sucesso: false,
+  mensagem: "",
+};
+
+const formularioInicial = {
+  clienteId: "",
+  titulo: "",
+  tipo: "",
+  finalidade: "",
+
+  cep: "",
+  logradouro: "",
+  numero: "",
+  complemento: "",
+  bairro: "",
+  cidade: "",
+  estado: "",
+
+  latitude: "",
+  longitude: "",
+
+  areaTerreno: "",
+  areaConstruida: "",
+  areaPrivativa: "",
+
+  quartos: "",
+  suites: "",
+  banheiros: "",
+  vagas: "",
+  anoConstrucao: "",
+
+  padraoConstrutivo: "",
+  conservacao: "",
+  descricao: "",
+  observacoes: "",
+};
+
+const finalidadesImovel = [
+  {
+    value: "COMPRA_VENDA",
+    label: "Compra e venda",
+  },
+  {
+    value: "LOCACAO",
+    label: "Locação",
+  },
+  {
+    value: "FINANCIAMENTO",
+    label: "Financiamento",
+  },
+  {
+    value: "GARANTIA",
+    label: "Garantia",
+  },
+  {
+    value: "JUDICIAL",
+    label: "Judicial",
+  },
+  {
+    value: "INVENTARIO",
+    label: "Inventário",
+  },
+  {
+    value: "DESAPROPRIACAO",
+    label: "Desapropriação",
+  },
+  {
+    value: "OUTRA",
+    label: "Outra",
+  },
+];
+
+const padroesConstrutivos = [
+  {
+    value: "POPULAR",
+    label: "Popular",
+  },
+  {
+    value: "BAIXO",
+    label: "Baixo",
+  },
+  {
+    value: "NORMAL",
+    label: "Normal",
+  },
+  {
+    value: "ALTO",
+    label: "Alto",
+  },
+  {
+    value: "LUXO",
+    label: "Luxo",
+  },
+];
+
+const estadosConservacao = [
+  {
+    value: "NOVO",
+    label: "Novo",
+  },
+  {
+    value: "MUITO_BOM",
+    label: "Muito bom",
+  },
+  {
+    value: "BOM",
+    label: "Bom",
+  },
+  {
+    value: "REGULAR",
+    label: "Regular",
+  },
+  {
+    value: "RUIM",
+    label: "Ruim",
+  },
+  {
+    value: "NECESSITA_REFORMA",
+    label: "Necessita de reforma",
+  },
+];
+
+type CampoFormulario = keyof typeof formularioInicial;
+
+type MensagemErroProps = {
+  mensagem?: string;
+};
+
+function MensagemErro({ mensagem }: MensagemErroProps) {
+  if (!mensagem) {
+    return null;
+  }
+
+  return (
+    <p className="mt-1 text-sm text-red-600">
+      {mensagem}
+    </p>
+  );
+}
+
+export default function NovoImovelForm({
+  clientes,
+  initialData,
+  modo = "novo",
+}: NovoImovelFormProps) {
+  const [formData, setFormData] = useState(
+    initialData ?? formularioInicial,
+  );
+
+  const action =
+    modo === "editar" && initialData?.id
+      ? atualizarImovel.bind(null, initialData.id)
+      : criarImovel;
+
+  const [estado, formAction, pendente] = useActionState(
+    action,
+    estadoInicial,
+  );
+
+  const clientesOptions = clientes.map((cliente) => ({
+    value: cliente.id,
+    label: `${cliente.codigo} — ${cliente.nome}`,
+  }));
+
+  function atualizarCampo(
+    campo: CampoFormulario,
+    valor: string,
+  ) {
+    setFormData((dadosAtuais) => ({
+      ...dadosAtuais,
+      [campo]: valor,
+    }));
+  }
+
+  return (
+    <form action={formAction} className="space-y-6">
+      {estado.mensagem && !estado.sucesso && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+        >
+          {estado.mensagem}
+        </div>
+      )}
+
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h3 className="mb-6 text-lg font-semibold text-slate-900">
+          Dados gerais
+        </h3>
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <FormField
+              label="Cliente"
+              htmlFor="clienteId"
+            >
+              <SelectInput
+                id="clienteId"
+                name="clienteId"
+                value={formData.clienteId}
+                onChange={(valor) =>
+                  atualizarCampo("clienteId", valor)
+                }
+                options={clientesOptions}
+                placeholder="Selecione um cliente"
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.clienteId?.[0]}
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <FormField
+              label="Título do imóvel"
+              htmlFor="titulo"
+              required
+            >
+              <TextInput
+                id="titulo"
+                name="titulo"
+                value={formData.titulo}
+                onChange={(valor) =>
+                  atualizarCampo("titulo", valor)
+                }
+                placeholder="Ex.: Casa residencial no Centro"
+                required
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.titulo?.[0]}
+            />
+          </div>
+
+          <div>
+            <FormField
+              label="Tipo do imóvel"
+              htmlFor="tipo"
+              required
+            >
+              <SelectInput
+                id="tipo"
+                name="tipo"
+                value={formData.tipo}
+                onChange={(valor) =>
+                  atualizarCampo("tipo", valor)
+                }
+                options={tiposImovel}
+                placeholder="Selecione o tipo"
+                required
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.tipo?.[0]}
+            />
+          </div>
+
+          <div>
+            <FormField
+              label="Finalidade"
+              htmlFor="finalidade"
+            >
+              <SelectInput
+                id="finalidade"
+                name="finalidade"
+                value={formData.finalidade}
+                onChange={(valor) =>
+                  atualizarCampo("finalidade", valor)
+                }
+                options={finalidadesImovel}
+                placeholder="Selecione a finalidade"
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.finalidade?.[0]}
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h3 className="mb-6 text-lg font-semibold text-slate-900">
+          Endereço
+        </h3>
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div>
+            <FormField label="CEP" htmlFor="cep">
+              <TextInput
+                id="cep"
+                name="cep"
+                value={formData.cep}
+                onChange={(valor) =>
+                  atualizarCampo("cep", valor)
+                }
+                placeholder="00000-000"
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.cep?.[0]}
+            />
+          </div>
+
+          <div>
+            <FormField
+              label="Logradouro"
+              htmlFor="logradouro"
+            >
+              <TextInput
+                id="logradouro"
+                name="logradouro"
+                value={formData.logradouro}
+                onChange={(valor) =>
+                  atualizarCampo("logradouro", valor)
+                }
+                placeholder="Rua, avenida, estrada..."
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.logradouro?.[0]}
+            />
+          </div>
+
+          <div>
+            <FormField
+              label="Número"
+              htmlFor="numero"
+            >
+              <TextInput
+                id="numero"
+                name="numero"
+                value={formData.numero}
+                onChange={(valor) =>
+                  atualizarCampo("numero", valor)
+                }
+                placeholder="Número"
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.numero?.[0]}
+            />
+          </div>
+
+          <div>
+            <FormField
+              label="Complemento"
+              htmlFor="complemento"
+            >
+              <TextInput
+                id="complemento"
+                name="complemento"
+                value={formData.complemento}
+                onChange={(valor) =>
+                  atualizarCampo("complemento", valor)
+                }
+                placeholder="Apartamento, bloco, lote..."
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.complemento?.[0]}
+            />
+          </div>
+
+          <div>
+            <FormField
+              label="Bairro"
+              htmlFor="bairro"
+            >
+              <TextInput
+                id="bairro"
+                name="bairro"
+                value={formData.bairro}
+                onChange={(valor) =>
+                  atualizarCampo("bairro", valor)
+                }
+                placeholder="Bairro"
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.bairro?.[0]}
+            />
+          </div>
+
+          <div>
+            <FormField
+              label="Cidade"
+              htmlFor="cidade"
+            >
+              <TextInput
+                id="cidade"
+                name="cidade"
+                value={formData.cidade}
+                onChange={(valor) =>
+                  atualizarCampo("cidade", valor)
+                }
+                placeholder="Cidade"
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.cidade?.[0]}
+            />
+          </div>
+
+          <div>
+            <FormField
+              label="Estado"
+              htmlFor="estado"
+            >
+              <SelectInput
+                id="estado"
+                name="estado"
+                value={formData.estado}
+                onChange={(valor) =>
+                  atualizarCampo("estado", valor)
+                }
+                options={estadosBrasil}
+                placeholder="Selecione o estado"
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.estado?.[0]}
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h3 className="mb-6 text-lg font-semibold text-slate-900">
+          Localização geográfica
+        </h3>
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div>
+            <FormField
+              label="Latitude"
+              htmlFor="latitude"
+            >
+              <TextInput
+                id="latitude"
+                name="latitude"
+                value={formData.latitude}
+                onChange={(valor) =>
+                  atualizarCampo("latitude", valor)
+                }
+                placeholder="Ex.: -23.5505200"
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.latitude?.[0]}
+            />
+          </div>
+
+          <div>
+            <FormField
+              label="Longitude"
+              htmlFor="longitude"
+            >
+              <TextInput
+                id="longitude"
+                name="longitude"
+                value={formData.longitude}
+                onChange={(valor) =>
+                  atualizarCampo("longitude", valor)
+                }
+                placeholder="Ex.: -46.6333080"
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.longitude?.[0]}
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h3 className="mb-6 text-lg font-semibold text-slate-900">
+          Áreas
+        </h3>
+
+        <div className="grid gap-5 sm:grid-cols-3">
+          <div>
+            <FormField
+              label="Área do terreno (m²)"
+              htmlFor="areaTerreno"
+            >
+              <TextInput
+                id="areaTerreno"
+                name="areaTerreno"
+                value={formData.areaTerreno}
+                onChange={(valor) =>
+                  atualizarCampo("areaTerreno", valor)
+                }
+                placeholder="Ex.: 300,00"
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.areaTerreno?.[0]}
+            />
+          </div>
+
+          <div>
+            <FormField
+              label="Área construída (m²)"
+              htmlFor="areaConstruida"
+            >
+              <TextInput
+                id="areaConstruida"
+                name="areaConstruida"
+                value={formData.areaConstruida}
+                onChange={(valor) =>
+                  atualizarCampo(
+                    "areaConstruida",
+                    valor,
+                  )
+                }
+                placeholder="Ex.: 180,00"
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={
+                estado.erros?.areaConstruida?.[0]
+              }
+            />
+          </div>
+
+          <div>
+            <FormField
+              label="Área privativa (m²)"
+              htmlFor="areaPrivativa"
+            >
+              <TextInput
+                id="areaPrivativa"
+                name="areaPrivativa"
+                value={formData.areaPrivativa}
+                onChange={(valor) =>
+                  atualizarCampo("areaPrivativa", valor)
+                }
+                placeholder="Ex.: 120,00"
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.areaPrivativa?.[0]}
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h3 className="mb-6 text-lg font-semibold text-slate-900">
+          Características
+        </h3>
+
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <FormField
+              label="Quartos"
+              htmlFor="quartos"
+            >
+              <TextInput
+                id="quartos"
+                name="quartos"
+                value={formData.quartos}
+                onChange={(valor) =>
+                  atualizarCampo("quartos", valor)
+                }
+                placeholder="0"
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.quartos?.[0]}
+            />
+          </div>
+
+          <div>
+            <FormField
+              label="Suítes"
+              htmlFor="suites"
+            >
+              <TextInput
+                id="suites"
+                name="suites"
+                value={formData.suites}
+                onChange={(valor) =>
+                  atualizarCampo("suites", valor)
+                }
+                placeholder="0"
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.suites?.[0]}
+            />
+          </div>
+
+          <div>
+            <FormField
+              label="Banheiros"
+              htmlFor="banheiros"
+            >
+              <TextInput
+                id="banheiros"
+                name="banheiros"
+                value={formData.banheiros}
+                onChange={(valor) =>
+                  atualizarCampo("banheiros", valor)
+                }
+                placeholder="0"
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.banheiros?.[0]}
+            />
+          </div>
+
+          <div>
+            <FormField label="Vagas" htmlFor="vagas">
+              <TextInput
+                id="vagas"
+                name="vagas"
+                value={formData.vagas}
+                onChange={(valor) =>
+                  atualizarCampo("vagas", valor)
+                }
+                placeholder="0"
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.vagas?.[0]}
+            />
+          </div>
+
+          <div>
+            <FormField
+              label="Ano de construção"
+              htmlFor="anoConstrucao"
+            >
+              <TextInput
+                id="anoConstrucao"
+                name="anoConstrucao"
+                value={formData.anoConstrucao}
+                onChange={(valor) =>
+                  atualizarCampo(
+                    "anoConstrucao",
+                    valor,
+                  )
+                }
+                placeholder="Ex.: 2018"
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.anoConstrucao?.[0]}
+            />
+          </div>
+
+          <div>
+            <FormField
+              label="Padrão construtivo"
+              htmlFor="padraoConstrutivo"
+            >
+              <SelectInput
+                id="padraoConstrutivo"
+                name="padraoConstrutivo"
+                value={formData.padraoConstrutivo}
+                onChange={(valor) =>
+                  atualizarCampo(
+                    "padraoConstrutivo",
+                    valor,
+                  )
+                }
+                options={padroesConstrutivos}
+                placeholder="Selecione o padrão"
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={
+                estado.erros?.padraoConstrutivo?.[0]
+              }
+            />
+          </div>
+
+          <div>
+            <FormField
+              label="Estado de conservação"
+              htmlFor="conservacao"
+            >
+              <SelectInput
+                id="conservacao"
+                name="conservacao"
+                value={formData.conservacao}
+                onChange={(valor) =>
+                  atualizarCampo("conservacao", valor)
+                }
+                options={estadosConservacao}
+                placeholder="Selecione a conservação"
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.conservacao?.[0]}
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h3 className="mb-6 text-lg font-semibold text-slate-900">
+          Informações adicionais
+        </h3>
+
+        <div className="space-y-5">
+          <div>
+            <FormField
+              label="Descrição do imóvel"
+              htmlFor="descricao"
+            >
+              <TextArea
+                id="descricao"
+                name="descricao"
+                value={formData.descricao}
+                onChange={(valor) =>
+                  atualizarCampo("descricao", valor)
+                }
+                placeholder="Descreva as principais características do imóvel..."
+                rows={5}
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.descricao?.[0]}
+            />
+          </div>
+
+          <div>
+            <FormField
+              label="Observações"
+              htmlFor="observacoes"
+            >
+              <TextArea
+                id="observacoes"
+                name="observacoes"
+                value={formData.observacoes}
+                onChange={(valor) =>
+                  atualizarCampo("observacoes", valor)
+                }
+                placeholder="Informações adicionais..."
+                rows={4}
+              />
+            </FormField>
+
+            <MensagemErro
+              mensagem={estado.erros?.observacoes?.[0]}
+            />
+          </div>
+        </div>
+      </section>
+
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <Link
+          href={
+            modo === "editar" && initialData?.id
+              ? `/imoveis/${initialData.id}`
+              : "/imoveis"
+          }
+          className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+        >
+          Cancelar
+        </Link>
+
+        <button
+          type="submit"
+          disabled={pendente}
+          className="inline-flex items-center justify-center rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {pendente
+            ? "Salvando..."
+            : modo === "editar"
+              ? "Salvar alterações"
+              : "Salvar imóvel"}
+        </button>
+      </div>
+    </form>
+  );
+}

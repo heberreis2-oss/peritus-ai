@@ -8,7 +8,7 @@ type SelectInputProps = {
   name: string;
   value: string;
   onChange: (value: string) => void;
-  options: SelectOption[];
+  options: readonly SelectOption[];
   placeholder?: string;
   required?: boolean;
 };
@@ -39,6 +39,7 @@ export default function SelectInput({
           {placeholder}
         </option>
       )}
+
       {options.map((option) => (
         <option key={option.value} value={option.value}>
           {option.label}
