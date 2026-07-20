@@ -63,6 +63,13 @@ enum StatusLaudo {
   CANCELADO
 }
 
+enum StatusVistoria {
+  AGENDADA
+  EM_ANDAMENTO
+  REALIZADA
+  CANCELADA
+}
+
 enum TipoMovimentacao {
   RECEITA
   DESPESA
@@ -143,10 +150,31 @@ model Imovel {
 
   avaliacoes Avaliacao[]
   laudos     Laudo[]
+  fotos      FotoImovel[]
+  vistorias  Vistoria[]
 
   @@index([clienteId])
   @@index([cidade, bairro])
   @@index([tipo])
+}
+
+model FotoImovel {
+  id       String @id @default(cuid())
+  imovelId String
+  imovel   Imovel @relation(fields: [imovelId], references: [id], onDelete: Cascade)
+
+  nomeArquivo String
+  arquivo     String
+  legenda     String?
+  ordem       Int     @default(0)
+  tipoMime    String?
+  tamanho     Int?
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@index([imovelId])
+  @@index([imovelId, ordem])
 }
 
 model Avaliacao {
@@ -175,10 +203,42 @@ model Avaliacao {
 
   pesquisas PesquisaMercado[]
   laudos    Laudo[]
+  vistorias Vistoria[]
 
   @@index([clienteId])
   @@index([imovelId])
   @@index([status])
+}
+
+model Vistoria {
+  id          String     @id @default(cuid())
+  codigo      String     @unique
+  imovelId    String
+  imovel      Imovel     @relation(fields: [imovelId], references: [id], onDelete: Cascade)
+  avaliacaoId String?
+  avaliacao   Avaliacao? @relation(fields: [avaliacaoId], references: [id], onDelete: SetNull)
+
+  titulo                    String
+  dataAgendada              DateTime?
+  dataRealizada             DateTime?
+  responsavelTecnico        String?
+  registroProfissional      String?
+  acompanhante              String?
+  telefoneAcompanhante      String?
+  condicoesAcesso           String?
+  estadoConservacao         String?
+  infraestrutura            String?
+  caracteristicasObservadas String?
+  anotacoesTecnicas         String?
+  observacoes               String?
+  status                    StatusVistoria @default(AGENDADA)
+  criadoEm                  DateTime       @default(now())
+  atualizadoEm              DateTime       @updatedAt
+
+  @@index([imovelId])
+  @@index([avaliacaoId])
+  @@index([status])
+  @@index([dataAgendada])
 }
 
 model PesquisaMercado {

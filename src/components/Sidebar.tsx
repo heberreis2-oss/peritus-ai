@@ -7,6 +7,7 @@ const menuItems = [
   { label: "Imóveis", href: "/imoveis" },
   { label: "Avaliações", href: "/avaliacoes" },
   { label: "Pesquisa de Mercado", href: "/pesquisa-mercado" },
+  { label: "Vistorias", href: "/vistorias" },
   { label: "Laudos", href: "/laudos" },
   { label: "Financeiro", href: "/financeiro" },
   { label: "Configurações", href: "/configuracoes" },

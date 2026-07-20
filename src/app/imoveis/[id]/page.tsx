@@ -96,12 +96,21 @@ export default async function ImovelPage({
             ← Voltar para imóveis
           </Link>
 
-          <Link
-            href={`/imoveis/${imovel.id}/editar`}
-            className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white transition hover:bg-blue-700"
-          >
-            Editar imóvel
-          </Link>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href={`/imoveis/${imovel.id}/fotos`}
+              className="inline-flex items-center justify-center rounded-lg border border-blue-600 bg-white px-4 py-2.5 font-medium text-blue-600 transition hover:bg-blue-50"
+            >
+              📷 Registro Fotográfico
+            </Link>
+
+            <Link
+              href={`/imoveis/${imovel.id}/editar`}
+              className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white transition hover:bg-blue-700"
+            >
+              ✏ Editar imóvel
+            </Link>
+          </div>
         </div>
 
         <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
