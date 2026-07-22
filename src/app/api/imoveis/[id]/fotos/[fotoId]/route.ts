@@ -14,6 +14,11 @@ type ContextoRota = {
   }>;
 };
 
+type CorpoAtualizacao = {
+  legenda?: unknown;
+  ambiente?: unknown;
+};
+
 function respostaErro(
   mensagem: string,
   status: number,
@@ -42,17 +47,16 @@ function obterCaminhoFisico(caminhoPublico: string) {
   );
 }
 
-
 export async function PATCH(
   request: Request,
   contexto: ContextoRota,
 ) {
   const { id, fotoId } = await contexto.params;
 
-  let corpo: unknown;
+  let corpo: CorpoAtualizacao;
 
   try {
-    corpo = await request.json();
+    corpo = (await request.json()) as CorpoAtualizacao;
   } catch {
     return respostaErro(
       "O corpo da requisição é inválido.",
@@ -63,41 +67,74 @@ export async function PATCH(
   if (
     !corpo ||
     typeof corpo !== "object" ||
-    !("legenda" in corpo)
+    Array.isArray(corpo)
   ) {
     return respostaErro(
-      "Informe a legenda da foto.",
+      "O corpo da requisição é inválido.",
       400,
     );
   }
 
-  const legendaRecebida = (
-    corpo as {
-      legenda: unknown;
+  const possuiLegenda = "legenda" in corpo;
+  const possuiAmbiente = "ambiente" in corpo;
+
+  if (!possuiLegenda && !possuiAmbiente) {
+    return respostaErro(
+      "Informe a legenda ou o ambiente da foto.",
+      400,
+    );
+  }
+
+  let legendaTratada: string | null | undefined;
+  let ambienteTratado: string | null | undefined;
+
+  if (possuiLegenda) {
+    if (typeof corpo.legenda !== "string") {
+      return respostaErro(
+        "A legenda deve ser um texto.",
+        400,
+      );
     }
-  ).legenda;
 
-  if (typeof legendaRecebida !== "string") {
-    return respostaErro(
-      "A legenda deve ser um texto.",
-      400,
-    );
+    const legenda = corpo.legenda.trim();
+
+    if (legenda.length > 500) {
+      return respostaErro(
+        "A legenda deve ter no máximo 500 caracteres.",
+        400,
+      );
+    }
+
+    legendaTratada =
+      legenda.length > 0 ? legenda : null;
   }
 
-  const legendaTratada = legendaRecebida.trim();
+  if (possuiAmbiente) {
+    if (typeof corpo.ambiente !== "string") {
+      return respostaErro(
+        "O ambiente deve ser um texto.",
+        400,
+      );
+    }
 
-  if (legendaTratada.length > 500) {
-    return respostaErro(
-      "A legenda deve ter no máximo 500 caracteres.",
-      400,
-    );
+    const ambiente = corpo.ambiente.trim();
+
+    if (ambiente.length > 150) {
+      return respostaErro(
+        "O ambiente deve ter no máximo 150 caracteres.",
+        400,
+      );
+    }
+
+    ambienteTratado =
+      ambiente.length > 0 ? ambiente : null;
   }
 
   try {
-    const foto = await prisma.fotoImovel.findFirst({
+    const foto = await prisma.fotoVistoria.findFirst({
       where: {
         id: fotoId,
-        imovelId: id,
+        vistoriaId: id,
       },
       select: {
         id: true,
@@ -106,41 +143,48 @@ export async function PATCH(
 
     if (!foto) {
       return respostaErro(
-        "Foto não encontrada para este imóvel.",
+        "Foto não encontrada para esta vistoria.",
         404,
       );
     }
 
     const fotoAtualizada =
-      await prisma.fotoImovel.update({
+      await prisma.fotoVistoria.update({
         where: {
           id: foto.id,
         },
         data: {
-          legenda:
-            legendaTratada.length > 0
-              ? legendaTratada
-              : null,
+          ...(possuiLegenda
+            ? {
+                legenda: legendaTratada,
+              }
+            : {}),
+          ...(possuiAmbiente
+            ? {
+                ambiente: ambienteTratado,
+              }
+            : {}),
         },
         select: {
           id: true,
           legenda: true,
+          ambiente: true,
         },
       });
 
     return NextResponse.json({
       sucesso: true,
-      mensagem: "Legenda atualizada com sucesso.",
+      mensagem: "Foto atualizada com sucesso.",
       foto: fotoAtualizada,
     });
   } catch (erro) {
     console.error(
-      "Erro ao atualizar legenda da foto:",
+      "Erro ao atualizar a foto da vistoria:",
       erro,
     );
 
     return respostaErro(
-      "Não foi possível atualizar a legenda.",
+      "Não foi possível atualizar a foto.",
       500,
     );
   }
@@ -152,27 +196,28 @@ export async function DELETE(
 ) {
   const { id, fotoId } = await contexto.params;
 
-  const foto = await prisma.fotoImovel.findFirst({
-    where: {
-      id: fotoId,
-      imovelId: id,
-    },
-    select: {
-      id: true,
-      arquivo: true,
-      imovelId: true,
-    },
-  });
-
-  if (!foto) {
-    return respostaErro(
-      "Foto não encontrada para este imóvel.",
-      404,
-    );
-  }
-
   try {
-    await prisma.fotoImovel.delete({
+    const foto =
+      await prisma.fotoVistoria.findFirst({
+        where: {
+          id: fotoId,
+          vistoriaId: id,
+        },
+        select: {
+          id: true,
+          arquivo: true,
+          vistoriaId: true,
+        },
+      });
+
+    if (!foto) {
+      return respostaErro(
+        "Foto não encontrada para esta vistoria.",
+        404,
+      );
+    }
+
+    await prisma.fotoVistoria.delete({
       where: {
         id: foto.id,
       },
@@ -201,9 +246,9 @@ export async function DELETE(
     }
 
     const fotosRestantes =
-      await prisma.fotoImovel.findMany({
+      await prisma.fotoVistoria.findMany({
         where: {
-          imovelId: foto.imovelId,
+          vistoriaId: foto.vistoriaId,
         },
         orderBy: [
           {
@@ -218,18 +263,20 @@ export async function DELETE(
         },
       });
 
-    await prisma.$transaction(
-      fotosRestantes.map((item, indice) =>
-        prisma.fotoImovel.update({
-          where: {
-            id: item.id,
-          },
-          data: {
-            ordem: indice,
-          },
-        }),
-      ),
-    );
+    if (fotosRestantes.length > 0) {
+      await prisma.$transaction(
+        fotosRestantes.map((item, indice) =>
+          prisma.fotoVistoria.update({
+            where: {
+              id: item.id,
+            },
+            data: {
+              ordem: indice,
+            },
+          }),
+        ),
+      );
+    }
 
     return NextResponse.json({
       sucesso: true,
@@ -237,7 +284,7 @@ export async function DELETE(
     });
   } catch (erro) {
     console.error(
-      "Erro ao excluir foto do imóvel:",
+      "Erro ao excluir foto da vistoria:",
       erro,
     );
 

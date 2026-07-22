@@ -1,7 +1,8 @@
 import AppLayout from "@/components/AppLayout";
-import NovoImovelForm, {
-  type ImovelFormData,
-} from "@/components/NovoImovelForm";
+
+import NovoImovelForm from "@/components/imoveis/form/NovoImovelForm";
+import type { ImovelFormData } from "@/components/imoveis/form/tipos";
+
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 

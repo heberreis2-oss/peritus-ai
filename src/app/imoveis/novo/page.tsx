@@ -1,4 +1,4 @@
-import NovoImovelForm from "@/components/NovoImovelForm";
+import NovoImovelForm from "@/components/imoveis/form/NovoImovelForm";
 import { StatusCadastro } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";

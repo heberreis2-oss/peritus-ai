@@ -1,5 +1,6 @@
 "use client";
 
+import MapaLocalizacao from "@/components/mapa/MapaLocalizacao";
 import {
   atualizarImovel,
   criarImovel,
@@ -188,6 +189,74 @@ const estadosConservacao = [
 
 type CampoFormulario = keyof typeof formularioInicial;
 
+type StatusLocalizacao =
+  | {
+      tipo: "sucesso" | "erro" | "info";
+      mensagem: string;
+    }
+  | null;
+
+type StatusCep =
+  | {
+      tipo: "sucesso" | "erro" | "info";
+      mensagem: string;
+    }
+  | null;
+
+type ViaCepResposta = {
+  cep?: string;
+  logradouro?: string;
+  complemento?: string;
+  bairro?: string;
+  localidade?: string;
+  uf?: string;
+  erro?: boolean;
+};
+
+function somenteNumeros(valor: string) {
+  return valor.replace(/\D/g, "");
+}
+
+function formatarCep(valor: string) {
+  const numeros = somenteNumeros(valor).slice(0, 8);
+
+  if (numeros.length <= 5) {
+    return numeros;
+  }
+
+  return `${numeros.slice(0, 5)}-${numeros.slice(5)}`;
+}
+
+function converterCoordenada(valor: string) {
+  const normalizado = valor.trim().replace(",", ".");
+
+  if (!normalizado) {
+    return null;
+  }
+
+  const numero = Number(normalizado);
+
+  return Number.isFinite(numero) ? numero : null;
+}
+
+function mensagemErroGeolocalizacao(
+  erro: GeolocationPositionError,
+) {
+  switch (erro.code) {
+    case erro.PERMISSION_DENIED:
+      return "A permissão de localização foi negada. Autorize o acesso à localização no navegador e tente novamente.";
+
+    case erro.POSITION_UNAVAILABLE:
+      return "Não foi possível determinar sua localização atual.";
+
+    case erro.TIMEOUT:
+      return "O tempo para obter a localização foi excedido. Tente novamente.";
+
+    default:
+      return "Não foi possível obter sua localização.";
+  }
+}
+
 type MensagemErroProps = {
   mensagem?: string;
 };
@@ -212,6 +281,35 @@ export default function NovoImovelForm({
   const [formData, setFormData] = useState(
     initialData ?? formularioInicial,
   );
+  const [capturandoLocalizacao, setCapturandoLocalizacao] =
+    useState(false);
+  const [precisaoLocalizacao, setPrecisaoLocalizacao] =
+    useState<number | null>(null);
+  const [statusLocalizacao, setStatusLocalizacao] =
+    useState<StatusLocalizacao>(null);
+  const [consultandoCep, setConsultandoCep] =
+    useState(false);
+  const [statusCep, setStatusCep] =
+    useState<StatusCep>(null);
+
+  const latitudeNumero = converterCoordenada(
+    formData.latitude,
+  );
+  const longitudeNumero = converterCoordenada(
+    formData.longitude,
+  );
+
+  const coordenadasValidas =
+    latitudeNumero !== null &&
+    longitudeNumero !== null &&
+    latitudeNumero >= -90 &&
+    latitudeNumero <= 90 &&
+    longitudeNumero >= -180 &&
+    longitudeNumero <= 180;
+
+  const googleMapsUrl = coordenadasValidas
+    ? `https://www.google.com/maps?q=${latitudeNumero},${longitudeNumero}`
+    : "";
 
   const action =
     modo === "editar" && initialData?.id
@@ -236,6 +334,163 @@ export default function NovoImovelForm({
       ...dadosAtuais,
       [campo]: valor,
     }));
+  }
+
+  async function buscarCep(cepInformado?: string) {
+    const cep = somenteNumeros(
+      cepInformado ?? formData.cep,
+    );
+
+    setStatusCep(null);
+
+    if (cep.length !== 8) {
+      setStatusCep({
+        tipo: "erro",
+        mensagem: "Informe um CEP com 8 dígitos.",
+      });
+      return;
+    }
+
+    setConsultandoCep(true);
+    setStatusCep({
+      tipo: "info",
+      mensagem: "Consultando o CEP...",
+    });
+
+    try {
+      const resposta = await fetch(
+        `https://viacep.com.br/ws/${cep}/json/`,
+      );
+
+      if (!resposta.ok) {
+        throw new Error("Falha ao consultar o CEP.");
+      }
+
+      const dados = (await resposta.json()) as ViaCepResposta;
+
+      if (dados.erro) {
+        setStatusCep({
+          tipo: "erro",
+          mensagem: "CEP não encontrado.",
+        });
+        return;
+      }
+
+      setFormData((dadosAtuais) => ({
+        ...dadosAtuais,
+        cep: formatarCep(dados.cep ?? cep),
+        logradouro:
+          dados.logradouro?.trim() ||
+          dadosAtuais.logradouro,
+        bairro:
+          dados.bairro?.trim() ||
+          dadosAtuais.bairro,
+        cidade:
+          dados.localidade?.trim() ||
+          dadosAtuais.cidade,
+        estado:
+          dados.uf?.trim() ||
+          dadosAtuais.estado,
+      }));
+
+      setStatusCep({
+        tipo: "sucesso",
+        mensagem:
+          "Endereço preenchido com os dados encontrados.",
+      });
+    } catch {
+      setStatusCep({
+        tipo: "erro",
+        mensagem:
+          "Não foi possível consultar o CEP agora. Verifique sua conexão e tente novamente.",
+      });
+    } finally {
+      setConsultandoCep(false);
+    }
+  }
+
+  function atualizarCep(valor: string) {
+    const cepFormatado = formatarCep(valor);
+
+    atualizarCampo("cep", cepFormatado);
+    setStatusCep(null);
+
+    if (somenteNumeros(cepFormatado).length === 8) {
+      void buscarCep(cepFormatado);
+    }
+  }
+
+  function atualizarLocalizacaoPeloMapa(
+    latitude: number,
+    longitude: number,
+  ) {
+    setFormData((dadosAtuais) => ({
+      ...dadosAtuais,
+      latitude: latitude.toFixed(7),
+      longitude: longitude.toFixed(7),
+    }));
+
+    setPrecisaoLocalizacao(null);
+    setStatusLocalizacao({
+      tipo: "sucesso",
+      mensagem:
+        "Coordenadas atualizadas pelo mapa interativo.",
+    });
+  }
+
+  function obterLocalizacaoAtual() {
+    setStatusLocalizacao(null);
+    setPrecisaoLocalizacao(null);
+
+    if (!("geolocation" in navigator)) {
+      setStatusLocalizacao({
+        tipo: "erro",
+        mensagem:
+          "Este navegador não oferece suporte à localização geográfica.",
+      });
+      return;
+    }
+
+    setCapturandoLocalizacao(true);
+    setStatusLocalizacao({
+      tipo: "info",
+      mensagem: "Obtendo sua localização atual...",
+    });
+
+    navigator.geolocation.getCurrentPosition(
+      (posicao) => {
+        const {
+          latitude,
+          longitude,
+          accuracy,
+        } = posicao.coords;
+
+        setFormData((dadosAtuais) => ({
+          ...dadosAtuais,
+          latitude: latitude.toFixed(7),
+          longitude: longitude.toFixed(7),
+        }));
+
+        setPrecisaoLocalizacao(accuracy);
+        setCapturandoLocalizacao(false);
+        setStatusLocalizacao({
+          tipo: "sucesso",
+          mensagem: "Localização capturada com sucesso.",
+        });
+      },
+      (erro) => {
+        setCapturandoLocalizacao(false);
+        setStatusLocalizacao({
+          tipo: "erro",
+          mensagem: mensagemErroGeolocalizacao(erro),
+        });
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0,
+      },
+    );
   }
 
   return (
@@ -356,20 +611,52 @@ export default function NovoImovelForm({
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
             <FormField label="CEP" htmlFor="cep">
-              <TextInput
-                id="cep"
-                name="cep"
-                value={formData.cep}
-                onChange={(valor) =>
-                  atualizarCampo("cep", valor)
-                }
-                placeholder="00000-000"
-              />
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <div className="flex-1">
+                  <TextInput
+                    id="cep"
+                    name="cep"
+                    value={formData.cep}
+                    onChange={atualizarCep}
+                    placeholder="00000-000"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void buscarCep()}
+                  disabled={consultandoCep}
+                  className="inline-flex items-center justify-center rounded-lg border border-blue-300 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-800 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {consultandoCep
+                    ? "Consultando..."
+                    : "Buscar CEP"}
+                </button>
+              </div>
             </FormField>
 
             <MensagemErro
               mensagem={estado.erros?.cep?.[0]}
             />
+
+            {statusCep && (
+              <div
+                role={
+                  statusCep.tipo === "erro"
+                    ? "alert"
+                    : "status"
+                }
+                className={
+                  statusCep.tipo === "sucesso"
+                    ? "mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
+                    : statusCep.tipo === "erro"
+                      ? "mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+                      : "mt-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-800"
+                }
+              >
+                {statusCep.mensagem}
+              </div>
+            )}
           </div>
 
           <div>
@@ -502,52 +789,152 @@ export default function NovoImovelForm({
       </section>
 
       <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h3 className="mb-6 text-lg font-semibold text-slate-900">
-          Localização geográfica
-        </h3>
+        <div className="mb-6">
+          <h3 className="text-lg font-semibold text-slate-900">
+            Localização geográfica
+          </h3>
 
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div>
-            <FormField
-              label="Latitude"
-              htmlFor="latitude"
-            >
-              <TextInput
-                id="latitude"
-                name="latitude"
-                value={formData.latitude}
-                onChange={(valor) =>
-                  atualizarCampo("latitude", valor)
-                }
-                placeholder="Ex.: -23.5505200"
+          <p className="mt-1 text-sm text-slate-600">
+            Informe as coordenadas manualmente ou capture a
+            localização atual do dispositivo.
+          </p>
+        </div>
+
+        <div className="space-y-5">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <FormField
+                label="Latitude"
+                htmlFor="latitude"
+              >
+                <TextInput
+                  id="latitude"
+                  name="latitude"
+                  value={formData.latitude}
+                  onChange={(valor) =>
+                    atualizarCampo("latitude", valor)
+                  }
+                  placeholder="Ex.: -23.5505200"
+                />
+              </FormField>
+
+              <MensagemErro
+                mensagem={estado.erros?.latitude?.[0]}
               />
-            </FormField>
+            </div>
 
-            <MensagemErro
-              mensagem={estado.erros?.latitude?.[0]}
-            />
+            <div>
+              <FormField
+                label="Longitude"
+                htmlFor="longitude"
+              >
+                <TextInput
+                  id="longitude"
+                  name="longitude"
+                  value={formData.longitude}
+                  onChange={(valor) =>
+                    atualizarCampo("longitude", valor)
+                  }
+                  placeholder="Ex.: -46.6333080"
+                />
+              </FormField>
+
+              <MensagemErro
+                mensagem={estado.erros?.longitude?.[0]}
+              />
+            </div>
           </div>
 
-          <div>
-            <FormField
-              label="Longitude"
-              htmlFor="longitude"
-            >
-              <TextInput
-                id="longitude"
-                name="longitude"
-                value={formData.longitude}
-                onChange={(valor) =>
-                  atualizarCampo("longitude", valor)
-                }
-                placeholder="Ex.: -46.6333080"
-              />
-            </FormField>
+          {(formData.latitude || formData.longitude) &&
+            !coordenadasValidas && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                Informe uma latitude entre -90 e 90 e uma
+                longitude entre -180 e 180.
+              </div>
+            )}
 
-            <MensagemErro
-              mensagem={estado.erros?.longitude?.[0]}
+          {coordenadasValidas && (
+            <MapaLocalizacao
+              latitude={latitudeNumero}
+              longitude={longitudeNumero}
+              onLocalizacaoChange={
+                atualizarLocalizacaoPeloMapa
+              }
             />
+          )}
+
+          {!coordenadasValidas && (
+            <div className="flex min-h-56 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 px-6 text-center">
+              <p className="max-w-md text-sm leading-6 text-slate-600">
+                Informe coordenadas válidas ou use o botão
+                de localização atual para exibir o mapa
+                interativo.
+              </p>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <button
+              type="button"
+              onClick={obterLocalizacaoAtual}
+              disabled={capturandoLocalizacao}
+              className="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {capturandoLocalizacao
+                ? "Obtendo localização..."
+                : "📍 Obter localização atual"}
+            </button>
+
+            {coordenadasValidas && (
+              <a
+                href={googleMapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center rounded-lg border border-blue-300 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-800 transition hover:bg-blue-100"
+              >
+                🗺 Abrir no Google Maps
+              </a>
+            )}
           </div>
+
+          {precisaoLocalizacao !== null && (
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+              <span className="font-semibold">
+                Precisão estimada:
+              </span>{" "}
+              {precisaoLocalizacao < 1000
+                ? `${Math.round(
+                    precisaoLocalizacao,
+                  )} metros`
+                : `${(
+                    precisaoLocalizacao / 1000
+                  ).toFixed(2)} km`}
+            </div>
+          )}
+
+          {statusLocalizacao && (
+            <div
+              role={
+                statusLocalizacao.tipo === "erro"
+                  ? "alert"
+                  : "status"
+              }
+              className={
+                statusLocalizacao.tipo === "sucesso"
+                  ? "rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+                  : statusLocalizacao.tipo === "erro"
+                    ? "rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+                    : "rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800"
+              }
+            >
+              {statusLocalizacao.mensagem}
+            </div>
+          )}
+
+          <p className="text-xs leading-5 text-slate-500">
+            A captura depende da permissão do navegador e
+            normalmente exige acesso por HTTPS ou localhost.
+          </p>
         </div>
       </section>
 

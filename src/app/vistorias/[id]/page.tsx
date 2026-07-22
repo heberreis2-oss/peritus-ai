@@ -160,6 +160,13 @@ export default async function VistoriaDetalhesPage({
             </Link>
 
             <Link
+              href={`/vistorias/${vistoria.id}/fotos`}
+              className="inline-flex min-h-12 items-center justify-center rounded-xl border border-emerald-600 bg-white px-6 text-sm font-semibold text-emerald-700 shadow-sm transition hover:bg-emerald-50"
+            >
+              📷 Registro Fotográfico
+            </Link>
+
+            <Link
               href={`/vistorias/${vistoria.id}/editar`}
               className="inline-flex min-h-12 items-center justify-center rounded-xl bg-blue-600 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
             >

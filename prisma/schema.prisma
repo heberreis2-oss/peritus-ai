@@ -177,6 +177,26 @@ model FotoImovel {
   @@index([imovelId, ordem])
 }
 
+model FotoVistoria {
+  id         String   @id @default(cuid())
+  vistoriaId String
+  vistoria   Vistoria @relation(fields: [vistoriaId], references: [id], onDelete: Cascade)
+
+  nomeArquivo String
+  arquivo     String
+  legenda     String?
+  ambiente    String?
+  ordem       Int     @default(0)
+  tipoMime    String?
+  tamanho     Int?
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@index([vistoriaId])
+  @@index([vistoriaId, ordem])
+}
+
 model Avaliacao {
   id        String   @id @default(cuid())
   codigo    String   @unique
@@ -234,6 +254,8 @@ model Vistoria {
   status                    StatusVistoria @default(AGENDADA)
   criadoEm                  DateTime       @default(now())
   atualizadoEm              DateTime       @updatedAt
+
+  fotos FotoVistoria[]
 
   @@index([imovelId])
   @@index([avaliacaoId])
