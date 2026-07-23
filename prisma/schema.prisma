@@ -182,13 +182,41 @@ model FotoVistoria {
   vistoriaId String
   vistoria   Vistoria @relation(fields: [vistoriaId], references: [id], onDelete: Cascade)
 
+  ambienteId       String?
+  ambienteVistoria AmbienteVistoria? @relation(fields: [ambienteId], references: [id], onDelete: SetNull)
+
   nomeArquivo String
   arquivo     String
   legenda     String?
-  ambiente    String?
-  ordem       Int     @default(0)
-  tipoMime    String?
-  tamanho     Int?
+
+  // Campo antigo mantido temporariamente para não perder dados existentes.
+  ambiente String?
+
+  ordem    Int     @default(0)
+  tipoMime String?
+  tamanho  Int?
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@index([vistoriaId])
+  @@index([vistoriaId, ordem])
+  @@index([ambienteId])
+}
+
+model AmbienteVistoria {
+  id         String   @id @default(cuid())
+  vistoriaId String
+  vistoria   Vistoria @relation(fields: [vistoriaId], references: [id], onDelete: Cascade)
+
+  nome            String
+  tipo            String?
+  descricao       String?
+  caracteristicas String?
+  observacoes     String?
+  ordem           Int     @default(0)
+
+  fotos FotoVistoria[]
 
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
@@ -255,7 +283,8 @@ model Vistoria {
   criadoEm                  DateTime       @default(now())
   atualizadoEm              DateTime       @updatedAt
 
-  fotos FotoVistoria[]
+  fotos     FotoVistoria[]
+  ambientes AmbienteVistoria[]
 
   @@index([imovelId])
   @@index([avaliacaoId])

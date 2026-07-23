@@ -1,6 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import {
+  Camera,
+  DoorOpen,
+  FileWarning,
+  NotebookPen,
+} from "lucide-react";
 
+import { VistoriaCard } from "@/components/vistorias/VistoriaCard";
 import { prisma } from "@/lib/prisma";
 
 type StatusConfig = {
@@ -11,23 +18,19 @@ type StatusConfig = {
 const statusConfig: Record<string, StatusConfig> = {
   AGENDADA: {
     label: "Agendada",
-    className:
-      "border-blue-200 bg-blue-50 text-blue-700",
+    className: "border-blue-200 bg-blue-50 text-blue-700",
   },
   EM_ANDAMENTO: {
     label: "Em andamento",
-    className:
-      "border-amber-200 bg-amber-50 text-amber-700",
+    className: "border-amber-200 bg-amber-50 text-amber-700",
   },
   CONCLUIDA: {
     label: "Concluída",
-    className:
-      "border-emerald-200 bg-emerald-50 text-emerald-700",
+    className: "border-emerald-200 bg-emerald-50 text-emerald-700",
   },
   CANCELADA: {
     label: "Cancelada",
-    className:
-      "border-red-200 bg-red-50 text-red-700",
+    className: "border-red-200 bg-red-50 text-red-700",
   },
 };
 
@@ -38,8 +41,7 @@ function obterStatus(status: string): StatusConfig {
         .toLowerCase()
         .replaceAll("_", " ")
         .replace(/^\w/, (letra) => letra.toUpperCase()),
-      className:
-        "border-slate-200 bg-slate-50 text-slate-700",
+      className: "border-slate-200 bg-slate-50 text-slate-700",
     }
   );
 }
@@ -64,9 +66,7 @@ function Informacao({
 }) {
   return (
     <div className="min-w-0">
-      <dt className="text-sm font-medium text-slate-500">
-        {label}
-      </dt>
+      <dt className="text-sm font-medium text-slate-500">{label}</dt>
       <dd className="mt-1 whitespace-pre-wrap break-words text-base text-slate-950">
         {value || "-"}
       </dd>
@@ -83,12 +83,39 @@ function BlocoTexto({
 }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-      <h3 className="text-sm font-semibold text-slate-700">
-        {titulo}
-      </h3>
+      <h3 className="text-sm font-semibold text-slate-700">{titulo}</h3>
       <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-900">
         {conteudo?.trim() || "-"}
       </p>
+    </div>
+  );
+}
+
+function ModuloIndisponivel({
+  titulo,
+  descricao,
+  icone,
+}: {
+  titulo: string;
+  descricao: string;
+  icone: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 opacity-75">
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex gap-4">
+          <div className="text-slate-500">{icone}</div>
+
+          <div>
+            <h3 className="text-lg font-semibold text-slate-900">{titulo}</h3>
+            <p className="mt-1 text-sm text-slate-500">{descricao}</p>
+          </div>
+        </div>
+
+        <span className="shrink-0 rounded-full bg-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600">
+          Em breve
+        </span>
+      </div>
     </div>
   );
 }
@@ -115,6 +142,12 @@ export default async function VistoriaDetalhesPage({
           id: true,
           codigo: true,
           titulo: true,
+        },
+      },
+      _count: {
+        select: {
+          ambientes: true,
+          fotos: true,
         },
       },
     },
@@ -181,18 +214,9 @@ export default async function VistoriaDetalhesPage({
           </h2>
 
           <dl className="mt-7 grid gap-x-8 gap-y-7 md:grid-cols-2 xl:grid-cols-3">
-            <Informacao
-              label="Código"
-              value={vistoria.codigo}
-            />
-            <Informacao
-              label="Título"
-              value={vistoria.titulo}
-            />
-            <Informacao
-              label="Status"
-              value={status.label}
-            />
+            <Informacao label="Código" value={vistoria.codigo} />
+            <Informacao label="Título" value={vistoria.titulo} />
+            <Informacao label="Status" value={status.label} />
             <Informacao
               label="Data agendada"
               value={formatarData(vistoria.dataAgendada)}
@@ -213,9 +237,7 @@ export default async function VistoriaDetalhesPage({
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-5">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-slate-500">
-                    Imóvel
-                  </p>
+                  <p className="text-sm font-medium text-slate-500">Imóvel</p>
                   <p className="mt-2 break-words text-lg font-semibold text-slate-950">
                     {vistoria.imovel.titulo}
                   </p>
@@ -314,9 +336,7 @@ export default async function VistoriaDetalhesPage({
             />
             <BlocoTexto
               titulo="Características observadas"
-              conteudo={
-                vistoria.caracteristicasObservadas
-              }
+              conteudo={vistoria.caracteristicasObservadas}
             />
             <BlocoTexto
               titulo="Anotações técnicas"
@@ -325,6 +345,79 @@ export default async function VistoriaDetalhesPage({
             <BlocoTexto
               titulo="Observações gerais"
               conteudo={vistoria.observacoes}
+            />
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+          <div>
+            <h2 className="text-xl font-semibold text-slate-950">
+              Módulos da vistoria
+            </h2>
+
+            <p className="mt-2 text-sm text-slate-600">
+              Organize as informações técnicas e as evidências coletadas
+              durante a vistoria.
+            </p>
+          </div>
+
+          <div className="mt-7 grid gap-5 md:grid-cols-2">
+            {vistoria.avaliacao ? (
+              <VistoriaCard
+                title="Ambientes"
+                description="Cadastre e organize os ambientes inspecionados no imóvel."
+                href={`/avaliacoes/${vistoria.avaliacao.id}/vistorias/${vistoria.id}/ambientes`}
+                icon={<DoorOpen className="h-6 w-6" />}
+                badge={
+                  <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
+                    {vistoria._count.ambientes}{" "}
+                    {vistoria._count.ambientes === 1
+                      ? "ambiente"
+                      : "ambientes"}
+                  </span>
+                }
+              />
+            ) : (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 opacity-75">
+                <div className="flex gap-4">
+                  <DoorOpen className="h-6 w-6 text-slate-500" />
+
+                  <div>
+                    <h3 className="text-lg font-semibold text-slate-900">
+                      Ambientes
+                    </h3>
+                    <p className="mt-1 text-sm text-slate-500">
+                      Vincule esta vistoria a uma avaliação para cadastrar
+                      ambientes.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <VistoriaCard
+              title="Registro fotográfico"
+              description="Gerencie as fotografias e evidências visuais da vistoria."
+              href={`/vistorias/${vistoria.id}/fotos`}
+              icon={<Camera className="h-6 w-6" />}
+              badge={
+                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                  {vistoria._count.fotos}{" "}
+                  {vistoria._count.fotos === 1 ? "foto" : "fotos"}
+                </span>
+              }
+            />
+
+            <ModuloIndisponivel
+              titulo="Patologias"
+              descricao="Registre danos, anomalias e manifestações patológicas."
+              icone={<FileWarning className="h-6 w-6" />}
+            />
+
+            <ModuloIndisponivel
+              titulo="Observações"
+              descricao="Organize anotações e informações complementares da inspeção."
+              icone={<NotebookPen className="h-6 w-6" />}
             />
           </div>
         </section>
