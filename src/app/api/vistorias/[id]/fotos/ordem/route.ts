@@ -8,6 +8,11 @@ type ContextoRota = {
   }>;
 };
 
+type CorpoReordenacao = {
+  fotoIds?: unknown;
+  ambienteId?: unknown;
+};
+
 function respostaErro(
   mensagem: string,
   status: number,
@@ -27,12 +32,14 @@ export async function PATCH(
   request: Request,
   contexto: ContextoRota,
 ) {
-  const { id: vistoriaId } = await contexto.params;
+  const { id: vistoriaId } =
+    await contexto.params;
 
-  let corpo: unknown;
+  let corpo: CorpoReordenacao;
 
   try {
-    corpo = await request.json();
+    corpo =
+      (await request.json()) as CorpoReordenacao;
   } catch {
     return respostaErro(
       "O corpo da requisição é inválido.",
@@ -43,24 +50,21 @@ export async function PATCH(
   if (
     !corpo ||
     typeof corpo !== "object" ||
-    !("fotoIds" in corpo)
+    Array.isArray(corpo)
   ) {
     return respostaErro(
-      "Informe a nova ordem das fotos.",
+      "O corpo da requisição é inválido.",
       400,
     );
   }
 
-  const fotoIds = (
-    corpo as {
-      fotoIds: unknown;
-    }
-  ).fotoIds;
+  const fotoIds = corpo.fotoIds;
 
   if (
     !Array.isArray(fotoIds) ||
     fotoIds.some(
-      (fotoId) => typeof fotoId !== "string",
+      (fotoId) =>
+        typeof fotoId !== "string",
     )
   ) {
     return respostaErro(
@@ -76,6 +80,30 @@ export async function PATCH(
       "A lista contém fotos repetidas.",
       400,
     );
+  }
+
+  let ambienteId: string | null = null;
+
+  if (
+    corpo.ambienteId !== undefined &&
+    corpo.ambienteId !== null
+  ) {
+    if (
+      typeof corpo.ambienteId !== "string"
+    ) {
+      return respostaErro(
+        "O ambiente informado é inválido.",
+        400,
+      );
+    }
+
+    const ambienteIdTratado =
+      corpo.ambienteId.trim();
+
+    ambienteId =
+      ambienteIdTratado.length > 0
+        ? ambienteIdTratado
+        : null;
   }
 
   try {
@@ -96,10 +124,31 @@ export async function PATCH(
       );
     }
 
+    if (ambienteId) {
+      const ambiente =
+        await prisma.ambienteVistoria.findFirst({
+          where: {
+            id: ambienteId,
+            vistoriaId,
+          },
+          select: {
+            id: true,
+          },
+        });
+
+      if (!ambiente) {
+        return respostaErro(
+          "Ambiente não encontrado para esta vistoria.",
+          404,
+        );
+      }
+    }
+
     const fotosCadastradas =
       await prisma.fotoVistoria.findMany({
         where: {
           vistoriaId,
+          ambienteId,
         },
         select: {
           id: true,
@@ -107,16 +156,21 @@ export async function PATCH(
       });
 
     if (
-      fotosCadastradas.length !== fotoIds.length
+      fotosCadastradas.length !==
+      fotoIds.length
     ) {
       return respostaErro(
-        "A nova ordem deve conter todas as fotos da vistoria.",
+        ambienteId
+          ? "A nova ordem deve conter todas as fotos deste ambiente."
+          : "A nova ordem deve conter todas as fotos gerais da vistoria.",
         400,
       );
     }
 
     const idsCadastrados = new Set(
-      fotosCadastradas.map((foto) => foto.id),
+      fotosCadastradas.map(
+        (foto) => foto.id,
+      ),
     );
 
     const possuiFotoInvalida =
@@ -127,7 +181,9 @@ export async function PATCH(
 
     if (possuiFotoInvalida) {
       return respostaErro(
-        "Uma ou mais fotos não pertencem a esta vistoria.",
+        ambienteId
+          ? "Uma ou mais fotos não pertencem a este ambiente."
+          : "Uma ou mais fotos não pertencem à galeria geral desta vistoria.",
         400,
       );
     }
@@ -152,7 +208,7 @@ export async function PATCH(
     });
   } catch (erro) {
     console.error(
-      "Erro ao atualizar a ordem das fotos:",
+      "Erro ao atualizar a ordem das fotos da vistoria:",
       erro,
     );
 

@@ -8,6 +8,7 @@ import {
   Plus,
 } from "lucide-react";
 
+import MoverAmbienteButton from "@/components/vistorias/MoverAmbienteButton";
 import { prisma } from "@/lib/prisma";
 
 interface AmbientesPageProps {
@@ -20,7 +21,8 @@ interface AmbientesPageProps {
 export default async function AmbientesPage({
   params,
 }: AmbientesPageProps) {
-  const { id: avaliacaoId, vistoriaId } = await params;
+  const { id: avaliacaoId, vistoriaId } =
+    await params;
 
   const vistoria = await prisma.vistoria.findFirst({
     where: {
@@ -60,7 +62,8 @@ export default async function AmbientesPage({
     notFound();
   }
 
-  const baseUrl = `/avaliacoes/${avaliacaoId}/vistorias/${vistoriaId}`;
+  const baseUrl =
+    `/avaliacoes/${avaliacaoId}/vistorias/${vistoriaId}`;
 
   return (
     <main className="min-h-screen bg-gray-50">
@@ -87,8 +90,9 @@ export default async function AmbientesPage({
               </h1>
 
               <p className="mt-2 max-w-2xl text-sm text-gray-600">
-                Organize os ambientes inspecionados e relacione posteriormente
-                fotos, patologias e observações técnicas.
+                Organize os ambientes inspecionados e
+                relacione posteriormente fotos, patologias
+                e observações técnicas.
               </p>
             </div>
 
@@ -113,8 +117,9 @@ export default async function AmbientesPage({
             </h2>
 
             <p className="mx-auto mt-2 max-w-md text-sm text-gray-500">
-              Cadastre o primeiro ambiente vistoriado, como fachada, sala,
-              cozinha, dormitório ou área externa.
+              Cadastre o primeiro ambiente vistoriado,
+              como fachada, sala, cozinha, dormitório ou
+              área externa.
             </p>
 
             <Link
@@ -127,50 +132,92 @@ export default async function AmbientesPage({
           </section>
         ) : (
           <section className="grid gap-4 md:grid-cols-2">
-            {vistoria.ambientes.map((ambiente) => (
-              <Link
-                key={ambiente.id}
-                href={`${baseUrl}/ambientes/${ambiente.id}`}
-                className="group rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-blue-400 hover:shadow-md"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex min-w-0 gap-4">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                      <DoorOpen className="h-5 w-5" />
+            {vistoria.ambientes.map(
+              (ambiente, indice) => {
+                const primeiro = indice === 0;
+                const ultimo =
+                  indice ===
+                  vistoria.ambientes.length - 1;
+
+                return (
+                  <article
+                    key={ambiente.id}
+                    className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-blue-400 hover:shadow-md"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <Link
+                        href={`${baseUrl}/ambientes/${ambiente.id}`}
+                        className="group flex min-w-0 flex-1 gap-4"
+                      >
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                          <DoorOpen className="h-5 w-5" />
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <h2 className="truncate text-lg font-semibold text-gray-900">
+                                {ambiente.nome}
+                              </h2>
+
+                              {ambiente.tipo ? (
+                                <p className="mt-1 text-sm text-gray-500">
+                                  {ambiente.tipo}
+                                </p>
+                              ) : null}
+                            </div>
+
+                            <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-gray-400 transition group-hover:translate-x-1 group-hover:text-blue-600" />
+                          </div>
+
+                          {ambiente.descricao ? (
+                            <p className="mt-3 line-clamp-2 text-sm text-gray-600">
+                              {ambiente.descricao}
+                            </p>
+                          ) : null}
+
+                          <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-gray-500">
+                            <div className="flex items-center gap-2">
+                              <Camera className="h-4 w-4" />
+
+                              <span>
+                                {ambiente._count.fotos}{" "}
+                                {ambiente._count.fotos ===
+                                1
+                                  ? "foto"
+                                  : "fotos"}
+                              </span>
+                            </div>
+
+                            <span className="rounded-full bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-600">
+                              Ordem {ambiente.ordem}
+                            </span>
+                          </div>
+                        </div>
+                      </Link>
                     </div>
 
-                    <div className="min-w-0">
-                      <h2 className="truncate text-lg font-semibold text-gray-900">
-                        {ambiente.nome}
-                      </h2>
+                    <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-gray-100 pt-4">
+                      <MoverAmbienteButton
+                        avaliacaoId={avaliacaoId}
+                        vistoriaId={vistoriaId}
+                        ambienteId={ambiente.id}
+                        direcao="subir"
+                        desabilitado={primeiro}
+                      />
 
-                      {ambiente.tipo && (
-                        <p className="mt-1 text-sm text-gray-500">
-                          {ambiente.tipo}
-                        </p>
-                      )}
-
-                      {ambiente.descricao && (
-                        <p className="mt-3 line-clamp-2 text-sm text-gray-600">
-                          {ambiente.descricao}
-                        </p>
-                      )}
-
-                      <div className="mt-4 flex items-center gap-2 text-sm text-gray-500">
-                        <Camera className="h-4 w-4" />
-
-                        <span>
-                          {ambiente._count.fotos}{" "}
-                          {ambiente._count.fotos === 1 ? "foto" : "fotos"}
-                        </span>
-                      </div>
+                      <MoverAmbienteButton
+                        avaliacaoId={avaliacaoId}
+                        vistoriaId={vistoriaId}
+                        ambienteId={ambiente.id}
+                        direcao="descer"
+                        desabilitado={ultimo}
+                      />
                     </div>
-                  </div>
-
-                  <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-gray-400 transition group-hover:translate-x-1 group-hover:text-blue-600" />
-                </div>
-              </Link>
-            ))}
+                  </article>
+                );
+              },
+            )}
           </section>
         )}
       </div>

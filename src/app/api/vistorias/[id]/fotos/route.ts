@@ -40,7 +40,11 @@ function respostaErro(
     {
       sucesso: false,
       mensagem,
-      ...(detalhes !== undefined ? { detalhes } : {}),
+      ...(detalhes !== undefined
+        ? {
+            detalhes,
+          }
+        : {}),
     },
     {
       status,
@@ -68,7 +72,7 @@ function ehArquivo(
 function obterArquivos(formData: FormData) {
   const arquivos: File[] = [];
 
-  for (const valor of formData.values()) {
+  for (const valor of formData.getAll("fotos")) {
     if (ehArquivo(valor) && valor.size > 0) {
       arquivos.push(valor);
     }
@@ -77,12 +81,29 @@ function obterArquivos(formData: FormData) {
   return arquivos;
 }
 
+function obterAmbienteId(formData: FormData) {
+  const valor = formData.get("ambienteId");
+
+  if (typeof valor !== "string") {
+    return null;
+  }
+
+  const ambienteId = valor.trim();
+
+  return ambienteId.length > 0
+    ? ambienteId
+    : null;
+}
+
 function validarArquivo(arquivo: File) {
   if (!TIPOS_PERMITIDOS.has(arquivo.type)) {
     return `O arquivo "${arquivo.name}" possui um formato não permitido. Envie imagens JPG, PNG ou WEBP.`;
   }
 
-  if (arquivo.size > TAMANHO_MAXIMO_POR_ARQUIVO) {
+  if (
+    arquivo.size >
+    TAMANHO_MAXIMO_POR_ARQUIVO
+  ) {
     return `O arquivo "${arquivo.name}" ultrapassa o limite de 10 MB.`;
   }
 
@@ -103,16 +124,18 @@ export async function POST(
   request: Request,
   contexto: ContextoRota,
 ) {
-  const { id } = await contexto.params;
+  const { id: vistoriaId } =
+    await contexto.params;
 
-  const vistoria = await prisma.vistoria.findUnique({
-    where: {
-      id,
-    },
-    select: {
-      id: true,
-    },
-  });
+  const vistoria =
+    await prisma.vistoria.findUnique({
+      where: {
+        id: vistoriaId,
+      },
+      select: {
+        id: true,
+      },
+    });
 
   if (!vistoria) {
     return respostaErro(
@@ -132,6 +155,29 @@ export async function POST(
     );
   }
 
+  const ambienteId =
+    obterAmbienteId(formData);
+
+  if (ambienteId) {
+    const ambiente =
+      await prisma.ambienteVistoria.findFirst({
+        where: {
+          id: ambienteId,
+          vistoriaId,
+        },
+        select: {
+          id: true,
+        },
+      });
+
+    if (!ambiente) {
+      return respostaErro(
+        "Ambiente não encontrado para esta vistoria.",
+        404,
+      );
+    }
+  }
+
   const arquivos = obterArquivos(formData);
 
   if (arquivos.length === 0) {
@@ -141,7 +187,10 @@ export async function POST(
     );
   }
 
-  if (arquivos.length > QUANTIDADE_MAXIMA_POR_ENVIO) {
+  if (
+    arquivos.length >
+    QUANTIDADE_MAXIMA_POR_ENVIO
+  ) {
     return respostaErro(
       `Envie no máximo ${QUANTIDADE_MAXIMA_POR_ENVIO} imagens por vez.`,
       400,
@@ -166,7 +215,11 @@ export async function POST(
   const pastaRelativa = path.join(
     "uploads",
     "vistorias",
-    vistoria.id,
+    vistoriaId,
+    ambienteId
+      ? "ambientes"
+      : "gerais",
+    ...(ambienteId ? [ambienteId] : []),
   );
 
   const pastaFisica = path.join(
@@ -175,7 +228,8 @@ export async function POST(
     pastaRelativa,
   );
 
-  const arquivosSalvos: ArquivoSalvo[] = [];
+  const arquivosSalvos: ArquivoSalvo[] =
+    [];
 
   try {
     await mkdir(pastaFisica, {
@@ -183,9 +237,8 @@ export async function POST(
     });
 
     for (const arquivo of arquivos) {
-      const extensao = TIPOS_PERMITIDOS.get(
-        arquivo.type,
-      );
+      const extensao =
+        TIPOS_PERMITIDOS.get(arquivo.type);
 
       if (!extensao) {
         throw new Error(
@@ -208,9 +261,13 @@ export async function POST(
         await arquivo.arrayBuffer(),
       );
 
-      await writeFile(caminhoFisico, buffer, {
-        flag: "wx",
-      });
+      await writeFile(
+        caminhoFisico,
+        buffer,
+        {
+          flag: "wx",
+        },
+      );
 
       arquivosSalvos.push({
         caminhoFisico,
@@ -224,7 +281,8 @@ export async function POST(
     const ultimaFoto =
       await prisma.fotoVistoria.findFirst({
         where: {
-          vistoriaId: vistoria.id,
+          vistoriaId,
+          ambienteId,
         },
         orderBy: {
           ordem: "desc",
@@ -237,33 +295,39 @@ export async function POST(
     const primeiraOrdem =
       (ultimaFoto?.ordem ?? -1) + 1;
 
-    const fotosCriadas = await prisma.$transaction(
-      arquivosSalvos.map(
-        (arquivo, indice) =>
-          prisma.fotoVistoria.create({
-            data: {
-              vistoriaId: vistoria.id,
-              nomeArquivo: arquivo.nomeOriginal,
-              arquivo: arquivo.caminhoPublico,
-              tipoMime: arquivo.tipoMime,
-              tamanho: arquivo.tamanho,
-              ordem: primeiraOrdem + indice,
-            },
-            select: {
-              id: true,
-              nomeArquivo: true,
-              arquivo: true,
-              legenda: true,
-              ambiente: true,
-              ordem: true,
-              tipoMime: true,
-              tamanho: true,
-              criadoEm: true,
-              atualizadoEm: true,
-            },
-          }),
-      ),
-    );
+    const fotosCriadas =
+      await prisma.$transaction(
+        arquivosSalvos.map(
+          (arquivo, indice) =>
+            prisma.fotoVistoria.create({
+              data: {
+                vistoriaId,
+                ambienteId,
+                nomeArquivo:
+                  arquivo.nomeOriginal,
+                arquivo:
+                  arquivo.caminhoPublico,
+                tipoMime:
+                  arquivo.tipoMime,
+                tamanho: arquivo.tamanho,
+                ordem:
+                  primeiraOrdem + indice,
+              },
+              select: {
+                id: true,
+                nomeArquivo: true,
+                arquivo: true,
+                legenda: true,
+                ordem: true,
+                tipoMime: true,
+                tamanho: true,
+                ambienteId: true,
+                criadoEm: true,
+                atualizadoEm: true,
+              },
+            }),
+        ),
+      );
 
     return NextResponse.json(
       {

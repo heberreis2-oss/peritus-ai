@@ -63,6 +63,9 @@ export default async function FotosImovelPage({
     criadoEm: foto.criadoEm.toISOString(),
   }));
 
+  const apiBaseUrl =
+    `/api/imoveis/${imovel.id}/fotos`;
+
   return (
     <AppLayout
       title="Registro Fotográfico"
@@ -80,8 +83,11 @@ export default async function FotosImovelPage({
         </div>
 
         <GerenciadorFotos
-          imovelId={imovel.id}
           fotos={fotos}
+          apiBaseUrl={apiBaseUrl}
+          tituloGaleria="Fotos do imóvel"
+          descricaoGaleria="Use os botões Subir e Descer para definir a ordem das fotos. Essa mesma sequência poderá ser usada nos laudos."
+          descricaoEstadoVazio="Selecione as imagens acima para iniciar o registro fotográfico deste imóvel."
         />
       </div>
     </AppLayout>

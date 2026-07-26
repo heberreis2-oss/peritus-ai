@@ -14,7 +14,6 @@ type FotoVistoria = {
   nomeArquivo: string;
   arquivo: string;
   legenda: string | null;
-  ambiente?: string | null;
   ordem: number;
   tipoMime: string | null;
   tamanho: number | null;
@@ -23,7 +22,11 @@ type FotoVistoria = {
 
 type Props = {
   vistoriaId: string;
+  ambienteId?: string | null;
   fotos: FotoVistoria[];
+  tituloGaleria?: string;
+  descricaoGaleria?: string;
+  descricaoEstadoVazio?: string;
 };
 
 type ArquivoSelecionado = {
@@ -38,7 +41,7 @@ type RespostaApi = {
   foto?: {
     id: string;
     legenda: string | null;
-    ambiente?: string | null;
+    ambienteId: string | null;
   };
 };
 
@@ -59,7 +62,9 @@ function formatarData(data: string) {
   }).format(new Date(data));
 }
 
-function formatarTamanho(tamanho?: number | null) {
+function formatarTamanho(
+  tamanho?: number | null,
+) {
   if (!tamanho || tamanho <= 0) {
     return "Tamanho não informado";
   }
@@ -69,65 +74,111 @@ function formatarTamanho(tamanho?: number | null) {
   }
 
   if (tamanho < 1024 * 1024) {
-    return `${(tamanho / 1024).toLocaleString("pt-BR", {
+    return `${(
+      tamanho / 1024
+    ).toLocaleString("pt-BR", {
       minimumFractionDigits: 0,
       maximumFractionDigits: 1,
     })} KB`;
   }
 
-  return `${(tamanho / (1024 * 1024)).toLocaleString(
-    "pt-BR",
-    {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 1,
-    },
-  )} MB`;
+  return `${(
+    tamanho /
+    (1024 * 1024)
+  ).toLocaleString("pt-BR", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 1,
+  })} MB`;
 }
 
 export default function GerenciadorFotos({
   vistoriaId,
+  ambienteId = null,
   fotos,
+  tituloGaleria = "Fotos da vistoria",
+  descricaoGaleria = "Use os botões Subir e Descer para definir a ordem das fotos. Essa sequência poderá ser usada nos relatórios e laudos.",
+  descricaoEstadoVazio = "Selecione as imagens acima para iniciar o registro fotográfico desta vistoria.",
 }: Props) {
   const router = useRouter();
-  const inputRef = useRef<HTMLInputElement>(null);
 
-  const [arquivosSelecionados, setArquivosSelecionados] =
-    useState<ArquivoSelecionado[]>([]);
-  const [enviando, setEnviando] = useState(false);
-  const [fotoExcluindoId, setFotoExcluindoId] =
-    useState<string | null>(null);
-  const [fotoEditandoId, setFotoEditandoId] =
-    useState<string | null>(null);
-  const [legendaEmEdicao, setLegendaEmEdicao] =
-    useState("");
-  const [ambienteEmEdicao, setAmbienteEmEdicao] =
-    useState("");
-  const [salvandoLegenda, setSalvandoLegenda] =
-    useState(false);
-  const [mensagemErro, setMensagemErro] = useState("");
-  const [mensagemSucesso, setMensagemSucesso] =
-    useState("");
-  const [fotosOrdenadas, setFotosOrdenadas] =
-    useState<FotoVistoria[]>(fotos);
-  const [salvandoOrdem, setSalvandoOrdem] =
+  const inputRef =
+    useRef<HTMLInputElement>(null);
+
+  const [
+    arquivosSelecionados,
+    setArquivosSelecionados,
+  ] = useState<ArquivoSelecionado[]>([]);
+
+  const [enviando, setEnviando] =
     useState(false);
 
-  useEffect(() => {
-    return () => {
-      arquivosSelecionados.forEach((item) => {
-        URL.revokeObjectURL(item.urlPreview);
-      });
-    };
-  }, [arquivosSelecionados]);
+  const [
+    fotoExcluindoId,
+    setFotoExcluindoId,
+  ] = useState<string | null>(null);
+
+  const [
+    fotoEditandoId,
+    setFotoEditandoId,
+  ] = useState<string | null>(null);
+
+  const [
+    legendaEmEdicao,
+    setLegendaEmEdicao,
+  ] = useState("");
+
+  const [
+    salvandoLegenda,
+    setSalvandoLegenda,
+  ] = useState(false);
+
+  const [mensagemErro, setMensagemErro] =
+    useState("");
+
+  const [
+    mensagemSucesso,
+    setMensagemSucesso,
+  ] = useState("");
+
+  const [
+    fotosOrdenadas,
+    setFotosOrdenadas,
+  ] = useState<FotoVistoria[]>(fotos);
+
+  const [
+    salvandoOrdem,
+    setSalvandoOrdem,
+  ] = useState(false);
 
   useEffect(() => {
     setFotosOrdenadas(fotos);
   }, [fotos]);
 
+  useEffect(() => {
+    return () => {
+      arquivosSelecionados.forEach(
+        (item) => {
+          URL.revokeObjectURL(
+            item.urlPreview,
+          );
+        },
+      );
+    };
+  }, [arquivosSelecionados]);
+
+  function limparMensagens() {
+    setMensagemErro("");
+    setMensagemSucesso("");
+  }
+
   function limparSelecao() {
-    arquivosSelecionados.forEach((item) => {
-      URL.revokeObjectURL(item.urlPreview);
-    });
+    arquivosSelecionados.forEach(
+      (item) => {
+        URL.revokeObjectURL(
+          item.urlPreview,
+        );
+      },
+    );
 
     setArquivosSelecionados([]);
 
@@ -139,8 +190,7 @@ export default function GerenciadorFotos({
   function selecionarArquivos(
     event: ChangeEvent<HTMLInputElement>,
   ) {
-    setMensagemErro("");
-    setMensagemSucesso("");
+    limparMensagens();
 
     const selecionados = Array.from(
       event.target.files ?? [],
@@ -158,6 +208,7 @@ export default function GerenciadorFotos({
       setMensagemErro(
         `Selecione no máximo ${QUANTIDADE_MAXIMA} imagens por envio.`,
       );
+
       event.target.value = "";
       return;
     }
@@ -165,13 +216,20 @@ export default function GerenciadorFotos({
     const erros: string[] = [];
 
     for (const arquivo of selecionados) {
-      if (!TIPOS_PERMITIDOS.includes(arquivo.type)) {
+      if (
+        !TIPOS_PERMITIDOS.includes(
+          arquivo.type,
+        )
+      ) {
         erros.push(
           `"${arquivo.name}" não é JPG, PNG ou WEBP.`,
         );
       }
 
-      if (arquivo.size > TAMANHO_MAXIMO) {
+      if (
+        arquivo.size >
+        TAMANHO_MAXIMO
+      ) {
         erros.push(
           `"${arquivo.name}" ultrapassa o limite de 10 MB.`,
         );
@@ -184,17 +242,19 @@ export default function GerenciadorFotos({
       return;
     }
 
-    const novosArquivos = selecionados.map(
-      (arquivo) => ({
+    const novosArquivos =
+      selecionados.map((arquivo) => ({
         arquivo,
-        urlPreview: URL.createObjectURL(arquivo),
-      }),
-    );
+        urlPreview:
+          URL.createObjectURL(arquivo),
+      }));
 
-    setArquivosSelecionados((atuais) => [
-      ...atuais,
-      ...novosArquivos,
-    ]);
+    setArquivosSelecionados(
+      (atuais) => [
+        ...atuais,
+        ...novosArquivos,
+      ],
+    );
 
     event.target.value = "";
   }
@@ -202,19 +262,23 @@ export default function GerenciadorFotos({
   function removerArquivoSelecionado(
     indiceRemover: number,
   ) {
-    setArquivosSelecionados((atuais) => {
-      const itemRemovido = atuais[indiceRemover];
+    setArquivosSelecionados(
+      (atuais) => {
+        const itemRemovido =
+          atuais[indiceRemover];
 
-      if (itemRemovido) {
-        URL.revokeObjectURL(
-          itemRemovido.urlPreview,
+        if (itemRemovido) {
+          URL.revokeObjectURL(
+            itemRemovido.urlPreview,
+          );
+        }
+
+        return atuais.filter(
+          (_, indice) =>
+            indice !== indiceRemover,
         );
-      }
-
-      return atuais.filter(
-        (_, indice) => indice !== indiceRemover,
-      );
-    });
+      },
+    );
   }
 
   async function enviarFotos(
@@ -230,14 +294,22 @@ export default function GerenciadorFotos({
     }
 
     setEnviando(true);
-    setMensagemErro("");
-    setMensagemSucesso("");
+    limparMensagens();
 
     const formData = new FormData();
 
-    arquivosSelecionados.forEach(({ arquivo }) => {
-      formData.append("fotos", arquivo);
-    });
+    arquivosSelecionados.forEach(
+      ({ arquivo }) => {
+        formData.append("fotos", arquivo);
+      },
+    );
+
+    if (ambienteId) {
+      formData.append(
+        "ambienteId",
+        ambienteId,
+      );
+    }
 
     try {
       const resposta = await fetch(
@@ -252,12 +324,16 @@ export default function GerenciadorFotos({
         (await resposta.json()) as RespostaApi;
 
       if (!resposta.ok) {
-        const detalhes = dados.detalhes?.length
-          ? ` ${dados.detalhes.join(" ")}`
-          : "";
+        const detalhes =
+          dados.detalhes?.length
+            ? ` ${dados.detalhes.join(" ")}`
+            : "";
 
         throw new Error(
-          `${dados.mensagem ?? "Não foi possível enviar as fotos."}${detalhes}`,
+          `${
+            dados.mensagem ??
+            "Não foi possível enviar as fotos."
+          }${detalhes}`,
         );
       }
 
@@ -284,8 +360,7 @@ export default function GerenciadorFotos({
     ordemAnterior: FotoVistoria[],
   ) {
     setSalvandoOrdem(true);
-    setMensagemErro("");
-    setMensagemSucesso("");
+    limparMensagens();
 
     try {
       const resposta = await fetch(
@@ -293,10 +368,14 @@ export default function GerenciadorFotos({
         {
           method: "PATCH",
           headers: {
-            "Content-Type": "application/json",
+            "Content-Type":
+              "application/json",
           },
           body: JSON.stringify({
-            fotoIds: novaOrdem.map((foto) => foto.id),
+            fotoIds: novaOrdem.map(
+              (foto) => foto.id,
+            ),
+            ambienteId,
           }),
         },
       );
@@ -315,9 +394,13 @@ export default function GerenciadorFotos({
         dados.mensagem ??
           "Ordem das fotos atualizada com sucesso.",
       );
+
       router.refresh();
     } catch (erro) {
-      setFotosOrdenadas(ordemAnterior);
+      setFotosOrdenadas(
+        ordemAnterior,
+      );
+
       setMensagemErro(
         erro instanceof Error
           ? erro.message
@@ -348,27 +431,39 @@ export default function GerenciadorFotos({
 
     if (
       indiceDestino < 0 ||
-      indiceDestino >= fotosOrdenadas.length
+      indiceDestino >=
+        fotosOrdenadas.length
     ) {
       return;
     }
 
-    const ordemAnterior = [...fotosOrdenadas];
-    const novaOrdem = [...fotosOrdenadas];
+    const ordemAnterior = [
+      ...fotosOrdenadas,
+    ];
 
-    [novaOrdem[indiceAtual], novaOrdem[indiceDestino]] = [
+    const novaOrdem = [
+      ...fotosOrdenadas,
+    ];
+
+    [
+      novaOrdem[indiceAtual],
+      novaOrdem[indiceDestino],
+    ] = [
       novaOrdem[indiceDestino],
       novaOrdem[indiceAtual],
     ];
 
-    const novaOrdemNormalizada = novaOrdem.map(
-      (foto, indice) => ({
-        ...foto,
-        ordem: indice,
-      }),
-    );
+    const novaOrdemNormalizada =
+      novaOrdem.map(
+        (foto, indice) => ({
+          ...foto,
+          ordem: indice,
+        }),
+      );
 
-    setFotosOrdenadas(novaOrdemNormalizada);
+    setFotosOrdenadas(
+      novaOrdemNormalizada,
+    );
 
     void salvarNovaOrdem(
       novaOrdemNormalizada,
@@ -376,16 +471,22 @@ export default function GerenciadorFotos({
     );
   }
 
-  function iniciarEdicaoLegenda(foto: FotoVistoria) {
-    if (fotoExcluindoId || salvandoLegenda) {
+  function iniciarEdicaoLegenda(
+    foto: FotoVistoria,
+  ) {
+    if (
+      fotoExcluindoId ||
+      salvandoLegenda
+    ) {
       return;
     }
 
-    setMensagemErro("");
-    setMensagemSucesso("");
+    limparMensagens();
+
     setFotoEditandoId(foto.id);
-    setLegendaEmEdicao(foto.legenda ?? "");
-    setAmbienteEmEdicao(foto.ambiente ?? "");
+    setLegendaEmEdicao(
+      foto.legenda ?? "",
+    );
   }
 
   function cancelarEdicaoLegenda() {
@@ -395,17 +496,20 @@ export default function GerenciadorFotos({
 
     setFotoEditandoId(null);
     setLegendaEmEdicao("");
-    setAmbienteEmEdicao("");
   }
 
-  async function salvarLegenda(foto: FotoVistoria) {
-    if (salvandoLegenda || fotoExcluindoId) {
+  async function salvarLegenda(
+    foto: FotoVistoria,
+  ) {
+    if (
+      salvandoLegenda ||
+      fotoExcluindoId
+    ) {
       return;
     }
 
     setSalvandoLegenda(true);
-    setMensagemErro("");
-    setMensagemSucesso("");
+    limparMensagens();
 
     try {
       const resposta = await fetch(
@@ -413,11 +517,11 @@ export default function GerenciadorFotos({
         {
           method: "PATCH",
           headers: {
-            "Content-Type": "application/json",
+            "Content-Type":
+              "application/json",
           },
           body: JSON.stringify({
             legenda: legendaEmEdicao,
-            ambiente: ambienteEmEdicao,
           }),
         },
       );
@@ -428,30 +532,33 @@ export default function GerenciadorFotos({
       if (!resposta.ok) {
         throw new Error(
           dados.mensagem ??
-            "Não foi possível atualizar os dados da foto.",
+            "Não foi possível atualizar a legenda.",
         );
       }
 
       setMensagemSucesso(
         dados.mensagem ??
-          "Dados da foto atualizados com sucesso.",
+          "Legenda atualizada com sucesso.",
       );
+
       setFotoEditandoId(null);
       setLegendaEmEdicao("");
-      setAmbienteEmEdicao("");
+
       router.refresh();
     } catch (erro) {
       setMensagemErro(
         erro instanceof Error
           ? erro.message
-          : "Não foi possível atualizar os dados da foto.",
+          : "Não foi possível atualizar a legenda.",
       );
     } finally {
       setSalvandoLegenda(false);
     }
   }
 
-  async function excluirFoto(foto: FotoVistoria) {
+  async function excluirFoto(
+    foto: FotoVistoria,
+  ) {
     if (fotoExcluindoId) {
       return;
     }
@@ -465,8 +572,7 @@ export default function GerenciadorFotos({
     }
 
     setFotoExcluindoId(foto.id);
-    setMensagemErro("");
-    setMensagemSucesso("");
+    limparMensagens();
 
     try {
       const resposta = await fetch(
@@ -512,8 +618,10 @@ export default function GerenciadorFotos({
           </h2>
 
           <p className="mt-1 text-sm text-slate-500">
-            Envie imagens JPG, PNG ou WEBP, com até 10 MB
-            cada. É possível enviar até 20 imagens por vez.
+            Envie imagens JPG, PNG ou
+            WEBP, com até 10 MB cada. É
+            possível enviar até 20 imagens
+            por vez.
           </p>
         </div>
 
@@ -532,7 +640,9 @@ export default function GerenciadorFotos({
 
           <button
             type="button"
-            onClick={() => inputRef.current?.click()}
+            onClick={() =>
+              inputRef.current?.click()
+            }
             disabled={enviando}
             className="inline-flex items-center justify-center rounded-lg border border-blue-600 px-4 py-2.5 font-medium text-blue-600 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
           >
@@ -551,12 +661,16 @@ export default function GerenciadorFotos({
             </div>
           ) : null}
 
-          {arquivosSelecionados.length > 0 ? (
+          {arquivosSelecionados.length >
+          0 ? (
             <div className="space-y-4">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm font-medium text-slate-700">
-                  {arquivosSelecionados.length}{" "}
-                  {arquivosSelecionados.length === 1
+                  {
+                    arquivosSelecionados.length
+                  }{" "}
+                  {arquivosSelecionados.length ===
+                  1
                     ? "imagem selecionada"
                     : "imagens selecionadas"}
                 </p>
@@ -580,7 +694,9 @@ export default function GerenciadorFotos({
                     >
                       <div className="aspect-[4/3] overflow-hidden bg-slate-100">
                         <img
-                          src={item.urlPreview}
+                          src={
+                            item.urlPreview
+                          }
                           alt={`Pré-visualização de ${item.arquivo.name}`}
                           className="h-full w-full object-cover"
                         />
@@ -590,14 +706,21 @@ export default function GerenciadorFotos({
                         <div>
                           <p
                             className="truncate text-sm font-medium text-slate-900"
-                            title={item.arquivo.name}
+                            title={
+                              item.arquivo
+                                .name
+                            }
                           >
-                            {item.arquivo.name}
+                            {
+                              item.arquivo
+                                .name
+                            }
                           </p>
 
                           <p className="mt-1 text-xs text-slate-500">
                             {formatarTamanho(
-                              item.arquivo.size,
+                              item.arquivo
+                                .size,
                             )}
                           </p>
                         </div>
@@ -624,7 +747,8 @@ export default function GerenciadorFotos({
                 type="submit"
                 disabled={
                   enviando ||
-                  arquivosSelecionados.length === 0
+                  arquivosSelecionados.length ===
+                    0
                 }
                 className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-5 py-2.5 font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
@@ -633,7 +757,8 @@ export default function GerenciadorFotos({
                   : `Enviar ${
                       arquivosSelecionados.length
                     } ${
-                      arquivosSelecionados.length === 1
+                      arquivosSelecionados.length ===
+                      1
                         ? "foto"
                         : "fotos"
                     }`}
@@ -647,16 +772,15 @@ export default function GerenciadorFotos({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">
-              Fotos da vistoria
+              {tituloGaleria}
             </h2>
 
             <p className="mt-1 text-sm text-slate-500">
-              Use os botões Subir e Descer para definir a
-              ordem das fotos. Essa mesma sequência poderá ser
-              usada nos relatórios e laudos.
+              {descricaoGaleria}
             </p>
 
-            {fotosOrdenadas.length > 1 ? (
+            {fotosOrdenadas.length >
+            1 ? (
               <p className="mt-2 text-xs font-medium text-blue-600">
                 {salvandoOrdem
                   ? "Salvando nova ordem..."
@@ -684,225 +808,247 @@ export default function GerenciadorFotos({
             </h3>
 
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
-              Selecione as imagens acima para iniciar o
-              registro fotográfico desta vistoria.
+              {descricaoEstadoVazio}
             </p>
           </div>
         ) : (
           <div className="mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-            {fotosOrdenadas.map((foto, indice) => (
-              <article
-                key={foto.id}
-                className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
-              >
-                <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
-                  <img
-                    src={foto.arquivo}
-                    alt={
-                      foto.legenda?.trim() ||
-                      `Foto ${indice + 1} da vistoria`
-                    }
-                    className="h-full w-full object-cover"
-                  />
+            {fotosOrdenadas.map(
+              (foto, indice) => (
+                <article
+                  key={foto.id}
+                  className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+                >
+                  <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
+                    <img
+                      src={foto.arquivo}
+                      alt={
+                        foto.legenda?.trim() ||
+                        `Foto ${indice + 1}`
+                      }
+                      className="h-full w-full object-cover"
+                    />
 
-                  <span className="absolute left-3 top-3 rounded-full bg-slate-950/75 px-2.5 py-1 text-xs font-semibold text-white">
-                    Foto {indice + 1}
-                  </span>
-
-                </div>
-
-                <div className="space-y-4 p-4">
-                  <div>
-                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                      Ambiente
-                    </p>
-
-                    {fotoEditandoId === foto.id ? (
-                      <input
-                        type="text"
-                        value={ambienteEmEdicao}
-                        onChange={(event) =>
-                          setAmbienteEmEdicao(
-                            event.target.value,
-                          )
-                        }
-                        maxLength={120}
-                        disabled={salvandoLegenda}
-                        placeholder="Ex.: Sala, cozinha, fachada"
-                        className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100"
-                      />
-                    ) : (
-                      <p className="mt-1 min-h-6 text-sm font-medium text-slate-900">
-                        {foto.ambiente?.trim() ||
-                          "Não informado"}
-                      </p>
-                    )}
+                    <span className="absolute left-3 top-3 rounded-full bg-slate-950/75 px-2.5 py-1 text-xs font-semibold text-white">
+                      Foto {indice + 1}
+                    </span>
                   </div>
 
-                  <div>
-                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                      Legenda
-                    </p>
+                  <div className="space-y-4 p-4">
+                    <div>
+                      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                        Legenda
+                      </p>
 
-                    {fotoEditandoId === foto.id ? (
-                      <div className="mt-2 space-y-3">
-                        <textarea
-                          value={legendaEmEdicao}
-                          onChange={(event) =>
-                            setLegendaEmEdicao(
-                              event.target.value,
-                            )
-                          }
-                          maxLength={500}
-                          rows={3}
-                          autoFocus
-                          disabled={salvandoLegenda}
-                          placeholder="Ex.: Fachada principal"
-                          className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100"
-                        />
+                      {fotoEditandoId ===
+                      foto.id ? (
+                        <div className="mt-2 space-y-3">
+                          <textarea
+                            value={
+                              legendaEmEdicao
+                            }
+                            onChange={(
+                              event,
+                            ) =>
+                              setLegendaEmEdicao(
+                                event.target
+                                  .value,
+                              )
+                            }
+                            maxLength={500}
+                            rows={3}
+                            autoFocus
+                            disabled={
+                              salvandoLegenda
+                            }
+                            placeholder="Ex.: Parede com sinais de umidade"
+                            className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100"
+                          />
 
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="text-xs text-slate-500">
-                            {legendaEmEdicao.length}/500
-                          </span>
-
-                          <div className="flex gap-2">
-                            <button
-                              type="button"
-                              onClick={cancelarEdicaoLegenda}
-                              disabled={salvandoLegenda}
-                              className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-                            >
-                              Cancelar
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                salvarLegenda(foto)
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-xs text-slate-500">
+                              {
+                                legendaEmEdicao.length
                               }
-                              disabled={salvandoLegenda}
-                              className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-                            >
-                              {salvandoLegenda
-                                ? "Salvando..."
-                                : "Salvar"}
-                            </button>
+                              /500
+                            </span>
+
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={
+                                  cancelarEdicaoLegenda
+                                }
+                                disabled={
+                                  salvandoLegenda
+                                }
+                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                Cancelar
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  salvarLegenda(
+                                    foto,
+                                  )
+                                }
+                                disabled={
+                                  salvandoLegenda
+                                }
+                                className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                {salvandoLegenda
+                                  ? "Salvando..."
+                                  : "Salvar"}
+                              </button>
+                            </div>
                           </div>
                         </div>
+                      ) : (
+                        <p className="mt-1 min-h-6 text-sm font-medium text-slate-900">
+                          {foto.legenda?.trim() ||
+                            "Sem legenda"}
+                        </p>
+                      )}
+                    </div>
+
+                    <dl className="grid grid-cols-2 gap-3 text-xs">
+                      <div>
+                        <dt className="text-slate-500">
+                          Incluída em
+                        </dt>
+
+                        <dd className="mt-1 font-medium text-slate-700">
+                          {formatarData(
+                            foto.criadoEm,
+                          )}
+                        </dd>
                       </div>
-                    ) : (
-                      <p className="mt-1 min-h-6 text-sm font-medium text-slate-900">
-                        {foto.legenda?.trim() ||
-                          "Sem legenda"}
-                      </p>
-                    )}
+
+                      <div>
+                        <dt className="text-slate-500">
+                          Tamanho
+                        </dt>
+
+                        <dd className="mt-1 font-medium text-slate-700">
+                          {formatarTamanho(
+                            foto.tamanho,
+                          )}
+                        </dd>
+                      </div>
+
+                      <div className="col-span-2">
+                        <dt className="text-slate-500">
+                          Arquivo original
+                        </dt>
+
+                        <dd
+                          className="mt-1 truncate font-medium text-slate-700"
+                          title={
+                            foto.nomeArquivo
+                          }
+                        >
+                          {
+                            foto.nomeArquivo
+                          }
+                        </dd>
+                      </div>
+                    </dl>
+
+                    {fotoEditandoId !==
+                      foto.id &&
+                    fotosOrdenadas.length >
+                      1 ? (
+                      <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-4">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            moverFoto(
+                              indice,
+                              "subir",
+                            )
+                          }
+                          disabled={
+                            indice === 0 ||
+                            salvandoOrdem ||
+                            salvandoLegenda ||
+                            fotoExcluindoId !==
+                              null
+                          }
+                          className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          ↑ Subir
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            moverFoto(
+                              indice,
+                              "descer",
+                            )
+                          }
+                          disabled={
+                            indice ===
+                              fotosOrdenadas.length -
+                                1 ||
+                            salvandoOrdem ||
+                            salvandoLegenda ||
+                            fotoExcluindoId !==
+                              null
+                          }
+                          className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          ↓ Descer
+                        </button>
+                      </div>
+                    ) : null}
+
+                    {fotoEditandoId !==
+                    foto.id ? (
+                      <div className="flex gap-2 border-t border-slate-100 pt-4">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            iniciarEdicaoLegenda(
+                              foto,
+                            )
+                          }
+                          disabled={
+                            fotoExcluindoId !==
+                              null ||
+                            salvandoLegenda
+                          }
+                          className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          Editar legenda
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            excluirFoto(foto)
+                          }
+                          disabled={
+                            fotoExcluindoId !==
+                              null ||
+                            salvandoLegenda
+                          }
+                          className="flex-1 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {fotoExcluindoId ===
+                          foto.id
+                            ? "Excluindo..."
+                            : "Excluir"}
+                        </button>
+                      </div>
+                    ) : null}
                   </div>
-
-                  <dl className="grid grid-cols-2 gap-3 text-xs">
-                    <div>
-                      <dt className="text-slate-500">
-                        Incluída em
-                      </dt>
-                      <dd className="mt-1 font-medium text-slate-700">
-                        {formatarData(foto.criadoEm)}
-                      </dd>
-                    </div>
-
-                    <div>
-                      <dt className="text-slate-500">
-                        Tamanho
-                      </dt>
-                      <dd className="mt-1 font-medium text-slate-700">
-                        {formatarTamanho(foto.tamanho)}
-                      </dd>
-                    </div>
-
-                    <div className="col-span-2">
-                      <dt className="text-slate-500">
-                        Arquivo original
-                      </dt>
-                      <dd
-                        className="mt-1 truncate font-medium text-slate-700"
-                        title={foto.nomeArquivo}
-                      >
-                        {foto.nomeArquivo}
-                      </dd>
-                    </div>
-                  </dl>
-
-                  {fotoEditandoId !== foto.id &&
-                  fotosOrdenadas.length > 1 ? (
-                    <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-4">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          moverFoto(indice, "subir")
-                        }
-                        disabled={
-                          indice === 0 ||
-                          salvandoOrdem ||
-                          salvandoLegenda ||
-                          fotoExcluindoId !== null
-                        }
-                        className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        ↑ Subir
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          moverFoto(indice, "descer")
-                        }
-                        disabled={
-                          indice ===
-                            fotosOrdenadas.length - 1 ||
-                          salvandoOrdem ||
-                          salvandoLegenda ||
-                          fotoExcluindoId !== null
-                        }
-                        className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        ↓ Descer
-                      </button>
-                    </div>
-                  ) : null}
-
-                  {fotoEditandoId !== foto.id ? (
-                    <div className="flex gap-2 border-t border-slate-100 pt-4">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          iniciarEdicaoLegenda(foto)
-                        }
-                        disabled={
-                          fotoExcluindoId !== null ||
-                          salvandoLegenda
-                        }
-                        className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        Editar dados
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => excluirFoto(foto)}
-                        disabled={
-                          fotoExcluindoId !== null ||
-                          salvandoLegenda
-                        }
-                        className="flex-1 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {fotoExcluindoId === foto.id
-                          ? "Excluindo..."
-                          : "Excluir"}
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-              </article>
-            ))}
+                </article>
+              ),
+            )}
           </div>
         )}
       </section>

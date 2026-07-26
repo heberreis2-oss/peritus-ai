@@ -111,7 +111,9 @@ function converterData(
     return null;
   }
 
-  return new Date(`${valor}T12:00:00`);
+  return new Date(
+    `${valor}T12:00:00`,
+  );
 }
 
 function converterDecimal(
@@ -154,7 +156,16 @@ async function validarAvaliacao(
   avaliacaoId?: string,
 ): Promise<PesquisaMercadoActionState | null> {
   if (!avaliacaoId) {
-    return null;
+    return {
+      sucesso: false,
+      mensagem:
+        "Não foi possível identificar a avaliação.",
+      erros: {
+        avaliacaoId: [
+          "A avaliação é obrigatória.",
+        ],
+      },
+    };
   }
 
   const avaliacao =
@@ -199,7 +210,9 @@ function montarDadosPesquisa(
       dados.cidade ?? null,
 
     estado:
-      dados.estado ?? null,
+      dados.estado
+        ?.trim()
+        .toUpperCase() ?? null,
 
     bairroRegiao:
       dados.bairroRegiao ?? null,
@@ -239,6 +252,29 @@ function montarDadosPesquisa(
   };
 }
 
+function revalidarRotasPesquisa(
+  avaliacaoId: string,
+  pesquisaId?: string,
+) {
+  revalidatePath(
+    `/avaliacoes/${avaliacaoId}`,
+  );
+
+  revalidatePath(
+    `/avaliacoes/${avaliacaoId}/pesquisas`,
+  );
+
+  if (pesquisaId) {
+    revalidatePath(
+      `/avaliacoes/${avaliacaoId}/pesquisas/${pesquisaId}`,
+    );
+
+    revalidatePath(
+      `/avaliacoes/${avaliacaoId}/pesquisas/${pesquisaId}/editar`,
+    );
+  }
+}
+
 export async function criarPesquisaMercado(
   _estadoAnterior: PesquisaMercadoActionState,
   formData: FormData,
@@ -259,6 +295,19 @@ export async function criarPesquisaMercado(
   }
 
   const dados = resultado.data;
+
+  if (!dados.avaliacaoId) {
+    return {
+      sucesso: false,
+      mensagem:
+        "Não foi possível identificar a avaliação.",
+      erros: {
+        avaliacaoId: [
+          "A avaliação é obrigatória.",
+        ],
+      },
+    };
+  }
 
   let pesquisaCriadaId: string;
 
@@ -292,7 +341,7 @@ export async function criarPesquisaMercado(
       pesquisa.id;
   } catch (erro) {
     console.error(
-      "Erro ao cadastrar pesquisa:",
+      "Erro ao cadastrar pesquisa de mercado:",
       erro,
     );
 
@@ -303,117 +352,125 @@ export async function criarPesquisaMercado(
     };
   }
 
-  revalidatePath(
-    "/pesquisa-mercado",
+  revalidarRotasPesquisa(
+    dados.avaliacaoId,
+    pesquisaCriadaId,
   );
 
   redirect(
-    `/pesquisa-mercado/${pesquisaCriadaId}`,
+    `/avaliacoes/${dados.avaliacaoId}/pesquisas/${pesquisaCriadaId}`,
   );
 }
+
 export async function atualizarPesquisaMercado(
-    id: string,
-    _estadoAnterior: PesquisaMercadoActionState,
-    formData: FormData,
-  ): Promise<PesquisaMercadoActionState> {
-    if (!id) {
-      return {
-        sucesso: false,
-        mensagem:
-          "Não foi possível identificar a pesquisa de mercado.",
-      };
-    }
-  
-    const resultado =
-      pesquisaMercadoSchema.safeParse(
-        obterDadosFormulario(formData),
-      );
-  
-    if (!resultado.success) {
-      return {
-        sucesso: false,
-        mensagem:
-          "Existem campos inválidos. Verifique os dados informados.",
-        erros:
-          resultado.error.flatten().fieldErrors,
-      };
-    }
-  
-    const dados = resultado.data;
-  
-    try {
-      const pesquisaExiste =
-        await prisma.pesquisaMercado.findUnique({
-          where: {
-            id,
-          },
-          select: {
-            id: true,
-          },
-        });
-  
-      if (!pesquisaExiste) {
-        return {
-          sucesso: false,
-          mensagem:
-            "A pesquisa de mercado que você tentou editar não foi encontrada.",
-        };
-      }
-  
-      const erroAvaliacao =
-        await validarAvaliacao(
-          dados.avaliacaoId,
-        );
-  
-      if (erroAvaliacao) {
-        return erroAvaliacao;
-      }
-  
-      await prisma.pesquisaMercado.update({
+  id: string,
+  _estadoAnterior: PesquisaMercadoActionState,
+  formData: FormData,
+): Promise<PesquisaMercadoActionState> {
+  if (!id) {
+    return {
+      sucesso: false,
+      mensagem:
+        "Não foi possível identificar a pesquisa de mercado.",
+    };
+  }
+
+  const resultado =
+    pesquisaMercadoSchema.safeParse(
+      obterDadosFormulario(formData),
+    );
+
+  if (!resultado.success) {
+    return {
+      sucesso: false,
+      mensagem:
+        "Existem campos inválidos. Verifique os dados informados.",
+      erros:
+        resultado.error.flatten().fieldErrors,
+    };
+  }
+
+  const dados = resultado.data;
+
+  if (!dados.avaliacaoId) {
+    return {
+      sucesso: false,
+      mensagem:
+        "Não foi possível identificar a avaliação.",
+      erros: {
+        avaliacaoId: [
+          "A avaliação é obrigatória.",
+        ],
+      },
+    };
+  }
+
+  try {
+    const pesquisaExiste =
+      await prisma.pesquisaMercado.findUnique({
         where: {
           id,
         },
-  
-        data: montarDadosPesquisa(
-          dados,
-        ),
+        select: {
+          id: true,
+        },
       });
-    } catch (erro) {
-      console.error(
-        "Erro ao atualizar pesquisa de mercado:",
-        erro,
-      );
-  
+
+    if (!pesquisaExiste) {
       return {
         sucesso: false,
         mensagem:
-          "Não foi possível atualizar a pesquisa de mercado. Tente novamente.",
+          "A pesquisa de mercado que você tentou editar não foi encontrada.",
       };
     }
-  
-    revalidatePath(
-      "/pesquisa-mercado",
-    );
-  
-    revalidatePath(
-      `/pesquisa-mercado/${id}`,
-    );
-  
-    revalidatePath(
-      `/pesquisa-mercado/${id}/editar`,
-    );
-  
-    redirect(
-      `/pesquisa-mercado/${id}`,
-    );
-  }
-  
-  export async function obterPesquisaMercado(
-    id: string,
-  ) {
-    return prisma.pesquisaMercado.findUnique({
+
+    const erroAvaliacao =
+      await validarAvaliacao(
+        dados.avaliacaoId,
+      );
+
+    if (erroAvaliacao) {
+      return erroAvaliacao;
+    }
+
+    await prisma.pesquisaMercado.update({
       where: {
         id,
       },
+
+      data: montarDadosPesquisa(
+        dados,
+      ),
     });
+  } catch (erro) {
+    console.error(
+      "Erro ao atualizar pesquisa de mercado:",
+      erro,
+    );
+
+    return {
+      sucesso: false,
+      mensagem:
+        "Não foi possível atualizar a pesquisa de mercado. Tente novamente.",
+    };
   }
+
+  revalidarRotasPesquisa(
+    dados.avaliacaoId,
+    id,
+  );
+
+  redirect(
+    `/avaliacoes/${dados.avaliacaoId}/pesquisas/${id}`,
+  );
+}
+
+export async function obterPesquisaMercado(
+  id: string,
+) {
+  return prisma.pesquisaMercado.findUnique({
+    where: {
+      id,
+    },
+  });
+}

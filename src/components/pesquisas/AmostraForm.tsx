@@ -1,0 +1,780 @@
+"use client";
+
+import {
+  atualizarAmostraMercado,
+  criarAmostraMercado,
+  type AmostraMercadoActionState,
+} from "@/actions/amostraMercado";
+import Link from "next/link";
+import {
+  useActionState,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { useFormStatus } from "react-dom";
+
+export type AmostraFormValores = {
+  fonte?: string;
+  endereco?: string;
+  bairro?: string;
+  cidade?: string;
+  estado?: string;
+  tipoImovel?: string;
+  area?: string;
+  valorOferta?: string;
+  valorMetroQuadrado?: string;
+  fatorOferta?: string;
+  valorHomogeneizado?: string;
+  link?: string;
+  telefoneContato?: string;
+  observacoes?: string;
+};
+
+type AmostraFormProps = {
+  avaliacaoId: string;
+  pesquisaId: string;
+  modo?: "criar" | "editar";
+  amostraId?: string;
+  valoresIniciais?: AmostraFormValores;
+};
+
+const estadoInicial: AmostraMercadoActionState = {
+  sucesso: false,
+  mensagem: "",
+};
+
+const tiposImovel = [
+  {
+    value: "APARTAMENTO",
+    label: "Apartamento",
+  },
+  {
+    value: "CASA",
+    label: "Casa",
+  },
+  {
+    value: "TERRENO",
+    label: "Terreno",
+  },
+  {
+    value: "SALA_COMERCIAL",
+    label: "Sala comercial",
+  },
+  {
+    value: "LOJA",
+    label: "Loja",
+  },
+  {
+    value: "GALPAO",
+    label: "Galpão",
+  },
+  {
+    value: "PREDIO",
+    label: "Prédio",
+  },
+  {
+    value: "RURAL",
+    label: "Rural",
+  },
+  {
+    value: "OUTRO",
+    label: "Outro",
+  },
+] as const;
+
+function BotaoSalvar({
+  modo,
+}: {
+  modo: "criar" | "editar";
+}) {
+  const { pending } = useFormStatus();
+
+  const textoNormal =
+    modo === "editar"
+      ? "Atualizar amostra"
+      : "Salvar amostra";
+
+  const textoPendente =
+    modo === "editar"
+      ? "Atualizando..."
+      : "Salvando...";
+
+  return (
+    <button
+      type="submit"
+      disabled={pending}
+      className="inline-flex h-11 items-center justify-center rounded-lg bg-blue-700 px-6 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      {pending
+        ? textoPendente
+        : textoNormal}
+    </button>
+  );
+}
+
+function MensagemErro({
+  mensagens,
+}: {
+  mensagens?: string[];
+}) {
+  if (!mensagens?.length) {
+    return null;
+  }
+
+  return (
+    <p className="mt-1 text-sm text-red-600">
+      {mensagens[0]}
+    </p>
+  );
+}
+
+function converterNumeroBrasileiro(
+  valor: string,
+) {
+  if (!valor.trim()) {
+    return null;
+  }
+
+  const normalizado = valor
+    .trim()
+    .replace(/\s/g, "")
+    .replace(/\./g, "")
+    .replace(",", ".");
+
+  const numero = Number(normalizado);
+
+  return Number.isFinite(numero)
+    ? numero
+    : null;
+}
+
+function formatarNumeroBrasileiro(
+  valor: number,
+) {
+  return new Intl.NumberFormat("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(valor);
+}
+
+export default function AmostraForm({
+  avaliacaoId,
+  pesquisaId,
+  modo = "criar",
+  amostraId,
+  valoresIniciais = {},
+}: AmostraFormProps) {
+  const action = useMemo(() => {
+    if (
+      modo === "editar" &&
+      amostraId
+    ) {
+      return atualizarAmostraMercado.bind(
+        null,
+        amostraId,
+      );
+    }
+
+    return criarAmostraMercado;
+  }, [amostraId, modo]);
+
+  const [estado, formAction] =
+    useActionState(
+      action,
+      {
+        ...estadoInicial,
+        valores: valoresIniciais,
+      },
+    );
+
+  const [area, setArea] = useState(
+    estado.valores?.area ??
+      valoresIniciais.area ??
+      "",
+  );
+
+  const [
+    valorOferta,
+    setValorOferta,
+  ] = useState(
+    estado.valores?.valorOferta ??
+      valoresIniciais.valorOferta ??
+      "",
+  );
+
+  const [
+    valorMetroQuadrado,
+    setValorMetroQuadrado,
+  ] = useState(
+    estado.valores
+      ?.valorMetroQuadrado ??
+      valoresIniciais
+        .valorMetroQuadrado ??
+      "",
+  );
+
+  useEffect(() => {
+    const areaNumero =
+      converterNumeroBrasileiro(area);
+
+    const valorOfertaNumero =
+      converterNumeroBrasileiro(
+        valorOferta,
+      );
+
+    if (
+      areaNumero === null ||
+      valorOfertaNumero === null ||
+      areaNumero <= 0
+    ) {
+      return;
+    }
+
+    setValorMetroQuadrado(
+      formatarNumeroBrasileiro(
+        valorOfertaNumero /
+          areaNumero,
+      ),
+    );
+  }, [area, valorOferta]);
+
+  const voltarUrl =
+    `/avaliacoes/${avaliacaoId}` +
+    `/pesquisas/${pesquisaId}`;
+
+  return (
+    <form
+      action={formAction}
+      className="space-y-6"
+    >
+      <input
+        type="hidden"
+        name="avaliacaoId"
+        value={avaliacaoId}
+      />
+
+      <input
+        type="hidden"
+        name="pesquisaId"
+        value={pesquisaId}
+      />
+
+      {estado.mensagem ? (
+        <div
+          className={`rounded-lg border px-4 py-3 text-sm ${
+            estado.sucesso
+              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+              : "border-red-200 bg-red-50 text-red-700"
+          }`}
+        >
+          {estado.mensagem}
+        </div>
+      ) : null}
+
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">
+            Identificação da amostra
+          </h2>
+
+          <p className="mt-1 text-sm text-slate-500">
+            Informe a fonte e os dados
+            principais do imóvel
+            pesquisado.
+          </p>
+        </div>
+
+        <div className="mt-6 grid gap-5 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="fonte"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Fonte
+            </label>
+
+            <input
+              id="fonte"
+              name="fonte"
+              type="text"
+              defaultValue={
+                estado.valores?.fonte ??
+                valoresIniciais.fonte ??
+                ""
+              }
+              placeholder="Ex.: Imobiliária, corretor ou portal"
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            />
+
+            <MensagemErro
+              mensagens={
+                estado.erros?.fonte
+              }
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="tipoImovel"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Tipo de imóvel
+            </label>
+
+            <select
+              id="tipoImovel"
+              name="tipoImovel"
+              defaultValue={
+                estado.valores
+                  ?.tipoImovel ??
+                valoresIniciais
+                  .tipoImovel ??
+                ""
+              }
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            >
+              <option value="">
+                Selecione
+              </option>
+
+              {tiposImovel.map(
+                (tipo) => (
+                  <option
+                    key={tipo.value}
+                    value={tipo.value}
+                  >
+                    {tipo.label}
+                  </option>
+                ),
+              )}
+            </select>
+
+            <MensagemErro
+              mensagens={
+                estado.erros
+                  ?.tipoImovel
+              }
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="link"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Link do anúncio
+            </label>
+
+            <input
+              id="link"
+              name="link"
+              type="url"
+              defaultValue={
+                estado.valores?.link ??
+                valoresIniciais.link ??
+                ""
+              }
+              placeholder="https://..."
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            />
+
+            <MensagemErro
+              mensagens={
+                estado.erros?.link
+              }
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="telefoneContato"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Telefone de contato
+            </label>
+
+            <input
+              id="telefoneContato"
+              name="telefoneContato"
+              type="text"
+              defaultValue={
+                estado.valores
+                  ?.telefoneContato ??
+                valoresIniciais
+                  .telefoneContato ??
+                ""
+              }
+              placeholder="(00) 00000-0000"
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            />
+
+            <MensagemErro
+              mensagens={
+                estado.erros
+                  ?.telefoneContato
+              }
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">
+            Localização
+          </h2>
+
+          <p className="mt-1 text-sm text-slate-500">
+            Informe onde o imóvel da
+            amostra está localizado.
+          </p>
+        </div>
+
+        <div className="mt-6 grid gap-5 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="endereco"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Endereço
+            </label>
+
+            <input
+              id="endereco"
+              name="endereco"
+              type="text"
+              defaultValue={
+                estado.valores
+                  ?.endereco ??
+                valoresIniciais
+                  .endereco ??
+                ""
+              }
+              placeholder="Rua, avenida, número e complemento"
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            />
+
+            <MensagemErro
+              mensagens={
+                estado.erros?.endereco
+              }
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="bairro"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Bairro
+            </label>
+
+            <input
+              id="bairro"
+              name="bairro"
+              type="text"
+              defaultValue={
+                estado.valores
+                  ?.bairro ??
+                valoresIniciais
+                  .bairro ??
+                ""
+              }
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            />
+
+            <MensagemErro
+              mensagens={
+                estado.erros?.bairro
+              }
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="cidade"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Cidade
+            </label>
+
+            <input
+              id="cidade"
+              name="cidade"
+              type="text"
+              defaultValue={
+                estado.valores
+                  ?.cidade ??
+                valoresIniciais
+                  .cidade ??
+                ""
+              }
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            />
+
+            <MensagemErro
+              mensagens={
+                estado.erros?.cidade
+              }
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="estado"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Estado
+            </label>
+
+            <input
+              id="estado"
+              name="estado"
+              type="text"
+              maxLength={2}
+              defaultValue={
+                estado.valores
+                  ?.estado ??
+                valoresIniciais
+                  .estado ??
+                ""
+              }
+              placeholder="SP"
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm uppercase text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100 sm:max-w-32"
+            />
+
+            <MensagemErro
+              mensagens={
+                estado.erros?.estado
+              }
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">
+            Dados de mercado
+          </h2>
+
+          <p className="mt-1 text-sm text-slate-500">
+            Informe área, valor de
+            oferta e parâmetros
+            utilizados na avaliação.
+          </p>
+        </div>
+
+        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <label
+              htmlFor="area"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Área (m²)
+            </label>
+
+            <input
+              id="area"
+              name="area"
+              type="text"
+              inputMode="decimal"
+              value={area}
+              onChange={(evento) =>
+                setArea(
+                  evento.target.value,
+                )
+              }
+              placeholder="0,00"
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            />
+
+            <MensagemErro
+              mensagens={
+                estado.erros?.area
+              }
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="valorOferta"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Valor da oferta
+            </label>
+
+            <input
+              id="valorOferta"
+              name="valorOferta"
+              type="text"
+              inputMode="decimal"
+              value={valorOferta}
+              onChange={(evento) =>
+                setValorOferta(
+                  evento.target.value,
+                )
+              }
+              placeholder="0,00"
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            />
+
+            <MensagemErro
+              mensagens={
+                estado.erros
+                  ?.valorOferta
+              }
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="valorMetroQuadrado"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Valor por m²
+            </label>
+
+            <input
+              id="valorMetroQuadrado"
+              name="valorMetroQuadrado"
+              type="text"
+              inputMode="decimal"
+              value={
+                valorMetroQuadrado
+              }
+              onChange={(evento) =>
+                setValorMetroQuadrado(
+                  evento.target.value,
+                )
+              }
+              placeholder="Calculado automaticamente"
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-100"
+            />
+
+            <MensagemErro
+              mensagens={
+                estado.erros
+                  ?.valorMetroQuadrado
+              }
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="fatorOferta"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Fator de oferta
+            </label>
+
+            <input
+              id="fatorOferta"
+              name="fatorOferta"
+              type="text"
+              inputMode="decimal"
+              defaultValue={
+                estado.valores
+                  ?.fatorOferta ??
+                valoresIniciais
+                  .fatorOferta ??
+                ""
+              }
+              placeholder="Ex.: 0,9000"
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            />
+
+            <MensagemErro
+              mensagens={
+                estado.erros
+                  ?.fatorOferta
+              }
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="valorHomogeneizado"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Valor homogeneizado
+            </label>
+
+            <input
+              id="valorHomogeneizado"
+              name="valorHomogeneizado"
+              type="text"
+              inputMode="decimal"
+              defaultValue={
+                estado.valores
+                  ?.valorHomogeneizado ??
+                valoresIniciais
+                  .valorHomogeneizado ??
+                ""
+              }
+              placeholder="0,00"
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            />
+
+            <MensagemErro
+              mensagens={
+                estado.erros
+                  ?.valorHomogeneizado
+              }
+            />
+          </div>
+        </div>
+
+        <p className="mt-4 text-xs text-slate-500">
+          O valor por metro quadrado
+          é calculado automaticamente
+          com base no valor da oferta
+          e na área. Ele também pode
+          ser alterado manualmente.
+        </p>
+      </section>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <label
+          htmlFor="observacoes"
+          className="block text-sm font-medium text-slate-700"
+        >
+          Observações
+        </label>
+
+        <textarea
+          id="observacoes"
+          name="observacoes"
+          rows={5}
+          defaultValue={
+            estado.valores
+              ?.observacoes ??
+            valoresIniciais
+              .observacoes ??
+            ""
+          }
+          placeholder="Informações adicionais sobre a amostra..."
+          className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+        />
+
+        <MensagemErro
+          mensagens={
+            estado.erros?.observacoes
+          }
+        />
+      </section>
+
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <Link
+          href={voltarUrl}
+          className="inline-flex h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-6 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+        >
+          Cancelar
+        </Link>
+
+        <BotaoSalvar modo={modo} />
+      </div>
+    </form>
+  );
+}

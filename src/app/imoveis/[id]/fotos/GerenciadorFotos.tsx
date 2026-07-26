@@ -9,7 +9,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 
-type FotoImovel = {
+export type FotoGerenciador = {
   id: string;
   nomeArquivo: string;
   arquivo: string;
@@ -20,9 +20,12 @@ type FotoImovel = {
   criadoEm: string;
 };
 
-type Props = {
-  imovelId: string;
-  fotos: FotoImovel[];
+type GerenciadorFotosProps = {
+  fotos: FotoGerenciador[];
+  apiBaseUrl: string;
+  tituloGaleria: string;
+  descricaoGaleria: string;
+  descricaoEstadoVazio: string;
 };
 
 type ArquivoSelecionado = {
@@ -83,28 +86,40 @@ function formatarTamanho(tamanho?: number | null) {
 }
 
 export default function GerenciadorFotos({
-  imovelId,
   fotos,
-}: Props) {
+  apiBaseUrl,
+  tituloGaleria,
+  descricaoGaleria,
+  descricaoEstadoVazio,
+}: GerenciadorFotosProps) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [arquivosSelecionados, setArquivosSelecionados] =
     useState<ArquivoSelecionado[]>([]);
   const [enviando, setEnviando] = useState(false);
+
   const [fotoExcluindoId, setFotoExcluindoId] =
     useState<string | null>(null);
+
   const [fotoEditandoId, setFotoEditandoId] =
     useState<string | null>(null);
+
   const [legendaEmEdicao, setLegendaEmEdicao] =
     useState("");
+
   const [salvandoLegenda, setSalvandoLegenda] =
     useState(false);
-  const [mensagemErro, setMensagemErro] = useState("");
+
+  const [mensagemErro, setMensagemErro] =
+    useState("");
+
   const [mensagemSucesso, setMensagemSucesso] =
     useState("");
+
   const [fotosOrdenadas, setFotosOrdenadas] =
-    useState<FotoImovel[]>(fotos);
+    useState<FotoGerenciador[]>(fotos);
+
   const [salvandoOrdem, setSalvandoOrdem] =
     useState(false);
 
@@ -119,6 +134,11 @@ export default function GerenciadorFotos({
   useEffect(() => {
     setFotosOrdenadas(fotos);
   }, [fotos]);
+
+  function limparMensagens() {
+    setMensagemErro("");
+    setMensagemSucesso("");
+  }
 
   function limparSelecao() {
     arquivosSelecionados.forEach((item) => {
@@ -135,8 +155,7 @@ export default function GerenciadorFotos({
   function selecionarArquivos(
     event: ChangeEvent<HTMLInputElement>,
   ) {
-    setMensagemErro("");
-    setMensagemSucesso("");
+    limparMensagens();
 
     const selecionados = Array.from(
       event.target.files ?? [],
@@ -154,6 +173,7 @@ export default function GerenciadorFotos({
       setMensagemErro(
         `Selecione no máximo ${QUANTIDADE_MAXIMA} imagens por envio.`,
       );
+
       event.target.value = "";
       return;
     }
@@ -226,8 +246,7 @@ export default function GerenciadorFotos({
     }
 
     setEnviando(true);
-    setMensagemErro("");
-    setMensagemSucesso("");
+    limparMensagens();
 
     const formData = new FormData();
 
@@ -236,13 +255,10 @@ export default function GerenciadorFotos({
     });
 
     try {
-      const resposta = await fetch(
-        `/api/imoveis/${imovelId}/fotos`,
-        {
-          method: "POST",
-          body: formData,
-        },
-      );
+      const resposta = await fetch(apiBaseUrl, {
+        method: "POST",
+        body: formData,
+      });
 
       const dados =
         (await resposta.json()) as RespostaApi;
@@ -253,7 +269,10 @@ export default function GerenciadorFotos({
           : "";
 
         throw new Error(
-          `${dados.mensagem ?? "Não foi possível enviar as fotos."}${detalhes}`,
+          `${
+            dados.mensagem ??
+            "Não foi possível enviar as fotos."
+          }${detalhes}`,
         );
       }
 
@@ -276,23 +295,24 @@ export default function GerenciadorFotos({
   }
 
   async function salvarNovaOrdem(
-    novaOrdem: FotoImovel[],
-    ordemAnterior: FotoImovel[],
+    novaOrdem: FotoGerenciador[],
+    ordemAnterior: FotoGerenciador[],
   ) {
     setSalvandoOrdem(true);
-    setMensagemErro("");
-    setMensagemSucesso("");
+    limparMensagens();
 
     try {
       const resposta = await fetch(
-        `/api/imoveis/${imovelId}/fotos/ordem`,
+        `${apiBaseUrl}/ordem`,
         {
           method: "PATCH",
           headers: {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            fotoIds: novaOrdem.map((foto) => foto.id),
+            fotoIds: novaOrdem.map(
+              (foto) => foto.id,
+            ),
           }),
         },
       );
@@ -311,9 +331,11 @@ export default function GerenciadorFotos({
         dados.mensagem ??
           "Ordem das fotos atualizada com sucesso.",
       );
+
       router.refresh();
     } catch (erro) {
       setFotosOrdenadas(ordemAnterior);
+
       setMensagemErro(
         erro instanceof Error
           ? erro.message
@@ -352,7 +374,10 @@ export default function GerenciadorFotos({
     const ordemAnterior = [...fotosOrdenadas];
     const novaOrdem = [...fotosOrdenadas];
 
-    [novaOrdem[indiceAtual], novaOrdem[indiceDestino]] = [
+    [
+      novaOrdem[indiceAtual],
+      novaOrdem[indiceDestino],
+    ] = [
       novaOrdem[indiceDestino],
       novaOrdem[indiceAtual],
     ];
@@ -372,13 +397,15 @@ export default function GerenciadorFotos({
     );
   }
 
-  function iniciarEdicaoLegenda(foto: FotoImovel) {
+  function iniciarEdicaoLegenda(
+    foto: FotoGerenciador,
+  ) {
     if (fotoExcluindoId || salvandoLegenda) {
       return;
     }
 
-    setMensagemErro("");
-    setMensagemSucesso("");
+    limparMensagens();
+
     setFotoEditandoId(foto.id);
     setLegendaEmEdicao(foto.legenda ?? "");
   }
@@ -392,18 +419,19 @@ export default function GerenciadorFotos({
     setLegendaEmEdicao("");
   }
 
-  async function salvarLegenda(foto: FotoImovel) {
+  async function salvarLegenda(
+    foto: FotoGerenciador,
+  ) {
     if (salvandoLegenda || fotoExcluindoId) {
       return;
     }
 
     setSalvandoLegenda(true);
-    setMensagemErro("");
-    setMensagemSucesso("");
+    limparMensagens();
 
     try {
       const resposta = await fetch(
-        `/api/imoveis/${imovelId}/fotos/${foto.id}`,
+        `${apiBaseUrl}/${foto.id}`,
         {
           method: "PATCH",
           headers: {
@@ -429,8 +457,10 @@ export default function GerenciadorFotos({
         dados.mensagem ??
           "Legenda atualizada com sucesso.",
       );
+
       setFotoEditandoId(null);
       setLegendaEmEdicao("");
+
       router.refresh();
     } catch (erro) {
       setMensagemErro(
@@ -443,7 +473,9 @@ export default function GerenciadorFotos({
     }
   }
 
-  async function excluirFoto(foto: FotoImovel) {
+  async function excluirFoto(
+    foto: FotoGerenciador,
+  ) {
     if (fotoExcluindoId) {
       return;
     }
@@ -457,12 +489,11 @@ export default function GerenciadorFotos({
     }
 
     setFotoExcluindoId(foto.id);
-    setMensagemErro("");
-    setMensagemSucesso("");
+    limparMensagens();
 
     try {
       const resposta = await fetch(
-        `/api/imoveis/${imovelId}/fotos/${foto.id}`,
+        `${apiBaseUrl}/${foto.id}`,
         {
           method: "DELETE",
         },
@@ -504,8 +535,9 @@ export default function GerenciadorFotos({
           </h2>
 
           <p className="mt-1 text-sm text-slate-500">
-            Envie imagens JPG, PNG ou WEBP, com até 10 MB
-            cada. É possível enviar até 20 imagens por vez.
+            Envie imagens JPG, PNG ou WEBP, com até
+            10 MB cada. É possível enviar até 20
+            imagens por vez.
           </p>
         </div>
 
@@ -524,7 +556,9 @@ export default function GerenciadorFotos({
 
           <button
             type="button"
-            onClick={() => inputRef.current?.click()}
+            onClick={() =>
+              inputRef.current?.click()
+            }
             disabled={enviando}
             className="inline-flex items-center justify-center rounded-lg border border-blue-600 px-4 py-2.5 font-medium text-blue-600 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
           >
@@ -532,13 +566,19 @@ export default function GerenciadorFotos({
           </button>
 
           {mensagemErro ? (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <div
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            >
               {mensagemErro}
             </div>
           ) : null}
 
           {mensagemSucesso ? (
-            <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+            <div
+              role="status"
+              className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700"
+            >
               {mensagemSucesso}
             </div>
           ) : null}
@@ -639,13 +679,11 @@ export default function GerenciadorFotos({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">
-              Fotos do imóvel
+              {tituloGaleria}
             </h2>
 
             <p className="mt-1 text-sm text-slate-500">
-              Use os botões Subir e Descer para definir a
-              ordem das fotos. Essa mesma sequência poderá ser
-              usada nos laudos.
+              {descricaoGaleria}
             </p>
 
             {fotosOrdenadas.length > 1 ? (
@@ -676,198 +714,232 @@ export default function GerenciadorFotos({
             </h3>
 
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
-              Selecione as imagens acima para iniciar o
-              registro fotográfico deste imóvel.
+              {descricaoEstadoVazio}
             </p>
           </div>
         ) : (
           <div className="mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-            {fotosOrdenadas.map((foto, indice) => (
-              <article
-                key={foto.id}
-                className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
-              >
-                <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
-                  <img
-                    src={foto.arquivo}
-                    alt={
-                      foto.legenda?.trim() ||
-                      `Foto ${indice + 1} do imóvel`
-                    }
-                    className="h-full w-full object-cover"
-                  />
+            {fotosOrdenadas.map(
+              (foto, indice) => (
+                <article
+                  key={foto.id}
+                  className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+                >
+                  <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
+                    <img
+                      src={foto.arquivo}
+                      alt={
+                        foto.legenda?.trim() ||
+                        `Foto ${indice + 1}`
+                      }
+                      className="h-full w-full object-cover"
+                    />
 
-                  <span className="absolute left-3 top-3 rounded-full bg-slate-950/75 px-2.5 py-1 text-xs font-semibold text-white">
-                    Foto {indice + 1}
-                  </span>
-
-                </div>
-
-                <div className="space-y-4 p-4">
-                  <div>
-                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                      Legenda
-                    </p>
-
-                    {fotoEditandoId === foto.id ? (
-                      <div className="mt-2 space-y-3">
-                        <textarea
-                          value={legendaEmEdicao}
-                          onChange={(event) =>
-                            setLegendaEmEdicao(
-                              event.target.value,
-                            )
-                          }
-                          maxLength={500}
-                          rows={3}
-                          autoFocus
-                          disabled={salvandoLegenda}
-                          placeholder="Ex.: Fachada principal"
-                          className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100"
-                        />
-
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="text-xs text-slate-500">
-                            {legendaEmEdicao.length}/500
-                          </span>
-
-                          <div className="flex gap-2">
-                            <button
-                              type="button"
-                              onClick={cancelarEdicaoLegenda}
-                              disabled={salvandoLegenda}
-                              className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-                            >
-                              Cancelar
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                salvarLegenda(foto)
-                              }
-                              disabled={salvandoLegenda}
-                              className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-                            >
-                              {salvandoLegenda
-                                ? "Salvando..."
-                                : "Salvar"}
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    ) : (
-                      <p className="mt-1 min-h-6 text-sm font-medium text-slate-900">
-                        {foto.legenda?.trim() ||
-                          "Sem legenda"}
-                      </p>
-                    )}
+                    <span className="absolute left-3 top-3 rounded-full bg-slate-950/75 px-2.5 py-1 text-xs font-semibold text-white">
+                      Foto {indice + 1}
+                    </span>
                   </div>
 
-                  <dl className="grid grid-cols-2 gap-3 text-xs">
+                  <div className="space-y-4 p-4">
                     <div>
-                      <dt className="text-slate-500">
-                        Incluída em
-                      </dt>
-                      <dd className="mt-1 font-medium text-slate-700">
-                        {formatarData(foto.criadoEm)}
-                      </dd>
+                      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                        Legenda
+                      </p>
+
+                      {fotoEditandoId === foto.id ? (
+                        <div className="mt-2 space-y-3">
+                          <textarea
+                            value={legendaEmEdicao}
+                            onChange={(event) =>
+                              setLegendaEmEdicao(
+                                event.target.value,
+                              )
+                            }
+                            maxLength={500}
+                            rows={3}
+                            autoFocus
+                            disabled={
+                              salvandoLegenda
+                            }
+                            placeholder="Descreva o conteúdo técnico da imagem"
+                            className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100"
+                          />
+
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-xs text-slate-500">
+                              {
+                                legendaEmEdicao.length
+                              }
+                              /500
+                            </span>
+
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={
+                                  cancelarEdicaoLegenda
+                                }
+                                disabled={
+                                  salvandoLegenda
+                                }
+                                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                Cancelar
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  salvarLegenda(foto)
+                                }
+                                disabled={
+                                  salvandoLegenda
+                                }
+                                className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                {salvandoLegenda
+                                  ? "Salvando..."
+                                  : "Salvar"}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="mt-1 min-h-6 text-sm font-medium text-slate-900">
+                          {foto.legenda?.trim() ||
+                            "Sem legenda"}
+                        </p>
+                      )}
                     </div>
 
-                    <div>
-                      <dt className="text-slate-500">
-                        Tamanho
-                      </dt>
-                      <dd className="mt-1 font-medium text-slate-700">
-                        {formatarTamanho(foto.tamanho)}
-                      </dd>
-                    </div>
+                    <dl className="grid grid-cols-2 gap-3 text-xs">
+                      <div>
+                        <dt className="text-slate-500">
+                          Incluída em
+                        </dt>
 
-                    <div className="col-span-2">
-                      <dt className="text-slate-500">
-                        Arquivo original
-                      </dt>
-                      <dd
-                        className="mt-1 truncate font-medium text-slate-700"
-                        title={foto.nomeArquivo}
-                      >
-                        {foto.nomeArquivo}
-                      </dd>
-                    </div>
-                  </dl>
+                        <dd className="mt-1 font-medium text-slate-700">
+                          {formatarData(
+                            foto.criadoEm,
+                          )}
+                        </dd>
+                      </div>
 
-                  {fotoEditandoId !== foto.id &&
-                  fotosOrdenadas.length > 1 ? (
-                    <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-4">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          moverFoto(indice, "subir")
-                        }
-                        disabled={
-                          indice === 0 ||
-                          salvandoOrdem ||
-                          salvandoLegenda ||
-                          fotoExcluindoId !== null
-                        }
-                        className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        ↑ Subir
-                      </button>
+                      <div>
+                        <dt className="text-slate-500">
+                          Tamanho
+                        </dt>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          moverFoto(indice, "descer")
-                        }
-                        disabled={
-                          indice ===
-                            fotosOrdenadas.length - 1 ||
-                          salvandoOrdem ||
-                          salvandoLegenda ||
-                          fotoExcluindoId !== null
-                        }
-                        className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        ↓ Descer
-                      </button>
-                    </div>
-                  ) : null}
+                        <dd className="mt-1 font-medium text-slate-700">
+                          {formatarTamanho(
+                            foto.tamanho,
+                          )}
+                        </dd>
+                      </div>
 
-                  {fotoEditandoId !== foto.id ? (
-                    <div className="flex gap-2 border-t border-slate-100 pt-4">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          iniciarEdicaoLegenda(foto)
-                        }
-                        disabled={
-                          fotoExcluindoId !== null ||
-                          salvandoLegenda
-                        }
-                        className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        Editar legenda
-                      </button>
+                      <div className="col-span-2">
+                        <dt className="text-slate-500">
+                          Arquivo original
+                        </dt>
 
-                      <button
-                        type="button"
-                        onClick={() => excluirFoto(foto)}
-                        disabled={
-                          fotoExcluindoId !== null ||
-                          salvandoLegenda
-                        }
-                        className="flex-1 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {fotoExcluindoId === foto.id
-                          ? "Excluindo..."
-                          : "Excluir"}
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-              </article>
-            ))}
+                        <dd
+                          className="mt-1 truncate font-medium text-slate-700"
+                          title={foto.nomeArquivo}
+                        >
+                          {foto.nomeArquivo}
+                        </dd>
+                      </div>
+                    </dl>
+
+                    {fotoEditandoId !== foto.id &&
+                    fotosOrdenadas.length > 1 ? (
+                      <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-4">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            moverFoto(
+                              indice,
+                              "subir",
+                            )
+                          }
+                          disabled={
+                            indice === 0 ||
+                            salvandoOrdem ||
+                            salvandoLegenda ||
+                            fotoExcluindoId !==
+                              null
+                          }
+                          className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          ↑ Subir
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            moverFoto(
+                              indice,
+                              "descer",
+                            )
+                          }
+                          disabled={
+                            indice ===
+                              fotosOrdenadas.length -
+                                1 ||
+                            salvandoOrdem ||
+                            salvandoLegenda ||
+                            fotoExcluindoId !==
+                              null
+                          }
+                          className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          ↓ Descer
+                        </button>
+                      </div>
+                    ) : null}
+
+                    {fotoEditandoId !== foto.id ? (
+                      <div className="flex gap-2 border-t border-slate-100 pt-4">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            iniciarEdicaoLegenda(
+                              foto,
+                            )
+                          }
+                          disabled={
+                            fotoExcluindoId !==
+                              null ||
+                            salvandoLegenda
+                          }
+                          className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          Editar legenda
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            excluirFoto(foto)
+                          }
+                          disabled={
+                            fotoExcluindoId !==
+                              null ||
+                            salvandoLegenda
+                          }
+                          className="flex-1 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {fotoExcluindoId ===
+                          foto.id
+                            ? "Excluindo..."
+                            : "Excluir"}
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                </article>
+              ),
+            )}
           </div>
         )}
       </section>

@@ -1,0 +1,222 @@
+import { z } from "zod";
+
+const tiposImovel = [
+  "APARTAMENTO",
+  "CASA",
+  "TERRENO",
+  "SALA_COMERCIAL",
+  "LOJA",
+  "GALPAO",
+  "PREDIO",
+  "RURAL",
+  "OUTRO",
+] as const;
+
+function textoOpcional() {
+  return z
+    .string()
+    .trim()
+    .transform((valor) => {
+      return valor === "" ? undefined : valor;
+    })
+    .optional();
+}
+
+function numeroOpcional(
+  nomeCampo: string,
+) {
+  return z.preprocess(
+    (valor) => {
+      if (
+        valor === undefined ||
+        valor === null ||
+        valor === ""
+      ) {
+        return undefined;
+      }
+
+      if (typeof valor === "number") {
+        return valor;
+      }
+
+      if (typeof valor !== "string") {
+        return valor;
+      }
+
+      const texto = valor.trim();
+
+      if (texto === "") {
+        return undefined;
+      }
+
+      const normalizado = texto
+        .replace(/\s/g, "")
+        .replace(/\./g, "")
+        .replace(",", ".");
+
+      return Number(normalizado);
+    },
+    z
+      .number({
+        message: `${nomeCampo} deve ser um número válido.`,
+      })
+      .finite(
+        `${nomeCampo} deve ser um número válido.`,
+      )
+      .nonnegative(
+        `${nomeCampo} não pode ser negativo.`,
+      )
+      .optional(),
+  );
+}
+
+export const amostraMercadoSchema =
+  z.object({
+    pesquisaId: z
+      .string()
+      .trim()
+      .min(
+        1,
+        "A pesquisa de mercado é obrigatória.",
+      ),
+
+    avaliacaoId: z
+      .string()
+      .trim()
+      .min(
+        1,
+        "A avaliação é obrigatória.",
+      ),
+
+    fonte: textoOpcional(),
+
+    endereco: textoOpcional(),
+
+    bairro: textoOpcional(),
+
+    cidade: textoOpcional(),
+
+    estado: z
+      .string()
+      .trim()
+      .transform((valor) => {
+        const estado =
+          valor.toUpperCase();
+
+        return estado === ""
+          ? undefined
+          : estado;
+      })
+      .refine(
+        (valor) =>
+          valor === undefined ||
+          valor.length === 2,
+        "O estado deve possuir 2 letras.",
+      )
+      .optional(),
+
+    tipoImovel: z
+      .union([
+        z.enum(tiposImovel),
+        z.literal(""),
+      ])
+      .transform((valor) => {
+        return valor === ""
+          ? undefined
+          : valor;
+      })
+      .optional(),
+
+    area: numeroOpcional("A área"),
+
+    valorOferta: numeroOpcional(
+      "O valor da oferta",
+    ),
+
+    valorMetroQuadrado:
+      numeroOpcional(
+        "O valor por metro quadrado",
+      ),
+
+    fatorOferta: numeroOpcional(
+      "O fator de oferta",
+    ),
+
+    valorHomogeneizado:
+      numeroOpcional(
+        "O valor homogeneizado",
+      ),
+
+    link: z
+      .string()
+      .trim()
+      .transform((valor) => {
+        return valor === ""
+          ? undefined
+          : valor;
+      })
+      .refine(
+        (valor) => {
+          if (!valor) {
+            return true;
+          }
+
+          try {
+            new URL(valor);
+            return true;
+          } catch {
+            return false;
+          }
+        },
+        "Informe um link válido.",
+      )
+      .optional(),
+
+    telefoneContato: textoOpcional(),
+
+    observacoes: textoOpcional(),
+  });
+
+export type AmostraMercadoInput =
+  z.infer<
+    typeof amostraMercadoSchema
+  >;
+
+export const tiposImovelOptions = [
+  {
+    value: "APARTAMENTO",
+    label: "Apartamento",
+  },
+  {
+    value: "CASA",
+    label: "Casa",
+  },
+  {
+    value: "TERRENO",
+    label: "Terreno",
+  },
+  {
+    value: "SALA_COMERCIAL",
+    label: "Sala comercial",
+  },
+  {
+    value: "LOJA",
+    label: "Loja",
+  },
+  {
+    value: "GALPAO",
+    label: "Galpão",
+  },
+  {
+    value: "PREDIO",
+    label: "Prédio",
+  },
+  {
+    value: "RURAL",
+    label: "Rural",
+  },
+  {
+    value: "OUTRO",
+    label: "Outro",
+  },
+] as const;
