@@ -17,6 +17,11 @@ export type PesquisaMercadoActionState = {
   >;
 };
 
+export type PesquisaPrincipalActionState = {
+  sucesso: boolean;
+  mensagem: string;
+};
+
 function obterTexto(
   formData: FormData,
   campo: string,
@@ -264,6 +269,10 @@ function revalidarRotasPesquisa(
     `/avaliacoes/${avaliacaoId}/pesquisas`,
   );
 
+  revalidatePath(
+    `/avaliacoes/${avaliacaoId}/resultado`,
+  );
+
   if (pesquisaId) {
     revalidatePath(
       `/avaliacoes/${avaliacaoId}/pesquisas/${pesquisaId}`,
@@ -322,20 +331,35 @@ export async function criarPesquisaMercado(
     }
 
     const pesquisa =
-      await prisma.pesquisaMercado.create({
-        data: {
-          codigo:
-            gerarCodigoPesquisa(),
+      await prisma.$transaction(
+        async (transaction) => {
+          const quantidadePesquisas =
+            await transaction.pesquisaMercado.count({
+              where: {
+                avaliacaoId:
+                  dados.avaliacaoId,
+              },
+            });
 
-          ...montarDadosPesquisa(
-            dados,
-          ),
-        },
+          return transaction.pesquisaMercado.create({
+            data: {
+              codigo:
+                gerarCodigoPesquisa(),
 
-        select: {
-          id: true,
+              principal:
+                quantidadePesquisas === 0,
+
+              ...montarDadosPesquisa(
+                dados,
+              ),
+            },
+
+            select: {
+              id: true,
+            },
+          });
         },
-      });
+      );
 
     pesquisaCriadaId =
       pesquisa.id;
@@ -413,6 +437,8 @@ export async function atualizarPesquisaMercado(
         },
         select: {
           id: true,
+          avaliacaoId: true,
+          principal: true,
         },
       });
 
@@ -433,15 +459,39 @@ export async function atualizarPesquisaMercado(
       return erroAvaliacao;
     }
 
-    await prisma.pesquisaMercado.update({
-      where: {
-        id,
-      },
+    await prisma.$transaction(
+      async (transaction) => {
+        if (
+          pesquisaExiste.principal &&
+          pesquisaExiste.avaliacaoId !==
+            dados.avaliacaoId
+        ) {
+          await transaction.pesquisaMercado.updateMany({
+            where: {
+              avaliacaoId:
+                dados.avaliacaoId,
+              principal: true,
+              id: {
+                not: id,
+              },
+            },
+            data: {
+              principal: false,
+            },
+          });
+        }
 
-      data: montarDadosPesquisa(
-        dados,
-      ),
-    });
+        await transaction.pesquisaMercado.update({
+          where: {
+            id,
+          },
+
+          data: montarDadosPesquisa(
+            dados,
+          ),
+        });
+      },
+    );
   } catch (erro) {
     console.error(
       "Erro ao atualizar pesquisa de mercado:",
@@ -465,12 +515,124 @@ export async function atualizarPesquisaMercado(
   );
 }
 
+export async function marcarPesquisaComoPrincipal(
+  pesquisaId: string,
+): Promise<PesquisaPrincipalActionState> {
+  if (!pesquisaId) {
+    return {
+      sucesso: false,
+      mensagem:
+        "Não foi possível identificar a pesquisa de mercado.",
+    };
+  }
+
+  try {
+    const pesquisa =
+      await prisma.pesquisaMercado.findUnique({
+        where: {
+          id: pesquisaId,
+        },
+        select: {
+          id: true,
+          avaliacaoId: true,
+          principal: true,
+        },
+      });
+
+    if (!pesquisa) {
+      return {
+        sucesso: false,
+        mensagem:
+          "A pesquisa de mercado não foi encontrada.",
+      };
+    }
+
+    if (!pesquisa.avaliacaoId) {
+      return {
+        sucesso: false,
+        mensagem:
+          "Esta pesquisa não está vinculada a uma avaliação.",
+      };
+    }
+
+    if (pesquisa.principal) {
+      return {
+        sucesso: true,
+        mensagem:
+          "Esta pesquisa já é a principal da avaliação.",
+      };
+    }
+
+    await prisma.$transaction([
+      prisma.pesquisaMercado.updateMany({
+        where: {
+          avaliacaoId:
+            pesquisa.avaliacaoId,
+          principal: true,
+        },
+        data: {
+          principal: false,
+        },
+      }),
+
+      prisma.pesquisaMercado.update({
+        where: {
+          id: pesquisa.id,
+        },
+        data: {
+          principal: true,
+        },
+      }),
+    ]);
+
+    revalidarRotasPesquisa(
+      pesquisa.avaliacaoId,
+      pesquisa.id,
+    );
+
+    return {
+      sucesso: true,
+      mensagem:
+        "Pesquisa definida como principal com sucesso.",
+    };
+  } catch (erro) {
+    console.error(
+      "Erro ao definir pesquisa como principal:",
+      erro,
+    );
+
+    return {
+      sucesso: false,
+      mensagem:
+        "Não foi possível definir a pesquisa como principal. Tente novamente.",
+    };
+  }
+}
+
 export async function obterPesquisaMercado(
   id: string,
 ) {
   return prisma.pesquisaMercado.findUnique({
     where: {
       id,
+    },
+  });
+}
+
+export async function obterPesquisaPrincipal(
+  avaliacaoId: string,
+) {
+  if (!avaliacaoId) {
+    return null;
+  }
+
+  return prisma.pesquisaMercado.findFirst({
+    where: {
+      avaliacaoId,
+      principal: true,
+    },
+    include: {
+      amostras: true,
     },
   });
 }

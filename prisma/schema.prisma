@@ -298,6 +298,8 @@ model PesquisaMercado {
   avaliacaoId String?
   avaliacao   Avaliacao? @relation(fields: [avaliacaoId], references: [id], onDelete: SetNull)
 
+  principal Boolean @default(false)
+
   titulo             String
   finalidade         FinalidadeAvaliacao?
   cidade             String?

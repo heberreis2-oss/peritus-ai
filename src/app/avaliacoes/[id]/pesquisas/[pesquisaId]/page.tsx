@@ -1,6 +1,6 @@
 import AppLayout from "@/components/AppLayout";
 import ExcluirAmostraButton from "@/components/pesquisas/ExcluirAmostraButton";
-import { calcularEstatisticas } from "@/lib/calculos/estatistica";
+import { analisarPesquisaMercado } from "@/lib/calculos/analiseMercado";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -218,27 +218,12 @@ export default async function PesquisaMercadoPage({
     `/pesquisas/${pesquisaId}` +
     `/amostras/nova`;
 
-  const valoresHomogeneizados =
-    pesquisa.amostras.map((amostra) => {
-      if (
-        amostra.valorHomogeneizado === null
-      ) {
-        return null;
-      }
-
-      const valor = Number(
-        amostra.valorHomogeneizado.toString(),
-      );
-
-      return Number.isFinite(valor)
-        ? valor
-        : null;
-    });
+  const analise = analisarPesquisaMercado(
+    pesquisa.amostras,
+  );
 
   const estatisticas =
-    calcularEstatisticas(
-      valoresHomogeneizados,
-    );
+    analise.estatisticasSaneadas;
 
   return (
     <AppLayout
@@ -336,7 +321,87 @@ export default async function PesquisaMercadoPage({
         <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <div>
             <h3 className="text-lg font-semibold text-slate-900">
-              Análise estatística
+              Resultado do saneamento
+            </h3>
+
+            <p className="mt-1 text-sm text-slate-500">
+              Resultado automático da análise das amostras pelo
+              critério de Chauvenet.
+            </p>
+          </div>
+
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="rounded-xl border border-blue-200 bg-blue-50 p-5">
+              <p className="text-sm font-medium text-blue-700">
+                Valor unitário adotado
+              </p>
+
+              <p className="mt-2 text-xl font-bold text-blue-900">
+                {formatarMoedaMetroQuadradoNumero(
+                  analise.valorUnitarioAdotado,
+                )}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
+              <p className="text-sm font-medium text-slate-600">
+                Amostras iniciais
+              </p>
+
+              <p className="mt-2 text-2xl font-bold text-slate-900">
+                {analise.quantidadeInicial}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
+              <p className="text-sm font-medium text-emerald-700">
+                Amostras aceitas
+              </p>
+
+              <p className="mt-2 text-2xl font-bold text-emerald-900">
+                {analise.quantidadeFinal}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-red-200 bg-red-50 p-5">
+              <p className="text-sm font-medium text-red-700">
+                Amostras excluídas
+              </p>
+
+              <p className="mt-2 text-2xl font-bold text-red-900">
+                {analise.quantidadeExcluida}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-6 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+            <p className="text-sm text-slate-700">
+              {analise.quantidadeValida === 0
+                ? "Nenhuma amostra válida está disponível para o saneamento."
+                : analise.houveSaneamento
+                  ? `O saneamento excluiu ${analise.quantidadeExcluida} ${
+                      analise.quantidadeExcluida === 1
+                        ? "amostra"
+                        : "amostras"
+                    } considerada(s) discrepante(s).`
+                  : "Nenhuma amostra discrepante foi identificada pelo critério de Chauvenet."}
+            </p>
+
+            {analise.quantidadeIgnorada > 0 ? (
+              <p className="mt-2 text-sm text-amber-700">
+                {analise.quantidadeIgnorada} {analise.quantidadeIgnorada === 1
+                  ? "amostra foi ignorada"
+                  : "amostras foram ignoradas"} por não possuir valor
+                homogeneizado válido.
+              </p>
+            ) : null}
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div>
+            <h3 className="text-lg font-semibold text-slate-900">
+              Análise estatística saneada
             </h3>
 
             <p className="mt-1 text-sm text-slate-500">

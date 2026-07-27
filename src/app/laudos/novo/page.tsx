@@ -55,6 +55,7 @@ async function criarLaudo(formData: FormData) {
   const tipo = String(formData.get("tipo") ?? "").trim();
   const clienteId = String(formData.get("clienteId") ?? "").trim();
   const imovelId = String(formData.get("imovelId") ?? "").trim();
+  const avaliacaoId = String(formData.get("avaliacaoId") ?? "").trim();
   const finalidadeInformada = String(
     formData.get("finalidade") ?? "",
   ).trim();
@@ -135,6 +136,7 @@ async function criarLaudo(formData: FormData) {
       tipo,
       clienteId: clienteId || null,
       imovelId: imovelId || null,
+      avaliacaoId: avaliacaoId || null,
       finalidade,
       dataEmissao,
       valorAvaliado,
@@ -153,7 +155,7 @@ async function criarLaudo(formData: FormData) {
 }
 
 export default async function NovoLaudoPage() {
-  const [clientes, imoveis] = await Promise.all([
+  const [clientes, imoveis, avaliacoes] = await Promise.all([
     prisma.cliente.findMany({
       select: {
         id: true,
@@ -170,6 +172,17 @@ export default async function NovoLaudoPage() {
       },
       orderBy: {
         titulo: "asc",
+      },
+    }),
+    prisma.avaliacao.findMany({
+      select: {
+        id: true,
+        codigo: true,
+        titulo: true,
+        status: true,
+      },
+      orderBy: {
+        atualizadoEm: "desc",
       },
     }),
   ]);
@@ -265,6 +278,40 @@ export default async function NovoLaudoPage() {
                   Nenhum imóvel cadastrado.
                 </p>
               )}
+            </div>
+
+            <div className="md:col-span-2">
+              <label
+                htmlFor="avaliacaoId"
+                className="mb-2 block text-sm font-medium text-slate-700"
+              >
+                Avaliação vinculada
+              </label>
+
+              <select
+                id="avaliacaoId"
+                name="avaliacaoId"
+                className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              >
+                <option value="">Selecione a avaliação</option>
+
+                {avaliacoes.map((avaliacao) => (
+                  <option key={avaliacao.id} value={avaliacao.id}>
+                    {avaliacao.codigo} — {avaliacao.titulo} (
+                    {formatarNomeEnum(avaliacao.status)})
+                  </option>
+                ))}
+              </select>
+
+              {avaliacoes.length === 0 && (
+                <p className="mt-2 text-xs text-amber-700">
+                  Nenhuma avaliação cadastrada.
+                </p>
+              )}
+
+              <p className="mt-2 text-xs text-slate-500">
+                Vincule uma avaliação para habilitar a geração do PDF.
+              </p>
             </div>
 
             <div>
