@@ -4,38 +4,45 @@ import ClientesList, {
 } from "@/components/ClientesList";
 import { prisma } from "@/lib/prisma";
 
+import { excluirCliente } from "./actions";
+
 export const dynamic = "force-dynamic";
 
 export default async function ClientesPage() {
-  const clientesDoBanco = await prisma.cliente.findMany({
-    where: {
-      status: "ATIVO",
-    },
-    orderBy: {
-      criadoEm: "desc",
-    },
-    select: {
-      id: true,
-      nome: true,
-      cpfCnpj: true,
-      telefone: true,
-      celular: true,
-      cidade: true,
-      tipoPessoa: true,
-    },
-  });
+  const clientesDoBanco =
+    await prisma.cliente.findMany({
+      where: {
+        status: "ATIVO",
+      },
+      orderBy: {
+        criadoEm: "desc",
+      },
+      select: {
+        id: true,
+        nome: true,
+        cpfCnpj: true,
+        telefone: true,
+        celular: true,
+        cidade: true,
+        tipoPessoa: true,
+      },
+    });
 
-  const clientes: ClienteListItem[] = clientesDoBanco.map((cliente) => ({
-    id: cliente.id,
-    nome: cliente.nome,
-    cpfCnpj: cliente.cpfCnpj ?? "",
-    telefone: cliente.telefone ?? cliente.celular ?? "",
-    cidade: cliente.cidade ?? "",
-    tipo:
-      cliente.tipoPessoa === "JURIDICA"
-        ? "Pessoa Jurídica"
-        : "Pessoa Física",
-  }));
+  const clientes: ClienteListItem[] =
+    clientesDoBanco.map((cliente) => ({
+      id: cliente.id,
+      nome: cliente.nome,
+      cpfCnpj: cliente.cpfCnpj ?? "",
+      telefone:
+        cliente.telefone ??
+        cliente.celular ??
+        "",
+      cidade: cliente.cidade ?? "",
+      tipo:
+        cliente.tipoPessoa === "JURIDICA"
+          ? "Pessoa Jurídica"
+          : "Pessoa Física",
+    }));
 
   return (
     <AppLayout
@@ -43,7 +50,10 @@ export default async function ClientesPage() {
       subtitle="Gerencie todos os clientes cadastrados"
       activeItem="Clientes"
     >
-      <ClientesList clientes={clientes} />
+      <ClientesList
+        clientes={clientes}
+        excluirClienteAction={excluirCliente}
+      />
     </AppLayout>
   );
 }

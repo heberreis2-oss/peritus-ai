@@ -626,13 +626,36 @@ export async function obterPesquisaPrincipal(
     return null;
   }
 
+  const pesquisaPrincipal =
+    await prisma.pesquisaMercado.findFirst({
+      where: {
+        avaliacaoId,
+        principal: true,
+      },
+      include: {
+        amostras: true,
+      },
+      orderBy: {
+        atualizadoEm: "desc",
+      },
+    });
+
+  if (pesquisaPrincipal) {
+    return pesquisaPrincipal;
+  }
+
   return prisma.pesquisaMercado.findFirst({
     where: {
       avaliacaoId,
-      principal: true,
+      status: {
+        not: "CANCELADA",
+      },
     },
     include: {
       amostras: true,
+    },
+    orderBy: {
+      atualizadoEm: "desc",
     },
   });
 }

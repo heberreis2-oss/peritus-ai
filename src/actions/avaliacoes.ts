@@ -17,6 +17,11 @@ export type AvaliacaoActionState = {
   >;
 };
 
+export type ExcluirAvaliacaoActionState = {
+  sucesso: boolean;
+  mensagem: string;
+};
+
 function obterTexto(
   formData: FormData,
   campo: string,
@@ -342,6 +347,7 @@ export async function criarAvaliacao(
     };
   }
 
+  revalidatePath("/");
   revalidatePath("/avaliacoes");
 
   redirect(
@@ -438,6 +444,7 @@ export async function atualizarAvaliacao(
     };
   }
 
+  revalidatePath("/");
   revalidatePath("/avaliacoes");
   revalidatePath(
     `/avaliacoes/${id}`,
@@ -445,6 +452,80 @@ export async function atualizarAvaliacao(
   revalidatePath(
     `/avaliacoes/${id}/editar`,
   );
+  revalidatePath(
+    `/avaliacoes/${id}/laudo`,
+  );
 
   redirect(`/avaliacoes/${id}`);
+}
+
+export async function excluirAvaliacao(
+  id: string,
+): Promise<ExcluirAvaliacaoActionState> {
+  if (!id) {
+    return {
+      sucesso: false,
+      mensagem:
+        "Não foi possível identificar a avaliação.",
+    };
+  }
+
+  try {
+    const avaliacao =
+      await prisma.avaliacao.findUnique({
+        where: {
+          id,
+        },
+        select: {
+          id: true,
+        },
+      });
+
+    if (!avaliacao) {
+      return {
+        sucesso: false,
+        mensagem:
+          "A avaliação não foi encontrada.",
+      };
+    }
+
+    await prisma.avaliacao.delete({
+      where: {
+        id,
+      },
+    });
+
+    revalidatePath("/");
+    revalidatePath("/avaliacoes");
+
+    return {
+      sucesso: true,
+      mensagem:
+        "Avaliação excluída com sucesso.",
+    };
+  } catch (erro) {
+    console.error(
+      "Erro ao excluir avaliação:",
+      erro,
+    );
+
+    if (
+      typeof erro === "object" &&
+      erro !== null &&
+      "code" in erro &&
+      erro.code === "P2003"
+    ) {
+      return {
+        sucesso: false,
+        mensagem:
+          "Esta avaliação possui registros vinculados. Exclua primeiro as vistorias, pesquisas, laudos ou movimentações relacionadas.",
+      };
+    }
+
+    return {
+      sucesso: false,
+      mensagem:
+        "Não foi possível excluir a avaliação. Tente novamente.",
+    };
+  }
 }

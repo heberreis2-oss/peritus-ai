@@ -240,6 +240,23 @@ function obterTexto(
     : "";
 }
 
+function obterDestinoSeguro(
+  formData: FormData,
+) {
+  const returnTo = String(
+    formData.get("returnTo") ?? "",
+  ).trim();
+
+  if (
+    returnTo.startsWith("/") &&
+    !returnTo.startsWith("//")
+  ) {
+    return returnTo;
+  }
+
+  return "/imoveis";
+}
+
 function obterDadosFormulario(
   formData: FormData,
 ) {
@@ -457,6 +474,9 @@ export async function criarImovel(
   _estadoAnterior: ImovelActionState,
   formData: FormData,
 ): Promise<ImovelActionState> {
+  const destinoDepoisDeSalvar =
+    obterDestinoSeguro(formData);
+
   const resultado = imovelSchema.safeParse(
     obterDadosFormulario(formData),
   );
@@ -501,7 +521,14 @@ export async function criarImovel(
   }
 
   revalidatePath("/imoveis");
-  redirect("/imoveis");
+  revalidatePath(
+    destinoDepoisDeSalvar,
+  );
+  revalidatePath("/");
+
+  redirect(
+    destinoDepoisDeSalvar,
+  );
 }
 
 export async function atualizarImovel(

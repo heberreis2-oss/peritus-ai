@@ -196,6 +196,8 @@ model FotoVistoria {
   tipoMime String?
   tamanho  Int?
 
+  patologias PatologiaVistoria[]
+
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
 
@@ -216,13 +218,39 @@ model AmbienteVistoria {
   observacoes     String?
   ordem           Int     @default(0)
 
-  fotos FotoVistoria[]
+  fotos      FotoVistoria[]
+  patologias PatologiaVistoria[]
 
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
 
   @@index([vistoriaId])
   @@index([vistoriaId, ordem])
+}
+
+model PatologiaVistoria {
+  id         String   @id @default(cuid())
+  vistoriaId String
+  vistoria   Vistoria @relation(fields: [vistoriaId], references: [id], onDelete: Cascade)
+
+  ambienteId String?
+  ambiente   AmbienteVistoria? @relation(fields: [ambienteId], references: [id], onDelete: SetNull)
+
+  fotoId String?
+  foto   FotoVistoria? @relation(fields: [fotoId], references: [id], onDelete: SetNull)
+
+  localizacao  String?
+  tipo         String
+  descricao    String
+  gravidade    String?
+  recomendacao String?
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@index([vistoriaId])
+  @@index([ambienteId])
+  @@index([fotoId])
 }
 
 model Avaliacao {
@@ -249,9 +277,10 @@ model Avaliacao {
   criadoEm             DateTime            @default(now())
   atualizadoEm         DateTime            @updatedAt
 
-  pesquisas PesquisaMercado[]
-  laudos    Laudo[]
-  vistorias Vistoria[]
+  pesquisas     PesquisaMercado[]
+  laudos        Laudo[]
+  vistorias     Vistoria[]
+  movimentacoes MovimentacaoFinanceira[]
 
   @@index([clienteId])
   @@index([imovelId])
@@ -283,8 +312,9 @@ model Vistoria {
   criadoEm                  DateTime       @default(now())
   atualizadoEm              DateTime       @updatedAt
 
-  fotos     FotoVistoria[]
-  ambientes AmbienteVistoria[]
+  fotos      FotoVistoria[]
+  ambientes  AmbienteVistoria[]
+  patologias PatologiaVistoria[]
 
   @@index([imovelId])
   @@index([avaliacaoId])
@@ -384,27 +414,37 @@ model Laudo {
 }
 
 model MovimentacaoFinanceira {
-  id        String   @id @default(cuid())
-  codigo    String   @unique
+  id     String @id @default(cuid())
+  codigo String @unique
+
   clienteId String?
   cliente   Cliente? @relation(fields: [clienteId], references: [id], onDelete: SetNull)
 
-  tipo              TipoMovimentacao
-  descricao         String
-  categoria         String?
-  valor             Decimal          @db.Decimal(15, 2)
-  dataVencimento    DateTime
-  dataPagamento     DateTime?
+  avaliacaoId String?
+  avaliacao   Avaliacao? @relation(fields: [avaliacaoId], references: [id], onDelete: SetNull)
+
+  tipo      TipoMovimentacao
+  descricao String
+  categoria String?
+
+  valor Decimal @db.Decimal(15, 2)
+
+  dataVencimento DateTime
+  dataPagamento  DateTime?
+
   clienteFornecedor String?
   formaPagamento    String?
   numeroDocumento   String?
   centroCusto       String?
   observacoes       String?
-  status            StatusFinanceiro @default(PENDENTE)
-  criadoEm          DateTime         @default(now())
-  atualizadoEm      DateTime         @updatedAt
+
+  status StatusFinanceiro @default(PENDENTE)
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
 
   @@index([clienteId])
+  @@index([avaliacaoId])
   @@index([tipo])
   @@index([status])
   @@index([dataVencimento])

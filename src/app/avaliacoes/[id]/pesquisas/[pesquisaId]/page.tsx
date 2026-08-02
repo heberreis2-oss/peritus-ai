@@ -1,5 +1,6 @@
 import AppLayout from "@/components/AppLayout";
 import ExcluirAmostraButton from "@/components/pesquisas/ExcluirAmostraButton";
+import FinalizarPesquisaButton from "@/components/pesquisas/FinalizarPesquisaButtonTeste";
 import { analisarPesquisaMercado } from "@/lib/calculos/analiseMercado";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
@@ -878,6 +879,30 @@ export default async function PesquisaMercadoPage({
             </>
           )}
         </section>
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="text-lg font-semibold text-slate-900">
+                Conclusão da pesquisa
+              </h3>
+
+              <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500">
+                Finalize a pesquisa quando todas as amostras estiverem
+                cadastradas e revisadas. Depois disso, o fluxo da avaliação
+                avançará automaticamente para a etapa de laudo.
+              </p>
+            </div>
+
+            <FinalizarPesquisaButton
+              avaliacaoId={avaliacaoId}
+              pesquisaId={pesquisa.id}
+              titulo={pesquisa.titulo}
+              quantidadeAmostras={pesquisa.amostras.length}
+              status={pesquisa.status}
+            />
+          </div>
+        </section>
+
       </div>
     </AppLayout>
   );

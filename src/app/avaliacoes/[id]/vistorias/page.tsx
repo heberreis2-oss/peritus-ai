@@ -397,7 +397,7 @@ export default async function VistoriasPage({ params }: PageProps) {
                             </Link>
 
                             <Link
-                              href={`/avaliacoes/${avaliacao.id}/vistorias/${vistoria.id}/editar`}
+                              href={`/avaliacoes/${avaliacao.id}/vistorias/${vistoria.id}/dados-gerais`}
                               className="rounded-lg bg-slate-950 px-3 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
                             >
                               Editar
@@ -471,7 +471,7 @@ export default async function VistoriasPage({ params }: PageProps) {
                       </Link>
 
                       <Link
-                        href={`/avaliacoes/${avaliacao.id}/vistorias/${vistoria.id}/editar`}
+                        href={`/avaliacoes/${avaliacao.id}/vistorias/${vistoria.id}/dados-gerais`}
                         className="inline-flex min-h-10 items-center justify-center rounded-lg bg-slate-950 px-3 text-sm font-semibold text-white"
                       >
                         Editar

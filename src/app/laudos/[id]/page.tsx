@@ -201,6 +201,44 @@ export default async function LaudoDetalhesPage({
           codigo: true,
           titulo: true,
           status: true,
+          valorAvaliado: true,
+          metodoAvaliacao: true,
+          grauFundamentacao: true,
+          responsavelTecnico: true,
+          registroProfissional: true,
+          vistorias: {
+            where: {
+              status: {
+                not: "CANCELADA",
+              },
+            },
+            select: {
+              id: true,
+              status: true,
+              dataRealizada: true,
+              _count: {
+                select: {
+                  fotos: true,
+                },
+              },
+            },
+          },
+          pesquisas: {
+            where: {
+              status: {
+                not: "CANCELADA",
+              },
+            },
+            select: {
+              id: true,
+              status: true,
+              _count: {
+                select: {
+                  amostras: true,
+                },
+              },
+            },
+          },
         },
       },
     },
@@ -213,8 +251,189 @@ export default async function LaudoDetalhesPage({
   const status =
     statusConfig[laudo.status] ?? {
       label: formatarEnum(laudo.status),
-      className: "border-slate-200 bg-slate-100 text-slate-700",
+      className:
+        "border-slate-200 bg-slate-100 text-slate-700",
     };
+
+  const avaliacao =
+    laudo.avaliacao;
+
+  const vistoriaRealizada =
+    avaliacao?.vistorias.some(
+      (vistoria) =>
+        vistoria.status ===
+          "REALIZADA" ||
+        vistoria.dataRealizada !==
+          null,
+    ) ?? false;
+
+  const quantidadeFotos =
+    avaliacao?.vistorias.reduce(
+      (total, vistoria) =>
+        total +
+        vistoria._count.fotos,
+      0,
+    ) ?? 0;
+
+  const pesquisaConcluida =
+    avaliacao?.pesquisas.some(
+      (pesquisa) =>
+        pesquisa.status ===
+        "CONCLUIDA",
+    ) ?? false;
+
+  const quantidadeAmostras =
+    avaliacao?.pesquisas.reduce(
+      (total, pesquisa) =>
+        total +
+        pesquisa._count.amostras,
+      0,
+    ) ?? 0;
+
+  const valorAvaliadoExibido =
+    avaliacao?.valorAvaliado ??
+    laudo.valorAvaliado;
+
+  const metodoExibido =
+    avaliacao?.metodoAvaliacao ??
+    laudo.metodoAvaliacao;
+
+  const grauFundamentacaoExibido =
+    avaliacao
+      ?.grauFundamentacao ??
+    laudo.grauFundamentacao;
+
+  const responsavelExibido =
+    avaliacao
+      ?.responsavelTecnico ??
+    laudo.responsavelTecnico;
+
+  const registroExibido =
+    avaliacao
+      ?.registroProfissional ??
+    laudo.registroProfissional;
+
+  const pendencias: string[] = [];
+
+  if (!avaliacao) {
+    pendencias.push(
+      "Vincular uma avaliação ao laudo.",
+    );
+  } else {
+    if (!vistoriaRealizada) {
+      pendencias.push(
+        "Concluir a vistoria.",
+      );
+    }
+
+    if (quantidadeFotos < 1) {
+      pendencias.push(
+        "Cadastrar pelo menos uma fotografia da vistoria.",
+      );
+    }
+
+    if (!pesquisaConcluida) {
+      pendencias.push(
+        "Concluir a pesquisa de mercado.",
+      );
+    }
+
+    if (quantidadeAmostras < 1) {
+      pendencias.push(
+        "Cadastrar pelo menos uma amostra de mercado.",
+      );
+    }
+
+    if (
+      valorAvaliadoExibido ===
+      null
+    ) {
+      pendencias.push(
+        "Concluir a avaliação de mercado.",
+      );
+    }
+
+    if (!responsavelExibido) {
+      pendencias.push(
+        "Informar o responsável técnico.",
+      );
+    }
+
+    if (!registroExibido) {
+      pendencias.push(
+        "Informar o registro profissional.",
+      );
+    }
+  }
+
+  const totalVerificacoes = 7;
+
+  const verificacoesConcluidas =
+    Math.max(
+      0,
+      totalVerificacoes -
+        pendencias.length,
+    );
+
+  const percentualConclusao =
+    Math.round(
+      (verificacoesConcluidas /
+        totalVerificacoes) *
+        100,
+    );
+
+  const laudoPronto =
+    pendencias.length === 0;
+
+  const pdfHref =
+    avaliacao
+      ? `/api/laudo/${avaliacao.id}/pdf?modo=${
+          laudoPronto
+            ? "final"
+            : "rascunho"
+        }`
+      : "";
+
+  const vistoriaDestino =
+    avaliacao?.vistorias.find(
+      (vistoria) =>
+        vistoria.status ===
+          "REALIZADA" ||
+        vistoria.dataRealizada !==
+          null,
+    ) ??
+    avaliacao?.vistorias[0] ??
+    null;
+
+  function obterLinkPendencia(
+    pendencia: string,
+  ) {
+    if (!avaliacao) {
+      return null;
+    }
+
+    if (
+      pendencia.includes(
+        "fotografia",
+      ) &&
+      vistoriaDestino
+    ) {
+      return (
+        `/avaliacoes/${avaliacao.id}` +
+        `/vistorias/${vistoriaDestino.id}`
+      );
+    }
+
+    if (
+      pendencia.includes(
+        "avaliação de mercado",
+      )
+    ) {
+      return `/avaliacoes/${avaliacao.id}/resultado`;
+    }
+
+    return null;
+  }
 
   return (
     <AppLayout
@@ -253,12 +472,18 @@ export default async function LaudoDetalhesPage({
               Voltar
             </Link>
 
-            {laudo.avaliacao ? (
+            {avaliacao ? (
               <a
-                href={`/api/laudo/${laudo.avaliacao.id}/pdf`}
-                className="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800"
+                href={pdfHref}
+                className={`inline-flex items-center justify-center rounded-lg px-5 py-2.5 text-sm font-semibold text-white transition ${
+                  laudoPronto
+                    ? "bg-emerald-700 hover:bg-emerald-800"
+                    : "bg-amber-600 hover:bg-amber-700"
+                }`}
               >
-                Gerar PDF
+                {laudoPronto
+                  ? "Emitir laudo oficial"
+                  : "Baixar rascunho"}
               </a>
             ) : (
               <button
@@ -280,6 +505,156 @@ export default async function LaudoDetalhesPage({
           </div>
         </div>
 
+        <section
+          className={`rounded-xl border p-6 shadow-sm ${
+            laudoPronto
+              ? "border-emerald-200 bg-emerald-50"
+              : "border-amber-200 bg-amber-50"
+          }`}
+        >
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+              <h2
+                className={`text-lg font-bold ${
+                  laudoPronto
+                    ? "text-emerald-900"
+                    : "text-amber-900"
+                }`}
+              >
+                {laudoPronto
+                  ? "Laudo pronto para emissão"
+                  : "Laudo em rascunho"}
+              </h2>
+
+              <p
+                className={`mt-1 text-sm ${
+                  laudoPronto
+                    ? "text-emerald-800"
+                    : "text-amber-800"
+                }`}
+              >
+                {laudoPronto
+                  ? "Todas as verificações obrigatórias foram concluídas."
+                  : "Ainda existem pendências antes da emissão oficial."}
+              </p>
+            </div>
+
+            <span
+              className={`inline-flex w-fit rounded-full border px-3 py-1 text-xs font-bold ${
+                laudoPronto
+                  ? "border-emerald-300 bg-white text-emerald-700"
+                  : "border-amber-300 bg-white text-amber-700"
+              }`}
+            >
+              {laudoPronto
+                ? "Pronto para emitir"
+                : `${pendencias.length} pendência${
+                    pendencias.length === 1
+                      ? ""
+                      : "s"
+                  }`}
+            </span>
+          </div>
+
+          <div className="mt-5">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <p
+                  className={`text-sm font-semibold ${
+                    laudoPronto
+                      ? "text-emerald-900"
+                      : "text-amber-900"
+                  }`}
+                >
+                  Progresso para emissão
+                </p>
+
+                <p
+                  className={`mt-1 text-xs ${
+                    laudoPronto
+                      ? "text-emerald-700"
+                      : "text-amber-700"
+                  }`}
+                >
+                  {verificacoesConcluidas} de{" "}
+                  {totalVerificacoes} verificações
+                  concluídas
+                </p>
+              </div>
+
+              <strong
+                className={`text-2xl ${
+                  laudoPronto
+                    ? "text-emerald-700"
+                    : "text-amber-700"
+                }`}
+              >
+                {percentualConclusao}%
+              </strong>
+            </div>
+
+            <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/80">
+              <div
+                className={`h-full rounded-full transition-all ${
+                  laudoPronto
+                    ? "bg-emerald-600"
+                    : "bg-amber-500"
+                }`}
+                style={{
+                  width: `${percentualConclusao}%`,
+                }}
+              />
+            </div>
+          </div>
+
+          {!laudoPronto ? (
+            <div className="mt-5">
+              <p className="text-sm font-semibold text-amber-900">
+                O que falta concluir
+              </p>
+
+              <ul className="mt-3 space-y-2 text-sm text-amber-900">
+                {pendencias.map(
+                  (pendencia) => {
+                    const href =
+                      obterLinkPendencia(
+                        pendencia,
+                      );
+
+                    return (
+                      <li
+                        key={pendencia}
+                        className="flex items-center gap-2 rounded-lg border border-amber-200 bg-white/70 px-3 py-2"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="font-bold"
+                        >
+                          •
+                        </span>
+
+                        {href ? (
+                          <Link
+                            href={href}
+                            className="font-semibold text-amber-900 underline decoration-amber-400 underline-offset-4 transition hover:text-amber-700"
+                          >
+                            {pendencia}
+                            {" →"}
+                          </Link>
+                        ) : (
+                          <span>
+                            {pendencia}
+                          </span>
+                        )}
+                      </li>
+                    );
+                  },
+                )}
+              </ul>
+            </div>
+          ) : null}
+        </section>
+
         <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="mb-5 text-lg font-semibold text-slate-900">
             Dados do laudo
@@ -297,23 +672,23 @@ export default async function LaudoDetalhesPage({
             />
             <CampoDetalhe
               titulo="Valor avaliado"
-              valor={formatarMoeda(laudo.valorAvaliado)}
+              valor={formatarMoeda(valorAvaliadoExibido)}
             />
             <CampoDetalhe
               titulo="Método de avaliação"
-              valor={laudo.metodoAvaliacao ?? "Não informado"}
+              valor={metodoExibido ?? "Não informado"}
             />
             <CampoDetalhe
               titulo="Grau de fundamentação"
-              valor={laudo.grauFundamentacao ?? "Não informado"}
+              valor={grauFundamentacaoExibido ?? "Será definido na etapa técnica"}
             />
             <CampoDetalhe
               titulo="Responsável técnico"
-              valor={laudo.responsavelTecnico ?? "Não informado"}
+              valor={responsavelExibido ?? "Não informado"}
             />
             <CampoDetalhe
               titulo="Registro profissional"
-              valor={laudo.registroProfissional ?? "Não informado"}
+              valor={registroExibido ?? "Não informado"}
             />
             <CampoDetalhe titulo="Status" valor={status.label} />
           </dl>

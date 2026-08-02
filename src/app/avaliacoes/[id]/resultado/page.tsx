@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { BaixarLaudoPdfButton } from "@/components/avaliacoes/BaixarLaudoPdfButton";
 
+import { salvarResultadoAvaliacao } from "@/actions/conclusaoAvaliacao";
 import { obterPesquisaPrincipal } from "@/actions/pesquisaMercado";
 import { prisma } from "@/lib/prisma";
 import { concluirAvaliacao } from "@/lib/calculos/conclusaoAvaliacao";
@@ -340,6 +341,22 @@ export default async function ResultadoPage({
                 Criar pesquisa
               </Link>
             )}
+
+            {calculoDisponivel ? (
+              <form
+                action={salvarResultadoAvaliacao.bind(
+                  null,
+                  id,
+                )}
+              >
+                <button
+                  type="submit"
+                  className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800"
+                >
+                  Concluir avaliação de mercado
+                </button>
+              </form>
+            ) : null}
           </div>
         </header>
 

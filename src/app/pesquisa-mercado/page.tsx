@@ -2,6 +2,8 @@ import AppLayout from "@/components/AppLayout";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 
+import BotaoExcluirPesquisa from "./components/BotaoExcluirPesquisa";
+
 type PesquisaMercadoPageProps = {
   searchParams: Promise<{
     q?: string;
@@ -73,36 +75,42 @@ export default async function PesquisaMercadoPage({
 
   const pesquisas =
     await prisma.pesquisaMercado.findMany({
-      where: termoPesquisa
-        ? {
-            OR: [
-              {
-                codigo: {
-                  contains: termoPesquisa,
-                  mode: "insensitive",
+      where: {
+        status: {
+          not: "CANCELADA",
+        },
+
+        ...(termoPesquisa
+          ? {
+              OR: [
+                {
+                  codigo: {
+                    contains: termoPesquisa,
+                    mode: "insensitive",
+                  },
                 },
-              },
-              {
-                titulo: {
-                  contains: termoPesquisa,
-                  mode: "insensitive",
+                {
+                  titulo: {
+                    contains: termoPesquisa,
+                    mode: "insensitive",
+                  },
                 },
-              },
-              {
-                cidade: {
-                  contains: termoPesquisa,
-                  mode: "insensitive",
+                {
+                  cidade: {
+                    contains: termoPesquisa,
+                    mode: "insensitive",
+                  },
                 },
-              },
-              {
-                bairroRegiao: {
-                  contains: termoPesquisa,
-                  mode: "insensitive",
+                {
+                  bairroRegiao: {
+                    contains: termoPesquisa,
+                    mode: "insensitive",
+                  },
                 },
-              },
-            ],
-          }
-        : undefined,
+              ],
+            }
+          : {}),
+      },
 
       select: {
         id: true,
@@ -349,6 +357,11 @@ export default async function PesquisaMercadoPage({
                             >
                               Editar
                             </Link>
+
+                            <BotaoExcluirPesquisa
+                              pesquisaId={pesquisa.id}
+                              titulo={pesquisa.titulo}
+                            />
                           </div>
                         </td>
                       </tr>

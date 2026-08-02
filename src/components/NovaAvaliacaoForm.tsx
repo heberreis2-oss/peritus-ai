@@ -4,7 +4,7 @@ import {
   atualizarAvaliacao,
   criarAvaliacao,
   type AvaliacaoActionState,
-} from "@/actions/avaliacao";
+} from "@/actions/avaliacoes";
 import FormField from "@/components/ui/FormField";
 import SelectInput from "@/components/ui/SelectInput";
 import TextArea from "@/components/ui/TextArea";
@@ -380,6 +380,26 @@ export default function NovaAvaliacaoForm({
       ? `/avaliacoes/${initialData.id}`
       : "/avaliacoes";
 
+  const retornoAvaliacao =
+    modo === "editar" &&
+    initialData?.id
+      ? `/avaliacoes/${initialData.id}/editar`
+      : "/avaliacoes/novo";
+
+  const novoClienteUrl =
+    `/clientes/novo?returnTo=${encodeURIComponent(
+      retornoAvaliacao,
+    )}`;
+
+  const novoImovelUrl =
+    formData.clienteId
+      ? `/imoveis/novo?clienteId=${encodeURIComponent(
+          formData.clienteId,
+        )}&returnTo=${encodeURIComponent(
+          retornoAvaliacao,
+        )}`
+      : "";
+
   return (
     <form
       action={formAction}
@@ -449,6 +469,19 @@ export default function NovaAvaliacaoForm({
                 estado.erros?.clienteId
               }
             />
+
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-slate-500">
+                Não encontrou o cliente?
+              </p>
+
+              <Link
+                href={novoClienteUrl}
+                className="text-xs font-semibold text-blue-700 transition hover:text-blue-900 hover:underline"
+              >
+                + Cadastrar novo cliente
+              </Link>
+            </div>
           </div>
 
           <div>
@@ -476,6 +509,29 @@ export default function NovaAvaliacaoForm({
                 estado.erros?.imovelId
               }
             />
+
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-slate-500">
+                {formData.clienteId
+                  ? imoveisFiltrados.length > 0
+                    ? "Precisa cadastrar outro imóvel?"
+                    : "Nenhum imóvel disponível para este cliente."
+                  : "Selecione um cliente antes de cadastrar o imóvel."}
+              </p>
+
+              {formData.clienteId ? (
+                <Link
+                  href={novoImovelUrl}
+                  className="text-xs font-semibold text-blue-700 transition hover:text-blue-900 hover:underline"
+                >
+                  + Cadastrar novo imóvel
+                </Link>
+              ) : (
+                <span className="cursor-not-allowed text-xs font-semibold text-slate-400">
+                  + Cadastrar novo imóvel
+                </span>
+              )}
+            </div>
           </div>
 
           <div>
@@ -541,7 +597,9 @@ export default function NovaAvaliacaoForm({
 
       <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <h3 className="mb-6 text-lg font-semibold text-slate-900">
-          Datas e valores
+          {modo === "editar"
+            ? "Datas e valores"
+            : "Datas da avaliação"}
         </h3>
 
         <div className="grid gap-5 sm:grid-cols-2">
@@ -602,63 +660,82 @@ export default function NovaAvaliacaoForm({
             />
           </div>
 
-          <div>
-            <FormField
-              label="Valor avaliado"
-              htmlFor="valorAvaliado"
-            >
-              <TextInput
-                id="valorAvaliado"
+          {modo === "editar" ? (
+            <>
+              <div>
+                <FormField
+                  label="Valor avaliado"
+                  htmlFor="valorAvaliado"
+                >
+                  <TextInput
+                    id="valorAvaliado"
+                    name="valorAvaliado"
+                    value={
+                      formData.valorAvaliado
+                    }
+                    onChange={(valor) =>
+                      atualizarCampo(
+                        "valorAvaliado",
+                        valor,
+                      )
+                    }
+                    placeholder="Ex.: 450.000,00"
+                  />
+                </FormField>
+
+                <MensagemErro
+                  mensagens={
+                    estado.erros
+                      ?.valorAvaliado
+                  }
+                />
+              </div>
+
+              <div>
+                <FormField
+                  label="Valor por metro quadrado"
+                  htmlFor="valorMetroQuadrado"
+                >
+                  <TextInput
+                    id="valorMetroQuadrado"
+                    name="valorMetroQuadrado"
+                    value={
+                      formData
+                        .valorMetroQuadrado
+                    }
+                    onChange={(valor) =>
+                      atualizarCampo(
+                        "valorMetroQuadrado",
+                        valor,
+                      )
+                    }
+                    placeholder="Ex.: 5.500,00"
+                  />
+                </FormField>
+
+                <MensagemErro
+                  mensagens={
+                    estado.erros
+                      ?.valorMetroQuadrado
+                  }
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <input
+                type="hidden"
                 name="valorAvaliado"
-                value={
-                  formData.valorAvaliado
-                }
-                onChange={(valor) =>
-                  atualizarCampo(
-                    "valorAvaliado",
-                    valor,
-                  )
-                }
-                placeholder="Ex.: 450.000,00"
+                value=""
               />
-            </FormField>
 
-            <MensagemErro
-              mensagens={
-                estado.erros
-                  ?.valorAvaliado
-              }
-            />
-          </div>
-
-          <div>
-            <FormField
-              label="Valor por metro quadrado"
-              htmlFor="valorMetroQuadrado"
-            >
-              <TextInput
-                id="valorMetroQuadrado"
+              <input
+                type="hidden"
                 name="valorMetroQuadrado"
-                value={
-                  formData.valorMetroQuadrado
-                }
-                onChange={(valor) =>
-                  atualizarCampo(
-                    "valorMetroQuadrado",
-                    valor,
-                  )
-                }
-                placeholder="Ex.: 5.500,00"
+                value=""
               />
-            </FormField>
-
-            <MensagemErro
-              mensagens={
-                estado.erros
-                  ?.valorMetroQuadrado
-              }
-            />
-          </div>
+            </>
+          )}
         </div>
       </section>
 

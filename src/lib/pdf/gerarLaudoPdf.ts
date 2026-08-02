@@ -1,43 +1,77 @@
 import { chromium } from "playwright";
 
+type ModoPdf =
+  | "rascunho"
+  | "final";
+
 type GerarLaudoPdfParams = {
   avaliacaoId: string;
   baseUrl: string;
   cookie?: string | null;
+  modo?: ModoPdf;
+  pendencias?: string[];
 };
+
+function escaparHtml(
+  valor: string,
+) {
+  return valor
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
 
 export async function gerarLaudoPdf({
   avaliacaoId,
   baseUrl,
   cookie,
+  modo = "rascunho",
+  pendencias = [],
 }: GerarLaudoPdfParams): Promise<Buffer> {
-  const browser = await chromium.launch({
-    headless: true,
-  });
+  const browser =
+    await chromium.launch({
+      headless: true,
+    });
 
   try {
-    const context = await browser.newContext({
-      viewport: {
-        width: 1280,
-        height: 900,
-      },
-    });
+    const context =
+      await browser.newContext({
+        viewport: {
+          width: 1280,
+          height: 900,
+        },
+      });
 
     if (cookie) {
       const cookies = cookie
         .split(";")
-        .map((item) => item.trim())
+        .map(
+          (item) =>
+            item.trim(),
+        )
         .filter(Boolean)
         .map((item) => {
-          const separatorIndex = item.indexOf("=");
+          const separatorIndex =
+            item.indexOf("=");
 
-          if (separatorIndex === -1) {
+          if (
+            separatorIndex === -1
+          ) {
             return null;
           }
 
           return {
-            name: item.slice(0, separatorIndex),
-            value: item.slice(separatorIndex + 1),
+            name: item.slice(
+              0,
+              separatorIndex,
+            ),
+
+            value: item.slice(
+              separatorIndex + 1,
+            ),
+
             url: baseUrl,
           };
         })
@@ -51,25 +85,43 @@ export async function gerarLaudoPdf({
           } => item !== null,
         );
 
-      if (cookies.length > 0) {
-        await context.addCookies(cookies);
+      if (
+        cookies.length > 0
+      ) {
+        await context.addCookies(
+          cookies,
+        );
       }
     }
 
-    const page = await context.newPage();
+    const page =
+      await context.newPage();
 
-    const laudoUrl = new URL(
-      `/avaliacoes/${avaliacaoId}/laudo`,
-      baseUrl,
-    ).toString();
+    const laudoUrl =
+      new URL(
+        `/avaliacoes/${avaliacaoId}/laudo`,
+        baseUrl,
+      );
 
-    const response = await page.goto(laudoUrl, {
-      waitUntil: "networkidle",
-      timeout: 60_000,
-    });
+    laudoUrl.searchParams.set(
+      "modo",
+      modo,
+    );
+
+    const response =
+      await page.goto(
+        laudoUrl.toString(),
+        {
+          waitUntil:
+            "networkidle",
+          timeout: 60_000,
+        },
+      );
 
     if (!response) {
-      throw new Error("A página do laudo não retornou resposta.");
+      throw new Error(
+        "A página do laudo não retornou resposta.",
+      );
     }
 
     if (!response.ok()) {
@@ -82,57 +134,284 @@ export async function gerarLaudoPdf({
       media: "print",
     });
 
-    await page.evaluate(async () => {
-      await document.fonts.ready;
+    const modoRascunho =
+      modo === "rascunho";
+
+    await page.addStyleTag({
+      content: `
+        @media print {
+          .laudo-cabecalho,
+          .laudo-rodape {
+            display: none !important;
+          }
+
+          ${
+            modoRascunho
+              ? `
+          body::before {
+            content: "RASCUNHO";
+            position: fixed;
+            top: 42%;
+            left: 8%;
+            z-index: 99999;
+            transform: rotate(-32deg);
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 92px;
+            font-weight: 800;
+            letter-spacing: 0.16em;
+            color: rgba(185, 28, 28, 0.10);
+            pointer-events: none;
+          }
+          `
+              : ""
+          }
+        }
+      `,
     });
 
-    const pdf = await page.pdf({
-      format: "A4",
-      printBackground: true,
-      preferCSSPageSize: true,
-      displayHeaderFooter: true,
-      margin: {
-        top: "20mm",
-        right: "18mm",
-        bottom: "20mm",
-        left: "18mm",
+    if (modoRascunho) {
+      await page.evaluate(
+        (itensPendentes) => {
+          const aviso =
+            document.createElement(
+              "section",
+            );
+
+          aviso.setAttribute(
+            "data-pdf-rascunho",
+            "true",
+          );
+
+          aviso.style.cssText = `
+            margin: 0 0 18px 0;
+            padding: 14px 16px;
+            border: 1px solid #fca5a5;
+            border-left: 5px solid #dc2626;
+            background: #fef2f2;
+            color: #7f1d1d;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 12px;
+            line-height: 1.5;
+          `;
+
+          const titulo =
+            document.createElement(
+              "strong",
+            );
+
+          titulo.textContent =
+            "DOCUMENTO EM RASCUNHO — SEM VALIDADE TÉCNICA";
+
+          aviso.appendChild(
+            titulo,
+          );
+
+          if (
+            itensPendentes.length >
+            0
+          ) {
+            const lista =
+              document.createElement(
+                "ul",
+              );
+
+            lista.style.cssText = `
+              margin: 8px 0 0 18px;
+              padding: 0;
+            `;
+
+            for (
+              const item of
+              itensPendentes
+            ) {
+              const li =
+                document.createElement(
+                  "li",
+                );
+
+              li.textContent = item;
+
+              lista.appendChild(li);
+            }
+
+            aviso.appendChild(
+              lista,
+            );
+          }
+
+          document.body.prepend(
+            aviso,
+          );
+        },
+        pendencias,
+      );
+    }
+
+    await page.evaluate(
+      async () => {
+        await document.fonts.ready;
+
+        const imagens =
+          Array.from(
+            document.images,
+          );
+
+        await Promise.all(
+          imagens.map(
+            async (imagem) => {
+              if (
+                imagem.complete &&
+                imagem.naturalWidth >
+                  0
+              ) {
+                return;
+              }
+
+              try {
+                await imagem.decode();
+              } catch {
+                await new Promise<void>(
+                  (resolve) => {
+                    const finalizar =
+                      () =>
+                        resolve();
+
+                    imagem.addEventListener(
+                      "load",
+                      finalizar,
+                      {
+                        once: true,
+                      },
+                    );
+
+                    imagem.addEventListener(
+                      "error",
+                      finalizar,
+                      {
+                        once: true,
+                      },
+                    );
+
+                    setTimeout(
+                      finalizar,
+                      10_000,
+                    );
+                  },
+                );
+              }
+            },
+          ),
+        );
       },
-      headerTemplate: `
-        <div style="
-          width: 100%;
-          padding: 0 18mm;
-          font-size: 8px;
-          color: #666;
-          font-family: Arial, Helvetica, sans-serif;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-        ">
-          <span>PERITUS — Laudo de Avaliação</span>
-        </div>
-      `,
-      footerTemplate: `
-        <div style="
-          width: 100%;
-          padding: 0 18mm;
-          font-size: 8px;
-          color: #666;
-          font-family: Arial, Helvetica, sans-serif;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-        ">
-          <span>Documento gerado pelo PERITUS</span>
+    );
 
-          <span>
-            Página
-            <span class="pageNumber"></span>
-            de
-            <span class="totalPages"></span>
-          </span>
-        </div>
-      `,
-    });
+    await page.waitForTimeout(
+      500,
+    );
+
+    const codigoAvaliacao =
+      await page
+        .locator("body")
+        .evaluate(() => {
+          const texto =
+            document.body.innerText;
+
+          const encontrado =
+            texto.match(
+              /AVL-\d{8}-[A-Z0-9]+/,
+            );
+
+          return (
+            encontrado?.[0] ??
+            "Avaliação"
+          );
+        });
+
+    const rodapeEsquerdo =
+      modoRascunho
+        ? "RASCUNHO — Documento sem validade técnica"
+        : "Parecer Técnico de Avaliação Mercadológica";
+
+    const pdf =
+      await page.pdf({
+        format: "A4",
+        printBackground: true,
+        preferCSSPageSize: true,
+        displayHeaderFooter: true,
+
+        margin: {
+          top: "18mm",
+          right: "15mm",
+          bottom: "18mm",
+          left: "15mm",
+        },
+
+        headerTemplate: `
+          <div style="
+            width: 100%;
+            margin: 0 15mm;
+            padding-bottom: 3px;
+            border-bottom: 1px solid #d4d4d8;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 8px;
+            color: #52525b;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+          ">
+            <span style="
+              font-weight: 700;
+              letter-spacing: 0.12em;
+              color: #18181b;
+            ">
+              PERITUS
+            </span>
+
+            <span>
+              ${escaparHtml(
+                codigoAvaliacao,
+              )}
+              ${
+                modoRascunho
+                  ? " — RASCUNHO"
+                  : ""
+              }
+            </span>
+          </div>
+        `,
+
+        footerTemplate: `
+          <div style="
+            width: 100%;
+            margin: 0 15mm;
+            padding-top: 3px;
+            border-top: 1px solid #d4d4d8;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 8px;
+            color: ${
+              modoRascunho
+                ? "#b91c1c"
+                : "#71717a"
+            };
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+          ">
+            <span>
+              ${escaparHtml(
+                rodapeEsquerdo,
+              )}
+            </span>
+
+            <span>
+              Página
+              <span class="pageNumber"></span>
+              de
+              <span class="totalPages"></span>
+            </span>
+          </div>
+        `,
+      });
 
     await context.close();
 

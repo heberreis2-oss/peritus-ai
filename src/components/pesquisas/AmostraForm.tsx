@@ -214,6 +214,26 @@ export default function AmostraForm({
       "",
   );
 
+  const [
+    fatorOferta,
+    setFatorOferta,
+  ] = useState(
+    estado.valores?.fatorOferta ??
+      valoresIniciais.fatorOferta ??
+      "",
+  );
+
+  const [
+    valorHomogeneizado,
+    setValorHomogeneizado,
+  ] = useState(
+    estado.valores
+      ?.valorHomogeneizado ??
+      valoresIniciais
+        .valorHomogeneizado ??
+      "",
+  );
+
   useEffect(() => {
     const areaNumero =
       converterNumeroBrasileiro(area);
@@ -228,6 +248,7 @@ export default function AmostraForm({
       valorOfertaNumero === null ||
       areaNumero <= 0
     ) {
+      setValorMetroQuadrado("");
       return;
     }
 
@@ -238,6 +259,35 @@ export default function AmostraForm({
       ),
     );
   }, [area, valorOferta]);
+
+  useEffect(() => {
+    const valorMetro =
+      converterNumeroBrasileiro(
+        valorMetroQuadrado,
+      );
+
+    const fator =
+      converterNumeroBrasileiro(
+        fatorOferta,
+      );
+
+    if (
+      valorMetro === null ||
+      fator === null
+    ) {
+      setValorHomogeneizado("");
+      return;
+    }
+
+    setValorHomogeneizado(
+      formatarNumeroBrasileiro(
+        valorMetro * fator,
+      ),
+    );
+  }, [
+    valorMetroQuadrado,
+    fatorOferta,
+  ]);
 
   const voltarUrl =
     `/avaliacoes/${avaliacaoId}` +
@@ -644,13 +694,9 @@ export default function AmostraForm({
               value={
                 valorMetroQuadrado
               }
-              onChange={(evento) =>
-                setValorMetroQuadrado(
-                  evento.target.value,
-                )
-              }
+              readOnly
               placeholder="Calculado automaticamente"
-              className="mt-2 h-11 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-100"
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm text-slate-900 outline-none"
             />
 
             <MensagemErro
@@ -674,12 +720,11 @@ export default function AmostraForm({
               name="fatorOferta"
               type="text"
               inputMode="decimal"
-              defaultValue={
-                estado.valores
-                  ?.fatorOferta ??
-                valoresIniciais
-                  .fatorOferta ??
-                ""
+              value={fatorOferta}
+              onChange={(evento) =>
+                setFatorOferta(
+                  evento.target.value,
+                )
               }
               placeholder="Ex.: 0,9000"
               className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
@@ -706,15 +751,12 @@ export default function AmostraForm({
               name="valorHomogeneizado"
               type="text"
               inputMode="decimal"
-              defaultValue={
-                estado.valores
-                  ?.valorHomogeneizado ??
-                valoresIniciais
-                  .valorHomogeneizado ??
-                ""
+              value={
+                valorHomogeneizado
               }
-              placeholder="0,00"
-              className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+              readOnly
+              placeholder="Calculado automaticamente"
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm text-slate-900 outline-none"
             />
 
             <MensagemErro
@@ -730,8 +772,10 @@ export default function AmostraForm({
           O valor por metro quadrado
           é calculado automaticamente
           com base no valor da oferta
-          e na área. Ele também pode
-          ser alterado manualmente.
+          e na área. O valor
+          homogeneizado é calculado
+          usando o valor por m² e o
+          fator de oferta.
         </p>
       </section>
 

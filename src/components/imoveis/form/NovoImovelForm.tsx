@@ -39,6 +39,8 @@ type NovoImovelFormProps = {
   clientes: ClienteOption[];
   initialData?: ImovelFormData;
   modo?: "novo" | "editar";
+  clienteIdInicial?: string;
+  returnTo?: string;
 };
 
 type ViaCepResposta = {
@@ -62,11 +64,21 @@ export default function NovoImovelForm({
   clientes,
   initialData,
   modo = "novo",
+  clienteIdInicial = "",
+  returnTo = "",
 }: NovoImovelFormProps) {
   const [formData, setFormData] =
-    useState<ImovelFormData>(
-      initialData ?? formularioInicial,
-    );
+    useState<ImovelFormData>(() => {
+      if (initialData) {
+        return initialData;
+      }
+
+      return {
+        ...formularioInicial,
+        clienteId:
+          clienteIdInicial,
+      };
+    });
 
   const [consultandoCep, setConsultandoCep] =
     useState(false);
@@ -467,13 +479,19 @@ export default function NovoImovelForm({
   const cancelHref =
     modo === "editar" && initialData?.id
       ? `/imoveis/${initialData.id}`
-      : "/imoveis";
+      : returnTo || "/imoveis";
 
   return (
     <form
       action={formAction}
       className="space-y-6"
     >
+      <input
+        type="hidden"
+        name="returnTo"
+        value={returnTo}
+      />
+
       {estado.mensagem && (
         <div
           role={

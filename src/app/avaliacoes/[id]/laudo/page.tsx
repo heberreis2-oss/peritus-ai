@@ -3,6 +3,19 @@ import { notFound } from "next/navigation";
 
 import { obterPesquisaPrincipal } from "@/actions/pesquisaMercado";
 import { ImprimirLaudoButton } from "@/components/avaliacoes/ImprimirLaudoButton";
+import { AssinaturaLaudo } from "@/components/laudo/AssinaturaLaudo";
+import { CabecalhoRodapeLaudo } from "@/components/laudo/CabecalhoRodapeLaudo";
+import { CaracterizacaoRegiaoLaudo } from "@/components/laudo/CaracterizacaoRegiaoLaudo";
+import { CapaLaudo } from "@/components/laudo/CapaLaudo";
+import { FundamentacaoNormativaLaudo } from "@/components/laudo/FundamentacaoNormativaLaudo";
+import { LinhaLaudo } from "@/components/laudo/LinhaLaudo";
+import { MemorialDescritivoLaudo } from "@/components/laudo/MemorialDescritivoLaudo";
+import { QuadroResumoLaudo } from "@/components/laudo/QuadroResumoLaudo";
+import { QuadroValorMercado } from "@/components/laudo/QuadroValorMercado";
+import { RegistroFotografico } from "@/components/laudo/RegistroFotografico";
+import { SecaoLaudo } from "@/components/laudo/SecaoLaudo";
+import { SumarioLaudo } from "@/components/laudo/SumarioLaudo";
+import { TabelaAmostrasLaudo } from "@/components/laudo/TabelaAmostrasLaudo";
 import { concluirAvaliacao } from "@/lib/calculos/conclusaoAvaliacao";
 import { prisma } from "@/lib/prisma";
 
@@ -144,6 +157,160 @@ function formatarValorUnitario(
   return `${formatarMoeda(valor)}/m²`;
 }
 
+function gerarConclusaoAlternativa({
+  valorFinal,
+  valorUnitario,
+  areaAvalianda,
+}: {
+  valorFinal: number | null;
+  valorUnitario: number | null;
+  areaAvalianda: number;
+}) {
+  if (valorFinal === null) {
+    return null;
+  }
+
+  const partes = [
+    `Considerando os dados técnicos disponíveis e o valor adotado nesta avaliação, conclui-se que o valor de mercado do imóvel avaliando, na data de referência, corresponde a ${formatarMoeda(
+      valorFinal,
+    )}.`,
+  ];
+
+  if (
+    valorUnitario !== null &&
+    areaAvalianda > 0
+  ) {
+    partes.push(
+      `O valor unitário considerado corresponde a ${formatarValorUnitario(
+        valorUnitario,
+      )}, aplicado à área avalianda de ${formatarArea(
+        areaAvalianda,
+      )}.`,
+    );
+  }
+
+  partes.push(
+    "Nesta emissão, a conclusão utiliza o valor registrado na avaliação, sem atribuir tratamento estatístico automático quando não houver pesquisa de mercado principal com dados suficientes.",
+  );
+
+  return partes.join(" ");
+}
+
+
+function normalizarMetodo(
+  metodo: string | null | undefined,
+) {
+  return (
+    metodo
+      ?.trim()
+      .toUpperCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "") ?? ""
+  );
+}
+
+function obterMetodologia(
+  metodo: string | null | undefined,
+  possuiTratamentoEstatistico: boolean,
+) {
+  const metodoNormalizado =
+    normalizarMetodo(metodo);
+
+  if (
+    metodoNormalizado.includes(
+      "EVOLUTIVO",
+    )
+  ) {
+    return {
+      nome:
+        metodo?.trim() ||
+        "Método Evolutivo",
+      paragrafos: [
+        "Para a determinação do valor do imóvel foi adotado o Método Evolutivo, mediante a composição do valor do terreno com o custo das benfeitorias existentes, considerando-se, quando aplicável, fatores de depreciação, conservação, funcionalidade e adequação ao mercado.",
+        "O resultado foi analisado em conjunto com as características do imóvel, sua localização, padrão construtivo, estado de conservação e os elementos técnicos disponíveis na data de referência.",
+      ],
+    };
+  }
+
+  if (
+    metodoNormalizado.includes(
+      "INVOLUTIVO",
+    )
+  ) {
+    return {
+      nome:
+        metodo?.trim() ||
+        "Método Involutivo",
+      paragrafos: [
+        "Para a determinação do valor do imóvel foi adotado o Método Involutivo, com base no aproveitamento eficiente do bem, nas condições de mercado, nas possibilidades de parcelamento ou incorporação e nos custos necessários ao desenvolvimento hipotético do empreendimento.",
+        "Foram considerados os elementos técnicos disponíveis, as características físicas e urbanísticas do imóvel e as condições observadas na data de referência.",
+      ],
+    };
+  }
+
+  if (
+    metodoNormalizado.includes("RENDA")
+  ) {
+    return {
+      nome:
+        metodo?.trim() ||
+        "Método da Renda",
+      paragrafos: [
+        "Para a determinação do valor do imóvel foi adotado o Método da Renda, com base na capitalização da renda líquida possível ou efetivamente gerada pelo bem, consideradas as condições de mercado e os riscos associados.",
+        "A análise considerou os elementos disponíveis na data de referência, a capacidade de geração de renda do imóvel e os parâmetros compatíveis com sua tipologia e localização.",
+      ],
+    };
+  }
+
+  if (
+    metodoNormalizado.includes(
+      "CUSTO",
+    ) ||
+    metodoNormalizado.includes(
+      "QUANTIFICACAO",
+    )
+  ) {
+    return {
+      nome:
+        metodo?.trim() ||
+        "Método da Quantificação do Custo",
+      paragrafos: [
+        "Para a determinação do valor das benfeitorias foi adotado o Método da Quantificação do Custo, considerando os custos necessários à reprodução ou substituição das construções e os ajustes técnicos aplicáveis.",
+        "Foram observados o padrão construtivo, a idade aparente, o estado de conservação, a funcionalidade e os demais elementos técnicos disponíveis na data de referência.",
+      ],
+    };
+  }
+
+  if (
+    metodoNormalizado.includes(
+      "COMPARATIVO",
+    ) ||
+    possuiTratamentoEstatistico
+  ) {
+    return {
+      nome:
+        metodo?.trim() ||
+        "Método Comparativo Direto de Dados de Mercado",
+      paragrafos: [
+        "Para a determinação do valor de mercado foi adotado o Método Comparativo Direto de Dados de Mercado, com base em elementos de imóveis com características comparáveis ao bem avaliando.",
+        possuiTratamentoEstatistico
+          ? "Os valores unitários das amostras foram submetidos a tratamento estatístico. Quando identificados elementos discrepantes, foi aplicado o critério de saneamento previsto no modelo de cálculo utilizado."
+          : "Os elementos disponíveis foram analisados tecnicamente, sem atribuição de tratamento estatístico automático nesta emissão.",
+      ],
+    };
+  }
+
+  return {
+    nome:
+      metodo?.trim() ||
+      "Método definido pelo avaliador",
+    paragrafos: [
+      `Para a determinação do valor do imóvel foi adotado o método ${metodo?.trim() || "definido pelo avaliador"}, considerando as características físicas do bem, sua localização, a finalidade da avaliação e os elementos técnicos disponíveis na data de referência.`,
+      "Os critérios adotados foram compatibilizados com a natureza do imóvel e com as informações registradas na avaliação.",
+    ],
+  };
+}
+
 function obterAreaAvalianda(imovel: {
   tipo: string;
   areaTerreno: ValorDecimal | null;
@@ -229,48 +396,6 @@ function montarEndereco(imovel: {
   );
 }
 
-function SecaoLaudo({
-  numero,
-  titulo,
-  children,
-}: {
-  numero: string;
-  titulo: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="break-inside-avoid">
-      <h2 className="border-b border-zinc-400 pb-2 text-base font-bold uppercase tracking-wide text-zinc-950">
-        {numero}. {titulo}
-      </h2>
-
-      <div className="mt-4 text-sm leading-7 text-zinc-800">
-        {children}
-      </div>
-    </section>
-  );
-}
-
-function LinhaLaudo({
-  titulo,
-  valor,
-}: {
-  titulo: string;
-  valor: React.ReactNode;
-}) {
-  return (
-    <div className="grid grid-cols-1 border-b border-zinc-200 py-2 last:border-b-0 sm:grid-cols-[220px_1fr]">
-      <dt className="font-semibold text-zinc-700">
-        {titulo}
-      </dt>
-
-      <dd className="text-zinc-900">
-        {valor}
-      </dd>
-    </div>
-  );
-}
-
 export default async function LaudoPage({
   params,
 }: LaudoPageProps) {
@@ -309,6 +434,44 @@ export default async function LaudoPage({
               areaTerreno: true,
               areaConstruida: true,
               areaPrivativa: true,
+            },
+          },
+
+          vistorias: {
+            orderBy: [
+              {
+                dataRealizada: "desc",
+              },
+              {
+                criadoEm: "desc",
+              },
+            ],
+            take: 1,
+            select: {
+              id: true,
+              codigo: true,
+              dataRealizada: true,
+              fotos: {
+                orderBy: [
+                  {
+                    ordem: "asc",
+                  },
+                  {
+                    criadoEm: "asc",
+                  },
+                ],
+                select: {
+                  id: true,
+                  arquivo: true,
+                  legenda: true,
+                  ambiente: true,
+                  ambienteVistoria: {
+                    select: {
+                      nome: true,
+                    },
+                  },
+                },
+              },
             },
           },
         },
@@ -351,6 +514,12 @@ export default async function LaudoPage({
         })
       : null;
 
+  const metodologia =
+    obterMetodologia(
+      avaliacao.metodoAvaliacao,
+      resultado !== null,
+    );
+
   const endereco =
     avaliacao.imovel
       ? montarEndereco(
@@ -371,8 +540,101 @@ export default async function LaudoPage({
       avaliacao.valorMetroQuadrado,
     );
 
+  const conclusaoLaudo =
+    resultado?.conclusaoTextual?.trim() ||
+    gerarConclusaoAlternativa({
+      valorFinal,
+      valorUnitario,
+      areaAvalianda: area.valor,
+    });
+
+  const vistoriaPrincipal =
+    avaliacao.vistorias[0] ?? null;
+
+  const fotosVistoria =
+    vistoriaPrincipal?.fotos.map(
+      (foto) => ({
+        id: foto.id,
+        arquivo: foto.arquivo,
+        legenda: foto.legenda,
+        ambiente:
+          foto.ambienteVistoria?.nome ??
+          foto.ambiente ??
+          null,
+      }),
+    ) ?? [];
+
+  const pendencias: string[] = [];
+
+  if (!vistoriaPrincipal) {
+    pendencias.push(
+      "Vistoria não vinculada à avaliação.",
+    );
+  } else if (
+    !vistoriaPrincipal.dataRealizada
+  ) {
+    pendencias.push(
+      "Vistoria ainda não marcada como realizada.",
+    );
+  }
+
+  if (fotosVistoria.length === 0) {
+    pendencias.push(
+      "Nenhuma fotografia foi cadastrada na vistoria.",
+    );
+  }
+
+  if (!pesquisa) {
+    pendencias.push(
+      "Pesquisa de mercado principal não definida.",
+    );
+  } else if (
+    pesquisa.amostras.length === 0
+  ) {
+    pendencias.push(
+      "A pesquisa principal não possui amostras cadastradas.",
+    );
+  }
+
+  if (!resultado) {
+    pendencias.push(
+      "Tratamento estatístico ainda não calculado.",
+    );
+  }
+
+  if (valorFinal === null) {
+    pendencias.push(
+      "Valor de mercado ainda não calculado.",
+    );
+  }
+
+  if (
+    !avaliacao.responsavelTecnico?.trim()
+  ) {
+    pendencias.push(
+      "Responsável técnico não informado.",
+    );
+  }
+
+  if (
+    !avaliacao.registroProfissional?.trim()
+  ) {
+    pendencias.push(
+      "Registro profissional não informado.",
+    );
+  }
+
+  const laudoEmRascunho =
+    pendencias.length > 0;
+
   return (
     <main className="min-h-screen bg-zinc-100 print:bg-white">
+      <CabecalhoRodapeLaudo
+        codigoAvaliacao={avaliacao.codigo}
+        responsavelTecnico={avaliacao.responsavelTecnico}
+        cnai={avaliacao.registroProfissional}
+      />
+
       <div className="mx-auto max-w-[210mm] px-4 py-6 print:max-w-none print:p-0">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
           <Link
@@ -382,66 +644,82 @@ export default async function LaudoPage({
             Voltar ao resultado
           </Link>
 
-          <ImprimirLaudoButton />
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <span
+              className={`inline-flex rounded-full border px-3 py-1.5 text-xs font-bold ${
+                laudoEmRascunho
+                  ? "border-red-200 bg-red-50 text-red-700"
+                  : "border-emerald-200 bg-emerald-50 text-emerald-700"
+              }`}
+            >
+              {laudoEmRascunho
+                ? "Rascunho — há pendências"
+                : "Pronto para emissão final"}
+            </span>
+
+            <ImprimirLaudoButton />
+          </div>
         </div>
 
-        <article className="bg-white px-8 py-10 shadow-sm print:px-0 print:py-0 print:shadow-none sm:px-12">
-          <header className="flex min-h-[220mm] flex-col justify-between border border-zinc-300 px-8 py-10 text-center print:min-h-[240mm] print:break-after-page">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.35em] text-zinc-500">
-                Peritus
-              </p>
+        <article className="relative bg-white px-8 py-10 shadow-sm print:px-0 print:py-0 print:shadow-none sm:px-12">
+          {laudoEmRascunho ? (
+            <>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 -rotate-[32deg] select-none text-[72px] font-black tracking-[0.18em] text-red-700/10 print:text-[92px]"
+              >
+                RASCUNHO
+              </div>
 
-              <p className="mt-2 text-xs uppercase tracking-widest text-zinc-500">
-                Sistema de Avaliação Imobiliária
-              </p>
-            </div>
+              <section className="mb-8 border border-red-200 border-l-4 border-l-red-600 bg-red-50 p-5 text-red-900 print:break-inside-avoid">
+                <p className="text-sm font-black uppercase tracking-wide">
+                  Documento em rascunho — sem validade técnica
+                </p>
 
-            <div>
-              <h1 className="text-3xl font-bold uppercase leading-tight text-zinc-950">
-                Laudo de Avaliação
-                Imobiliária
-              </h1>
+                <p className="mt-2 text-sm leading-6">
+                  Este laudo ainda possui pendências e não deve ser tratado como documento final.
+                </p>
 
-              <p className="mt-5 text-base font-semibold text-zinc-700">
-                {avaliacao.titulo}
-              </p>
+                <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
+                  {pendencias.map(
+                    (pendencia) => (
+                      <li key={pendencia}>
+                        {pendencia}
+                      </li>
+                    ),
+                  )}
+                </ul>
+              </section>
+            </>
+          ) : null}
 
-              <p className="mt-2 text-sm text-zinc-500">
-                Código da avaliação:{" "}
-                {avaliacao.codigo}
-              </p>
-            </div>
-
-            <div className="space-y-2 text-sm text-zinc-700">
-              <p>
-                <strong>
-                  Imóvel:
-                </strong>{" "}
-                {avaliacao.imovel
-                  ?.titulo ??
-                  "Não informado"}
-              </p>
-
-              <p>
-                <strong>
-                  Endereço:
-                </strong>{" "}
-                {endereco}
-              </p>
-
-              <p>
-                <strong>
-                  Data de referência:
-                </strong>{" "}
-                {formatarData(
-                  avaliacao.dataReferencia,
-                )}
-              </p>
-            </div>
-          </header>
+          <CapaLaudo
+            titulo={avaliacao.titulo}
+            codigo={avaliacao.codigo}
+            imovel={
+              avaliacao.imovel?.titulo ??
+              "Não informado"
+            }
+            endereco={endereco}
+            dataReferencia={formatarData(
+              avaliacao.dataReferencia,
+            )}
+          />
 
           <div className="mt-14 space-y-12 print:mt-0">
+            <QuadroResumoLaudo
+              codigo={avaliacao.codigo}
+              cliente={avaliacao.cliente?.nome ?? "Não informado"}
+              imovel={avaliacao.imovel?.titulo ?? "Não informado"}
+              finalidade={formatarEnum(avaliacao.finalidade)}
+              metodo={metodologia.nome}
+              area={formatarArea(area.valor)}
+              valor={formatarMoeda(valorFinal)}
+              dataReferencia={formatarData(avaliacao.dataReferencia)}
+            />
+
+            <SumarioLaudo />
+
             <SecaoLaudo
               numero="1"
               titulo="Identificação da avaliação"
@@ -485,8 +763,7 @@ export default async function LaudoPage({
                 <LinhaLaudo
                   titulo="Método de avaliação"
                   valor={
-                    avaliacao.metodoAvaliacao ??
-                    "Método comparativo direto de dados de mercado"
+                    metodologia.nome
                   }
                 />
               </dl>
@@ -611,6 +888,27 @@ export default async function LaudoPage({
                   }
                 />
               </dl>
+
+              <MemorialDescritivoLaudo
+                titulo={avaliacao.imovel?.titulo}
+                tipo={avaliacao.imovel?.tipo}
+                endereco={endereco}
+                areaTerreno={converterNumero(
+                  avaliacao.imovel?.areaTerreno,
+                )}
+                areaConstruida={converterNumero(
+                  avaliacao.imovel?.areaConstruida,
+                )}
+                areaPrivativa={converterNumero(
+                  avaliacao.imovel?.areaPrivativa,
+                )}
+              />
+
+              <CaracterizacaoRegiaoLaudo
+                bairro={avaliacao.imovel?.bairro}
+                cidade={avaliacao.imovel?.cidade}
+                estado={avaliacao.imovel?.estado}
+              />
             </SecaoLaudo>
 
             <SecaoLaudo
@@ -646,29 +944,22 @@ export default async function LaudoPage({
               numero="5"
               titulo="Metodologia"
             >
-              <p className="text-justify">
-                Para a determinação do
-                valor de mercado foi
-                adotado o Método
-                Comparativo Direto de
-                Dados de Mercado, com
-                base em amostras de
-                imóveis com
-                características
-                comparáveis ao bem
-                avaliando.
-              </p>
+              {metodologia.paragrafos.map(
+                (paragrafo, indice) => (
+                  <p
+                    key={paragrafo}
+                    className={
+                      indice === 0
+                        ? "text-justify"
+                        : "mt-4 text-justify"
+                    }
+                  >
+                    {paragrafo}
+                  </p>
+                ),
+              )}
 
-              <p className="mt-4 text-justify">
-                Os valores unitários das
-                amostras foram submetidos
-                a tratamento estatístico.
-                Quando identificados
-                elementos discrepantes,
-                foi aplicado o critério
-                de Chauvenet para o
-                saneamento da amostra.
-              </p>
+              <FundamentacaoNormativaLaudo />
             </SecaoLaudo>
 
             <SecaoLaudo
@@ -676,7 +967,8 @@ export default async function LaudoPage({
               titulo="Pesquisa de mercado"
             >
               {pesquisa ? (
-                <dl>
+                <div>
+                  <dl>
                   <LinhaLaudo
                     titulo="Código da pesquisa"
                     valor={
@@ -746,7 +1038,30 @@ export default async function LaudoPage({
                       0
                     }
                   />
-                </dl>
+                  </dl>
+
+                  <TabelaAmostrasLaudo
+                    amostras={pesquisa.amostras.map(
+                      (amostra) => ({
+                        id: amostra.id,
+                        endereco: amostra.endereco,
+                        bairro: amostra.bairro,
+                        cidade: amostra.cidade,
+                        area: converterNumero(amostra.area),
+                        valorOferta: converterNumero(
+                          amostra.valorOferta,
+                        ),
+                        valorMetroQuadrado: converterNumero(
+                          amostra.valorMetroQuadrado,
+                        ),
+                        valorHomogeneizado: converterNumero(
+                          amostra.valorHomogeneizado,
+                        ),
+                        fonte: amostra.fonte,
+                      }),
+                    )}
+                  />
+                </div>
               ) : (
                 <p>
                   Não foi definida uma
@@ -802,12 +1117,27 @@ export default async function LaudoPage({
                   />
                 </dl>
               ) : (
-                <p>
-                  O tratamento
-                  estatístico não pôde
-                  ser realizado por
-                  ausência de dados.
-                </p>
+                <div className="space-y-3">
+                  <p className="text-justify">
+                    Não houve tratamento
+                    estatístico automático
+                    nesta emissão, pois não
+                    existe pesquisa principal
+                    com dados suficientes
+                    vinculada à avaliação.
+                  </p>
+
+                  {valorUnitario !== null ? (
+                    <dl>
+                      <LinhaLaudo
+                        titulo="Valor unitário informado na avaliação"
+                        valor={formatarValorUnitario(
+                          valorUnitario,
+                        )}
+                      />
+                    </dl>
+                  ) : null}
+                </div>
               )}
             </SecaoLaudo>
 
@@ -830,36 +1160,44 @@ export default async function LaudoPage({
                       </td>
                     </tr>
 
-                    <tr className="border-b border-zinc-300">
-                      <th className="bg-zinc-100 px-4 py-3 text-left">
-                        Valor unitário
-                        adotado
-                      </th>
+                    {valorUnitario !== null ? (
+                      <tr className="border-b border-zinc-300">
+                        <th className="bg-zinc-100 px-4 py-3 text-left">
+                          {resultado
+                            ? "Valor unitário adotado"
+                            : "Valor unitário informado"}
+                        </th>
 
-                      <td className="px-4 py-3 text-right font-semibold">
-                        {formatarValorUnitario(
-                          valorUnitario,
-                        )}
-                      </td>
-                    </tr>
+                        <td className="px-4 py-3 text-right font-semibold">
+                          {formatarValorUnitario(
+                            valorUnitario,
+                          )}
+                        </td>
+                      </tr>
+                    ) : null}
 
-                    <tr className="border-b border-zinc-300">
-                      <th className="bg-zinc-100 px-4 py-3 text-left">
-                        Valor calculado
-                      </th>
+                    {resultado?.valorCalculado !==
+                    null &&
+                    resultado?.valorCalculado !==
+                      undefined ? (
+                      <tr className="border-b border-zinc-300">
+                        <th className="bg-zinc-100 px-4 py-3 text-left">
+                          Valor calculado
+                        </th>
 
-                      <td className="px-4 py-3 text-right font-semibold">
-                        {formatarMoeda(
-                          resultado
-                            ?.valorCalculado,
-                        )}
-                      </td>
-                    </tr>
+                        <td className="px-4 py-3 text-right font-semibold">
+                          {formatarMoeda(
+                            resultado.valorCalculado,
+                          )}
+                        </td>
+                      </tr>
+                    ) : null}
 
                     <tr>
                       <th className="bg-zinc-900 px-4 py-4 text-left text-white">
-                        Valor de mercado
-                        adotado
+                        {resultado
+                          ? "Valor de mercado adotado"
+                          : "Valor informado na avaliação"}
                       </th>
 
                       <td className="bg-zinc-900 px-4 py-4 text-right text-lg font-bold text-white">
@@ -906,68 +1244,98 @@ export default async function LaudoPage({
               numero="9"
               titulo="Conclusão"
             >
-              {resultado
-                ?.conclusaoTextual ? (
+              {conclusaoLaudo ? (
                 <p className="text-justify">
-                  {
-                    resultado.conclusaoTextual
-                  }
+                  {conclusaoLaudo}
                 </p>
               ) : (
                 <p className="text-justify">
                   Não foi possível
-                  elaborar a conclusão
-                  automática devido à
-                  ausência de dados
-                  suficientes para o
-                  cálculo.
+                  determinar o valor de
+                  mercado porque não há
+                  dados suficientes nem
+                  valor previamente
+                  registrado para esta
+                  avaliação.
                 </p>
               )}
 
               {valorFinal !== null ? (
-                <div className="mt-8 border-2 border-zinc-900 px-6 py-5 text-center">
-                  <p className="text-sm font-semibold uppercase tracking-wide">
-                    Valor de mercado do
-                    imóvel
-                  </p>
-
-                  <p className="mt-2 text-3xl font-bold">
-                    {formatarMoeda(
-                      valorFinal,
-                    )}
-                  </p>
-                </div>
+                <QuadroValorMercado
+                  valorFormatado={formatarMoeda(
+                    valorFinal,
+                  )}
+                  origem={
+                    resultado
+                      ? "calculado"
+                      : "informado"
+                  }
+                />
               ) : null}
             </SecaoLaudo>
 
             <SecaoLaudo
               numero="10"
+              titulo="Registro fotográfico"
+            >
+              {vistoriaPrincipal ? (
+                <>
+                  <dl className="mb-6">
+                    <LinhaLaudo
+                      titulo="Código da vistoria"
+                      valor={
+                        vistoriaPrincipal.codigo
+                      }
+                    />
+
+                    <LinhaLaudo
+                      titulo="Data da vistoria"
+                      valor={formatarData(
+                        vistoriaPrincipal.dataRealizada,
+                      )}
+                    />
+
+                    <LinhaLaudo
+                      titulo="Quantidade de fotos"
+                      valor={
+                        fotosVistoria.length
+                      }
+                    />
+                  </dl>
+
+                  <RegistroFotografico
+                    fotos={fotosVistoria}
+                  />
+                </>
+              ) : (
+                <p className="text-sm text-zinc-600">
+                  Nenhuma vistoria foi
+                  vinculada a esta
+                  avaliação.
+                </p>
+              )}
+            </SecaoLaudo>
+
+            <SecaoLaudo
+              numero="11"
               titulo="Responsabilidade técnica"
             >
               <p className="text-justify">
-                O presente trabalho foi
-                elaborado com base nas
-                informações disponíveis,
-                nas características
-                cadastradas do imóvel e
-                nos elementos da
-                pesquisa de mercado
-                vinculada à avaliação.
+                Declaro que o presente
+                trabalho foi elaborado
+                com observância às normas
+                técnicas aplicáveis à
+                avaliação imobiliária,
+                utilizando os elementos
+                disponíveis na data de
+                referência e os critérios
+                técnicos pertinentes.
               </p>
 
-              <div className="mx-auto mt-20 max-w-md text-center">
-                <div className="border-t border-zinc-900 pt-3">
-                  <p className="font-semibold">
-                    {avaliacao.responsavelTecnico ??
-                      "Responsável técnico"}
-                  </p>
-
-                  <p className="text-sm text-zinc-600">
-                    {avaliacao.registroProfissional ??
-                      "Registro profissional não informado"}
-                  </p>
-                </div>
-              </div>
+              <AssinaturaLaudo
+                nome={avaliacao.responsavelTecnico}
+                cnai={avaliacao.registroProfissional}
+              />
             </SecaoLaudo>
           </div>
         </article>

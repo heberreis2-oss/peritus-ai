@@ -18,9 +18,11 @@ function formatarDataInput(
   }
 
   const ano = data.getFullYear();
+
   const mes = String(
     data.getMonth() + 1,
   ).padStart(2, "0");
+
   const dia = String(
     data.getDate(),
   ).padStart(2, "0");
@@ -58,48 +60,80 @@ export default async function EditarAvaliacaoPage({
 }: Props) {
   const { id } = await params;
 
-  const [
-    avaliacao,
-    clientes,
-    imoveis,
-  ] = await Promise.all([
-    prisma.avaliacao.findUnique({
+  const avaliacao =
+    await prisma.avaliacao.findUnique({
       where: {
         id,
       },
-    }),
-
-    prisma.cliente.findMany({
-      orderBy: {
-        nome: "asc",
-      },
-      select: {
-        id: true,
-        codigo: true,
-        nome: true,
-      },
-    }),
-
-    prisma.imovel.findMany({
-      orderBy: {
-        titulo: "asc",
-      },
-      select: {
-        id: true,
-        codigo: true,
-        titulo: true,
-        logradouro: true,
-        numero: true,
-        bairro: true,
-        cidade: true,
-        clienteId: true,
-      },
-    }),
-  ]);
+    });
 
   if (!avaliacao) {
     notFound();
   }
+
+  const [clientes, imoveis] =
+    await Promise.all([
+      prisma.cliente.findMany({
+        where: {
+          OR: [
+            {
+              status: "ATIVO",
+            },
+
+            ...(avaliacao.clienteId
+              ? [
+                  {
+                    id: avaliacao.clienteId,
+                  },
+                ]
+              : []),
+          ],
+        },
+
+        orderBy: {
+          nome: "asc",
+        },
+
+        select: {
+          id: true,
+          codigo: true,
+          nome: true,
+        },
+      }),
+
+      prisma.imovel.findMany({
+        where: {
+          OR: [
+            {
+              status: "ATIVO",
+            },
+
+            ...(avaliacao.imovelId
+              ? [
+                  {
+                    id: avaliacao.imovelId,
+                  },
+                ]
+              : []),
+          ],
+        },
+
+        orderBy: {
+          titulo: "asc",
+        },
+
+        select: {
+          id: true,
+          codigo: true,
+          titulo: true,
+          logradouro: true,
+          numero: true,
+          bairro: true,
+          cidade: true,
+          clienteId: true,
+        },
+      }),
+    ]);
 
   const initialData = {
     id: avaliacao.id,
