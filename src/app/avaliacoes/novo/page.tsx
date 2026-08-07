@@ -26,6 +26,7 @@ export default async function NovaAvaliacaoPage() {
         id: true,
         codigo: true,
         titulo: true,
+        tipo: true,
         logradouro: true,
         numero: true,
         bairro: true,

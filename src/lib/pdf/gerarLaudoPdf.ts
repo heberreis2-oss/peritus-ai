@@ -113,7 +113,7 @@ export async function gerarLaudoPdf({
         laudoUrl.toString(),
         {
           waitUntil:
-            "networkidle",
+            "domcontentloaded",
           timeout: 60_000,
         },
       );
@@ -127,6 +127,52 @@ export async function gerarLaudoPdf({
     if (!response.ok()) {
       throw new Error(
         `Não foi possível carregar o laudo. Status: ${response.status()}.`,
+      );
+    }
+
+    await page.waitForLoadState(
+      "load",
+      {
+        timeout: 30_000,
+      },
+    );
+
+    await page.waitForSelector(
+      "body",
+      {
+        state: "visible",
+        timeout: 30_000,
+      },
+    );
+
+    /*
+     * Se a página possuir o mapa do laudo,
+     * espera o componente Leaflet sinalizar
+     * que terminou o carregamento.
+     */
+    const possuiMapa =
+      (await page
+        .locator(
+          "[data-laudo-mapa]",
+        )
+        .count()) > 0;
+
+    if (possuiMapa) {
+      await page.waitForSelector(
+        '[data-laudo-mapa="pronto"]',
+        {
+          state: "attached",
+          timeout: 15_000,
+        },
+      );
+
+      /*
+       * Pequena espera adicional para garantir
+       * que os blocos dos mapas e os tiles já
+       * estejam visualmente renderizados.
+       */
+      await page.waitForTimeout(
+        1_000,
       );
     }
 
@@ -305,9 +351,27 @@ export async function gerarLaudoPdf({
       },
     );
 
-    await page.waitForTimeout(
-      500,
-    );
+    /*
+     * Após as imagens carregarem, força os mapas
+     * Leaflet a recalcularem o tamanho antes do PDF.
+     */
+    if (possuiMapa) {
+      await page.evaluate(
+        () => {
+          window.dispatchEvent(
+            new Event("resize"),
+          );
+        },
+      );
+
+      await page.waitForTimeout(
+        800,
+      );
+    } else {
+      await page.waitForTimeout(
+        500,
+      );
+    }
 
     const codigoAvaliacao =
       await page

@@ -9,13 +9,15 @@ import { CaracterizacaoRegiaoLaudo } from "@/components/laudo/CaracterizacaoRegi
 import { CapaLaudo } from "@/components/laudo/CapaLaudo";
 import { FundamentacaoNormativaLaudo } from "@/components/laudo/FundamentacaoNormativaLaudo";
 import { LinhaLaudo } from "@/components/laudo/LinhaLaudo";
+import { MapaLocalizacaoPdfWrapper } from "@/components/laudo/MapaLocalizacaoPdfWrapper";
 import { MemorialDescritivoLaudo } from "@/components/laudo/MemorialDescritivoLaudo";
+import { MetodoLaudo } from "@/components/laudo/metodos/MetodoLaudo";
 import { QuadroResumoLaudo } from "@/components/laudo/QuadroResumoLaudo";
 import { QuadroValorMercado } from "@/components/laudo/QuadroValorMercado";
 import { RegistroFotografico } from "@/components/laudo/RegistroFotografico";
 import { SecaoLaudo } from "@/components/laudo/SecaoLaudo";
+import { SeloCofeciCreci } from "@/components/laudo/SeloCofeciCreci";
 import { SumarioLaudo } from "@/components/laudo/SumarioLaudo";
-import { TabelaAmostrasLaudo } from "@/components/laudo/TabelaAmostrasLaudo";
 import { concluirAvaliacao } from "@/lib/calculos/conclusaoAvaliacao";
 import { prisma } from "@/lib/prisma";
 
@@ -430,10 +432,26 @@ export default async function LaudoPage({
               bairro: true,
               cidade: true,
               estado: true,
+              latitude: true,
+              longitude: true,
 
               areaTerreno: true,
               areaConstruida: true,
               areaPrivativa: true,
+            },
+          },
+
+          calculoEvolutivo: {
+            select: {
+              valorTerreno: true,
+              areaConstruida: true,
+              custoUnitario: true,
+              fatorDepreciacao: true,
+              valorBenfeitorias: true,
+              fatorComercializacao: true,
+              valorCalculado: true,
+              valorAdotado: true,
+              observacoes: true,
             },
           },
 
@@ -495,7 +513,18 @@ export default async function LaudoPage({
             "Área avalianda",
         };
 
+  const metodoNormalizado =
+    normalizarMetodo(
+      avaliacao.metodoAvaliacao,
+    );
+
+  const metodoEvolutivo =
+    metodoNormalizado.includes(
+      "EVOLUTIVO",
+    );
+
   const resultado =
+    !metodoEvolutivo &&
     pesquisa &&
     avaliacao.imovel
       ? concluirAvaliacao({
@@ -527,26 +556,61 @@ export default async function LaudoPage({
         )
       : "Imóvel não vinculado";
 
-  const valorFinal =
-    resultado?.valorFinal ??
+  const latitudeImovel =
     converterNumero(
-      avaliacao.valorAvaliado,
+      avaliacao.imovel?.latitude,
     );
+
+  const longitudeImovel =
+    converterNumero(
+      avaliacao.imovel?.longitude,
+    );
+
+  const valorFinalEvolutivo =
+    converterNumero(
+      avaliacao.calculoEvolutivo
+        ?.valorAdotado,
+    ) ??
+    converterNumero(
+      avaliacao.calculoEvolutivo
+        ?.valorCalculado,
+    );
+
+  const valorFinal =
+    metodoEvolutivo
+      ? valorFinalEvolutivo ??
+        converterNumero(
+          avaliacao.valorAvaliado,
+        )
+      : resultado?.valorFinal ??
+        converterNumero(
+          avaliacao.valorAvaliado,
+        );
 
   const valorUnitario =
-    resultado
-      ?.valorUnitarioAdotado ??
-    converterNumero(
-      avaliacao.valorMetroQuadrado,
-    );
+    metodoEvolutivo
+      ? null
+      : resultado
+          ?.valorUnitarioAdotado ??
+        converterNumero(
+          avaliacao.valorMetroQuadrado,
+        );
 
   const conclusaoLaudo =
-    resultado?.conclusaoTextual?.trim() ||
-    gerarConclusaoAlternativa({
-      valorFinal,
-      valorUnitario,
-      areaAvalianda: area.valor,
-    });
+    metodoEvolutivo
+      ? valorFinal !== null
+        ? `Considerando a composição do valor total do terreno com o valor depreciado das benfeitorias e a aplicação do fator de comercialização adotado, conclui-se que o valor de mercado do imóvel avaliando, na data de referência, corresponde a ${formatarMoeda(
+            valorFinal,
+          )}.`
+        : null
+      : resultado
+          ?.conclusaoTextual
+          ?.trim() ||
+        gerarConclusaoAlternativa({
+          valorFinal,
+          valorUnitario,
+          areaAvalianda: area.valor,
+        });
 
   const vistoriaPrincipal =
     avaliacao.vistorias[0] ?? null;
@@ -584,22 +648,36 @@ export default async function LaudoPage({
     );
   }
 
-  if (!pesquisa) {
-    pendencias.push(
-      "Pesquisa de mercado principal não definida.",
-    );
-  } else if (
-    pesquisa.amostras.length === 0
-  ) {
-    pendencias.push(
-      "A pesquisa principal não possui amostras cadastradas.",
-    );
-  }
+  if (metodoEvolutivo) {
+    if (!avaliacao.calculoEvolutivo) {
+      pendencias.push(
+        "Cálculo do Método Evolutivo ainda não preenchido.",
+      );
+    } else if (
+      valorFinalEvolutivo === null
+    ) {
+      pendencias.push(
+        "Valor do Método Evolutivo ainda não calculado.",
+      );
+    }
+  } else {
+    if (!pesquisa) {
+      pendencias.push(
+        "Pesquisa de mercado principal não definida.",
+      );
+    } else if (
+      pesquisa.amostras.length === 0
+    ) {
+      pendencias.push(
+        "A pesquisa principal não possui amostras cadastradas.",
+      );
+    }
 
-  if (!resultado) {
-    pendencias.push(
-      "Tratamento estatístico ainda não calculado.",
-    );
+    if (!resultado) {
+      pendencias.push(
+        "Tratamento estatístico ainda não calculado.",
+      );
+    }
   }
 
   if (valorFinal === null) {
@@ -909,6 +987,21 @@ export default async function LaudoPage({
                 cidade={avaliacao.imovel?.cidade}
                 estado={avaliacao.imovel?.estado}
               />
+
+              {latitudeImovel !== null &&
+              longitudeImovel !== null ? (
+                <MapaLocalizacaoPdfWrapper
+                  latitude={latitudeImovel}
+                  longitude={longitudeImovel}
+                  endereco={endereco}
+                />
+              ) : (
+                <div className="mt-8 border border-zinc-300 bg-zinc-50 p-5 text-sm text-zinc-600 print:break-inside-avoid">
+                  O mapa não foi incluído porque o imóvel
+                  ainda não possui coordenadas geográficas
+                  cadastradas.
+                </div>
+              )}
             </SecaoLaudo>
 
             <SecaoLaudo
@@ -962,286 +1055,28 @@ export default async function LaudoPage({
               <FundamentacaoNormativaLaudo />
             </SecaoLaudo>
 
-            <SecaoLaudo
-              numero="6"
-              titulo="Pesquisa de mercado"
-            >
-              {pesquisa ? (
-                <div>
-                  <dl>
-                  <LinhaLaudo
-                    titulo="Código da pesquisa"
-                    valor={
-                      pesquisa.codigo
-                    }
-                  />
-
-                  <LinhaLaudo
-                    titulo="Título"
-                    valor={
-                      pesquisa.titulo
-                    }
-                  />
-
-                  <LinhaLaudo
-                    titulo="Data da pesquisa"
-                    valor={formatarData(
-                      pesquisa.dataPesquisa,
-                    )}
-                  />
-
-                  <LinhaLaudo
-                    titulo="Região pesquisada"
-                    valor={
-                      [
-                        pesquisa.bairroRegiao,
-                        pesquisa.cidade,
-                        pesquisa.estado,
-                      ]
-                        .filter(Boolean)
-                        .join(", ") ||
-                      "Não informada"
-                    }
-                  />
-
-                  <LinhaLaudo
-                    titulo="Amostras cadastradas"
-                    valor={
-                      pesquisa.amostras
-                        .length
-                    }
-                  />
-
-                  <LinhaLaudo
-                    titulo="Amostras aceitas"
-                    valor={
-                      resultado
-                        ?.quantidadeAceitas ??
-                      0
-                    }
-                  />
-
-                  <LinhaLaudo
-                    titulo="Amostras excluídas"
-                    valor={
-                      resultado
-                        ?.quantidadeExcluidas ??
-                      0
-                    }
-                  />
-
-                  <LinhaLaudo
-                    titulo="Amostras ignoradas"
-                    valor={
-                      resultado
-                        ?.quantidadeIgnoradas ??
-                      0
-                    }
-                  />
-                  </dl>
-
-                  <TabelaAmostrasLaudo
-                    amostras={pesquisa.amostras.map(
-                      (amostra) => ({
-                        id: amostra.id,
-                        endereco: amostra.endereco,
-                        bairro: amostra.bairro,
-                        cidade: amostra.cidade,
-                        area: converterNumero(amostra.area),
-                        valorOferta: converterNumero(
-                          amostra.valorOferta,
-                        ),
-                        valorMetroQuadrado: converterNumero(
-                          amostra.valorMetroQuadrado,
-                        ),
-                        valorHomogeneizado: converterNumero(
-                          amostra.valorHomogeneizado,
-                        ),
-                        fonte: amostra.fonte,
-                      }),
-                    )}
-                  />
-                </div>
-              ) : (
-                <p>
-                  Não foi definida uma
-                  pesquisa principal
-                  para esta avaliação.
-                </p>
-              )}
-            </SecaoLaudo>
+            <MetodoLaudo
+              metodo={
+                avaliacao.metodoAvaliacao
+              }
+              pesquisa={pesquisa}
+              resultado={resultado}
+              area={area}
+              valorUnitario={
+                valorUnitario
+              }
+              valorFinal={valorFinal}
+              calculoEvolutivo={
+                avaliacao.calculoEvolutivo
+              }
+            />
 
             <SecaoLaudo
-              numero="7"
-              titulo="Tratamento estatístico"
-            >
-              {resultado ? (
-                <dl>
-                  <LinhaLaudo
-                    titulo="Quantidade inicial"
-                    valor={
-                      resultado
-                        .quantidadeAmostras
-                    }
-                  />
-
-                  <LinhaLaudo
-                    titulo="Quantidade final"
-                    valor={
-                      resultado
-                        .quantidadeAceitas
-                    }
-                  />
-
-                  <LinhaLaudo
-                    titulo="Coeficiente de variação"
-                    valor={formatarPercentual(
-                      resultado.coeficienteVariacao,
-                    )}
-                  />
-
-                  <LinhaLaudo
-                    titulo="Saneamento"
-                    valor={
-                      resultado.houveSaneamento
-                        ? "Aplicado com exclusão de amostras discrepantes"
-                        : "Não houve exclusão de amostras"
-                    }
-                  />
-
-                  <LinhaLaudo
-                    titulo="Valor unitário adotado"
-                    valor={formatarValorUnitario(
-                      valorUnitario,
-                    )}
-                  />
-                </dl>
-              ) : (
-                <div className="space-y-3">
-                  <p className="text-justify">
-                    Não houve tratamento
-                    estatístico automático
-                    nesta emissão, pois não
-                    existe pesquisa principal
-                    com dados suficientes
-                    vinculada à avaliação.
-                  </p>
-
-                  {valorUnitario !== null ? (
-                    <dl>
-                      <LinhaLaudo
-                        titulo="Valor unitário informado na avaliação"
-                        valor={formatarValorUnitario(
-                          valorUnitario,
-                        )}
-                      />
-                    </dl>
-                  ) : null}
-                </div>
-              )}
-            </SecaoLaudo>
-
-            <SecaoLaudo
-              numero="8"
-              titulo="Determinação do valor"
-            >
-              <div className="overflow-hidden border border-zinc-400">
-                <table className="w-full border-collapse text-sm">
-                  <tbody>
-                    <tr className="border-b border-zinc-300">
-                      <th className="w-1/2 bg-zinc-100 px-4 py-3 text-left">
-                        Área avalianda
-                      </th>
-
-                      <td className="px-4 py-3 text-right font-semibold">
-                        {formatarArea(
-                          area.valor,
-                        )}
-                      </td>
-                    </tr>
-
-                    {valorUnitario !== null ? (
-                      <tr className="border-b border-zinc-300">
-                        <th className="bg-zinc-100 px-4 py-3 text-left">
-                          {resultado
-                            ? "Valor unitário adotado"
-                            : "Valor unitário informado"}
-                        </th>
-
-                        <td className="px-4 py-3 text-right font-semibold">
-                          {formatarValorUnitario(
-                            valorUnitario,
-                          )}
-                        </td>
-                      </tr>
-                    ) : null}
-
-                    {resultado?.valorCalculado !==
-                    null &&
-                    resultado?.valorCalculado !==
-                      undefined ? (
-                      <tr className="border-b border-zinc-300">
-                        <th className="bg-zinc-100 px-4 py-3 text-left">
-                          Valor calculado
-                        </th>
-
-                        <td className="px-4 py-3 text-right font-semibold">
-                          {formatarMoeda(
-                            resultado.valorCalculado,
-                          )}
-                        </td>
-                      </tr>
-                    ) : null}
-
-                    <tr>
-                      <th className="bg-zinc-900 px-4 py-4 text-left text-white">
-                        {resultado
-                          ? "Valor de mercado adotado"
-                          : "Valor informado na avaliação"}
-                      </th>
-
-                      <td className="bg-zinc-900 px-4 py-4 text-right text-lg font-bold text-white">
-                        {formatarMoeda(
-                          valorFinal,
-                        )}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {resultado
-                ?.determinacao
-                .memoriaCalculo
-                .expressao ? (
-                <div className="mt-5 border border-zinc-300 bg-zinc-50 p-4">
-                  <p className="font-semibold">
-                    Memória de cálculo
-                  </p>
-
-                  <p className="mt-2">
-                    {
-                      resultado
-                        .determinacao
-                        .memoriaCalculo
-                        .formula
-                    }
-                  </p>
-
-                  <p>
-                    {
-                      resultado
-                        .determinacao
-                        .memoriaCalculo
-                        .expressao
-                    }
-                  </p>
-                </div>
-              ) : null}
-            </SecaoLaudo>
-
-            <SecaoLaudo
-              numero="9"
+              numero={
+                metodoEvolutivo
+                  ? "8"
+                  : "9"
+              }
               titulo="Conclusão"
             >
               {conclusaoLaudo ? (
@@ -1266,7 +1101,8 @@ export default async function LaudoPage({
                     valorFinal,
                   )}
                   origem={
-                    resultado
+                    resultado ||
+                    metodoEvolutivo
                       ? "calculado"
                       : "informado"
                   }
@@ -1275,7 +1111,11 @@ export default async function LaudoPage({
             </SecaoLaudo>
 
             <SecaoLaudo
-              numero="10"
+              numero={
+                metodoEvolutivo
+                  ? "9"
+                  : "10"
+              }
               titulo="Registro fotográfico"
             >
               {vistoriaPrincipal ? (
@@ -1317,7 +1157,11 @@ export default async function LaudoPage({
             </SecaoLaudo>
 
             <SecaoLaudo
-              numero="11"
+              numero={
+                metodoEvolutivo
+                  ? "10"
+                  : "11"
+              }
               titulo="Responsabilidade técnica"
             >
               <p className="text-justify">
@@ -1332,9 +1176,11 @@ export default async function LaudoPage({
                 técnicos pertinentes.
               </p>
 
+              <SeloCofeciCreci />
+
               <AssinaturaLaudo
                 nome={avaliacao.responsavelTecnico}
-                cnai={avaliacao.registroProfissional}
+                credenciais={avaliacao.registroProfissional}
               />
             </SecaoLaudo>
           </div>

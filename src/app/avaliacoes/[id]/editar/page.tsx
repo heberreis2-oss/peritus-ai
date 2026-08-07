@@ -126,6 +126,7 @@ export default async function EditarAvaliacaoPage({
           id: true,
           codigo: true,
           titulo: true,
+          tipo: true,
           logradouro: true,
           numero: true,
           bairro: true,
@@ -182,8 +183,7 @@ export default async function EditarAvaliacaoPage({
       avaliacao.responsavelTecnico ?? "",
 
     registroProfissional:
-      avaliacao.registroProfissional ??
-      "",
+      avaliacao.registroProfissional ?? "",
 
     observacoes:
       avaliacao.observacoes ?? "",

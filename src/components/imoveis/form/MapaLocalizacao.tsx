@@ -14,7 +14,7 @@ import "leaflet/dist/leaflet.css";
 type MapaLocalizacaoProps = {
   latitude: number;
   longitude: number;
-  onChange: (
+  onLocationChangeAction: (
     latitude: number,
     longitude: number,
   ) => void;
@@ -26,7 +26,8 @@ type ControladorMapaProps = {
 };
 
 type EventosMapaProps = {
-  onChange: MapaLocalizacaoProps["onChange"];
+  onLocationChangeAction:
+    MapaLocalizacaoProps["onLocationChangeAction"];
 };
 
 function ControladorMapa({
@@ -36,20 +37,24 @@ function ControladorMapa({
   const mapa = useMap();
 
   useEffect(() => {
-    mapa.setView([latitude, longitude], mapa.getZoom(), {
-      animate: true,
-    });
+    mapa.setView(
+      [latitude, longitude],
+      mapa.getZoom(),
+      {
+        animate: true,
+      },
+    );
   }, [latitude, longitude, mapa]);
 
   return null;
 }
 
 function EventosMapa({
-  onChange,
+  onLocationChangeAction,
 }: EventosMapaProps) {
   useMapEvents({
     click(evento) {
-      onChange(
+      onLocationChangeAction(
         evento.latlng.lat,
         evento.latlng.lng,
       );
@@ -62,9 +67,11 @@ function EventosMapa({
 export default function MapaLocalizacao({
   latitude,
   longitude,
-  onChange,
+  onLocationChangeAction,
 }: MapaLocalizacaoProps) {
-  const posicao = useMemo<[number, number]>(
+  const posicao = useMemo<
+    [number, number]
+  >(
     () => [latitude, longitude],
     [latitude, longitude],
   );
@@ -122,7 +129,11 @@ export default function MapaLocalizacao({
           longitude={longitude}
         />
 
-        <EventosMapa onChange={onChange} />
+        <EventosMapa
+          onLocationChangeAction={
+            onLocationChangeAction
+          }
+        />
 
         <Marker
           draggable
@@ -130,11 +141,13 @@ export default function MapaLocalizacao({
           position={posicao}
           eventHandlers={{
             dragend(evento) {
-              const marcador = evento.target as L.Marker;
+              const marcador =
+                evento.target as L.Marker;
+
               const novaPosicao =
                 marcador.getLatLng();
 
-              onChange(
+              onLocationChangeAction(
                 novaPosicao.lat,
                 novaPosicao.lng,
               );

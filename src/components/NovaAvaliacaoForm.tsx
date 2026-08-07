@@ -9,6 +9,13 @@ import FormField from "@/components/ui/FormField";
 import SelectInput from "@/components/ui/SelectInput";
 import TextArea from "@/components/ui/TextArea";
 import TextInput from "@/components/ui/TextInput";
+import MetodoAvaliacaoFormulario from "./avaliacoes/metodos/MetodoAvaliacaoFormulario";
+import {
+  metodoPermitidoParaImovel,
+} from "@/lib/avaliacoes/metodosPermitidos";
+import {
+  executarEngineAvaliacao,
+} from "@/lib/avaliacoes/engine";
 import Link from "next/link";
 import {
   useActionState,
@@ -26,6 +33,7 @@ type ImovelOption = {
   id: string;
   codigo: string;
   titulo: string;
+  tipo: string;
   logradouro: string | null;
   numero: string | null;
   bairro: string | null;
@@ -132,32 +140,6 @@ const finalidades = [
   {
     value: "OUTRA",
     label: "Outra",
-  },
-];
-
-const metodosAvaliacao = [
-  {
-    value:
-      "Método comparativo direto de dados de mercado",
-    label:
-      "Comparativo direto de dados de mercado",
-  },
-  {
-    value: "Método evolutivo",
-    label: "Evolutivo",
-  },
-  {
-    value: "Método involutivo",
-    label: "Involutivo",
-  },
-  {
-    value:
-      "Método da capitalização da renda",
-    label: "Capitalização da renda",
-  },
-  {
-    value: "Método misto",
-    label: "Misto",
   },
 ];
 
@@ -338,6 +320,40 @@ export default function NovaAvaliacaoForm({
     [imoveisFiltrados],
   );
 
+  const imovelSelecionado = useMemo(
+    () =>
+      imoveis.find(
+        (imovel) =>
+          imovel.id ===
+          formData.imovelId,
+      ) ?? null,
+    [formData.imovelId, imoveis],
+  );
+
+  const resultadoEngine = useMemo(
+    () =>
+      executarEngineAvaliacao({
+        tipoImovel:
+          imovelSelecionado?.tipo,
+        finalidade:
+          formData.finalidade,
+      }),
+    [
+      imovelSelecionado?.tipo,
+      formData.finalidade,
+    ],
+  );
+
+  const metodosDisponiveis =
+    resultadoEngine.metodosPermitidos;
+
+  const metodoRecomendado =
+    metodosDisponiveis.find(
+      (metodo) =>
+        metodo.value ===
+        resultadoEngine.metodoRecomendado,
+    ) ?? null;
+
   function atualizarCampo<
     K extends keyof FormDataState,
   >(
@@ -352,7 +368,7 @@ export default function NovaAvaliacaoForm({
 
   function alterarCliente(valor: string) {
     setFormData((dadosAtuais) => {
-      const imovelSelecionado =
+      const imovelSelecionadoAtual =
         imoveis.find(
           (imovel) =>
             imovel.id ===
@@ -360,8 +376,8 @@ export default function NovaAvaliacaoForm({
         );
 
       const deveLimparImovel =
-        imovelSelecionado?.clienteId &&
-        imovelSelecionado.clienteId !==
+        imovelSelecionadoAtual?.clienteId &&
+        imovelSelecionadoAtual.clienteId !==
           valor;
 
       return {
@@ -370,6 +386,35 @@ export default function NovaAvaliacaoForm({
         imovelId: deveLimparImovel
           ? ""
           : dadosAtuais.imovelId,
+        metodoAvaliacao:
+          deveLimparImovel
+            ? ""
+            : dadosAtuais.metodoAvaliacao,
+      };
+    });
+  }
+
+  function alterarImovel(valor: string) {
+    setFormData((dadosAtuais) => {
+      const novoImovel =
+        imoveis.find(
+          (imovel) =>
+            imovel.id === valor,
+        );
+
+      const metodoAtualPermitido =
+        metodoPermitidoParaImovel(
+          novoImovel?.tipo,
+          dadosAtuais.metodoAvaliacao,
+        );
+
+      return {
+        ...dadosAtuais,
+        imovelId: valor,
+        metodoAvaliacao:
+          metodoAtualPermitido
+            ? dadosAtuais.metodoAvaliacao
+            : "",
       };
     });
   }
@@ -401,7 +446,8 @@ export default function NovaAvaliacaoForm({
       : "";
 
   return (
-    <form
+    <>
+      <form
       action={formAction}
       className="space-y-6"
     >
@@ -493,12 +539,7 @@ export default function NovaAvaliacaoForm({
                 id="imovelId"
                 name="imovelId"
                 value={formData.imovelId}
-                onChange={(valor) =>
-                  atualizarCampo(
-                    "imovelId",
-                    valor,
-                  )
-                }
+                onChange={alterarImovel}
                 options={opcoesImoveis}
                 placeholder="Selecione o imóvel"
               />
@@ -762,8 +803,12 @@ export default function NovaAvaliacaoForm({
                     valor,
                   )
                 }
-                options={metodosAvaliacao}
-                placeholder="Selecione o método"
+                options={metodosDisponiveis}
+                placeholder={
+                  imovelSelecionado
+                    ? "Selecione o método"
+                    : "Selecione primeiro o imóvel"
+                }
               />
             </FormField>
 
@@ -773,6 +818,33 @@ export default function NovaAvaliacaoForm({
                   ?.metodoAvaliacao
               }
             />
+
+            {imovelSelecionado ? (
+              <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-4">
+                <p className="text-xs font-bold uppercase tracking-wide text-blue-700">
+                  Método recomendado
+                </p>
+
+                <p className="mt-1 text-sm font-semibold text-blue-950">
+                  {metodoRecomendado?.label ??
+                    "Nenhum método recomendado"}
+                </p>
+
+                {resultadoEngine.justificativa ? (
+                  <p className="mt-2 text-xs leading-5 text-blue-900">
+                    {
+                      resultadoEngine.justificativa
+                    }
+                  </p>
+                ) : null}
+
+                <p className="mt-2 text-xs text-slate-600">
+                  O perito pode selecionar outra
+                  opção compatível quando houver
+                  justificativa técnica.
+                </p>
+              </div>
+            ) : null}
           </div>
 
           <div>
@@ -949,6 +1021,15 @@ export default function NovaAvaliacaoForm({
               : "Salvar avaliação"}
         </button>
       </div>
-    </form>
+      </form>
+
+      <MetodoAvaliacaoFormulario
+        metodo={
+          formData.metodoAvaliacao
+        }
+        modo={modo}
+        avaliacaoId={initialData?.id}
+      />
+    </>
   );
 }

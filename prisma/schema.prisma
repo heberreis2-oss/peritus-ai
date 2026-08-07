@@ -20,6 +20,7 @@ enum StatusCadastro {
 enum TipoImovel {
   APARTAMENTO
   CASA
+  SOBRADO
   TERRENO
   SALA_COMERCIAL
   LOJA
@@ -281,10 +282,32 @@ model Avaliacao {
   laudos        Laudo[]
   vistorias     Vistoria[]
   movimentacoes MovimentacaoFinanceira[]
+  calculoEvolutivo CalculoEvolutivo?
 
   @@index([clienteId])
   @@index([imovelId])
   @@index([status])
+}
+
+model CalculoEvolutivo {
+  id          String    @id @default(cuid())
+  avaliacaoId String    @unique
+  avaliacao   Avaliacao @relation(fields: [avaliacaoId], references: [id], onDelete: Cascade)
+
+  valorTerreno         Decimal? @db.Decimal(15, 2)
+  areaConstruida       Decimal? @db.Decimal(12, 2)
+  custoUnitario        Decimal? @db.Decimal(15, 2)
+  fatorDepreciacao     Decimal? @db.Decimal(8, 4)
+  valorBenfeitorias    Decimal? @db.Decimal(15, 2)
+  fatorComercializacao Decimal? @db.Decimal(8, 4)
+  valorCalculado       Decimal? @db.Decimal(15, 2)
+  valorAdotado         Decimal? @db.Decimal(15, 2)
+  observacoes          String?
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@index([avaliacaoId])
 }
 
 model Vistoria {
