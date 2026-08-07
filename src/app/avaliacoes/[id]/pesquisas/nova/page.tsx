@@ -180,10 +180,14 @@ export default async function NovaPesquisaPage({
       "tipologia",
     ) as TipoImovel | null;
 
-    const status = (
-      textoOpcional(formData, "status") ??
-      StatusPesquisa.RASCUNHO
-    ) as StatusPesquisa;
+    const statusRecebido =
+  textoOpcional(formData, "status");
+
+const status =
+  statusRecebido ===
+  StatusPesquisa.EM_ANDAMENTO
+    ? StatusPesquisa.EM_ANDAMENTO
+    : StatusPesquisa.RASCUNHO;
 
     const pesquisa = await prisma.pesquisaMercado.create({
       data: {
@@ -349,14 +353,12 @@ export default async function NovaPesquisaPage({
                   className={inputClassName}
                 >
                   <option value="RASCUNHO">
-                    Rascunho
-                  </option>
-                  <option value="EM_ANDAMENTO">
-                    Em andamento
-                  </option>
-                  <option value="CONCLUIDA">
-                    Concluída
-                  </option>
+  Rascunho
+</option>
+
+<option value="EM_ANDAMENTO">
+  Em andamento
+</option>
                 </select>
               </label>
 

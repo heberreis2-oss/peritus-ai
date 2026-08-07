@@ -548,6 +548,17 @@ export async function obterAmostraMercado(
           },
         },
       },
+
+      fatoresHomogeneizacao: {
+        orderBy: [
+          {
+            ordem: "asc",
+          },
+          {
+            nome: "asc",
+          },
+        ],
+      },
     },
   });
 }

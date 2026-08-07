@@ -1,7 +1,8 @@
+import PesquisaPrincipalButton from "@/components/pesquisas/PesquisaPrincipalButton";
 import AppLayout from "@/components/AppLayout";
 import ExcluirAmostraButton from "@/components/pesquisas/ExcluirAmostraButton";
 import FinalizarPesquisaButton from "@/components/pesquisas/FinalizarPesquisaButtonTeste";
-import { analisarPesquisaMercado } from "@/lib/calculos/analiseMercado";
+import { analisarPesquisaMercado } from "@/lib/avaliacoes/comparativo/analiseMercado";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -263,12 +264,19 @@ export default async function PesquisaMercadoPage({
             </p>
           </div>
 
-          <Link
-            href={editarUrl}
-            className="inline-flex h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
-            Editar pesquisa
-          </Link>
+          <div className="flex flex-col gap-3 sm:flex-row">
+  <PesquisaPrincipalButton
+    pesquisaId={pesquisa.id}
+    principal={pesquisa.principal}
+  />
+
+  <Link
+    href={editarUrl}
+    className="inline-flex h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+  >
+    Editar pesquisa
+  </Link>
+</div>
         </div>
 
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

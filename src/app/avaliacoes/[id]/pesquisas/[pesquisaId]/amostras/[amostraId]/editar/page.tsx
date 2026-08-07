@@ -1,5 +1,6 @@
 import { obterAmostraMercado } from "@/actions/amostraMercado";
 import AmostraForm from "@/components/pesquisas/AmostraForm";
+import FatoresHomogeneizacao from "@/components/pesquisas/FatoresHomogeneizacao";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -64,6 +65,18 @@ export default async function EditarAmostraPage({
   const codigoAvaliacao =
     amostra.pesquisa.avaliacao
       ?.codigo ?? "Avaliação";
+
+  const fatores =
+    amostra.fatoresHomogeneizacao.map(
+      (fator) => ({
+        id: fator.id,
+        codigo: fator.codigo,
+        nome: fator.nome,
+        valor: fator.valor.toString(),
+        ordem: fator.ordem,
+        observacoes: fator.observacoes,
+      }),
+    );
 
   return (
     <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
@@ -136,6 +149,13 @@ export default async function EditarAmostraPage({
           observacoes:
             amostra.observacoes ?? "",
         }}
+      />
+
+      <FatoresHomogeneizacao
+        avaliacaoId={avaliacaoId}
+        pesquisaId={pesquisaId}
+        amostraId={amostraId}
+        fatores={fatores}
       />
     </main>
   );
