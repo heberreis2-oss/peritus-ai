@@ -278,10 +278,10 @@ model Avaliacao {
   criadoEm             DateTime            @default(now())
   atualizadoEm         DateTime            @updatedAt
 
-  pesquisas     PesquisaMercado[]
-  laudos        Laudo[]
-  vistorias     Vistoria[]
-  movimentacoes MovimentacaoFinanceira[]
+  pesquisas        PesquisaMercado[]
+  laudos           Laudo[]
+  vistorias        Vistoria[]
+  movimentacoes    MovimentacaoFinanceira[]
   calculoEvolutivo CalculoEvolutivo?
 
   @@index([clienteId])
@@ -399,8 +399,29 @@ model AmostraMercado {
   criadoEm           DateTime    @default(now())
   atualizadoEm       DateTime    @updatedAt
 
+  fatoresHomogeneizacao FatorHomogeneizacao[]
+
   @@index([pesquisaId])
   @@index([cidade, bairro])
+}
+
+model FatorHomogeneizacao {
+  id        String         @id @default(cuid())
+  amostraId String
+  amostra   AmostraMercado @relation(fields: [amostraId], references: [id], onDelete: Cascade)
+
+  codigo      String
+  nome        String
+  valor       Decimal @db.Decimal(8, 4)
+  ordem       Int     @default(0)
+  observacoes String?
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@unique([amostraId, codigo])
+  @@index([amostraId])
+  @@index([amostraId, ordem])
 }
 
 model Laudo {
