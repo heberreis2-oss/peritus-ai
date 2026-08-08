@@ -1,10 +1,12 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+
 import {
   amostraMercadoSchema,
   type AmostraMercadoInput,
 } from "@/lib/validations/amostraMercado";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -15,11 +17,31 @@ export type AmostraMercadoActionState = {
   valores?: Record<string, string>;
 };
 
+type DecimalLike = {
+  toString(): string;
+};
+
+type DadosPesquisaValidacao = {
+  metodoAvaliacao: string | null;
+
+  tipologia: string | null;
+
+  cidade: string | null;
+  estado: string | null;
+
+  areaMinima: DecimalLike | null;
+  areaMaxima: DecimalLike | null;
+
+  valorMinimo: DecimalLike | null;
+  valorMaximo: DecimalLike | null;
+};
+
 function obterTexto(
   formData: FormData,
   campo: string,
 ) {
-  const valor = formData.get(campo);
+  const valor =
+    formData.get(campo);
 
   return typeof valor === "string"
     ? valor
@@ -30,85 +52,101 @@ function obterValoresFormulario(
   formData: FormData,
 ): Record<string, string> {
   return {
-    avaliacaoId: obterTexto(
-      formData,
-      "avaliacaoId",
-    ),
+    avaliacaoId:
+      obterTexto(
+        formData,
+        "avaliacaoId",
+      ),
 
-    pesquisaId: obterTexto(
-      formData,
-      "pesquisaId",
-    ),
+    pesquisaId:
+      obterTexto(
+        formData,
+        "pesquisaId",
+      ),
 
-    fonte: obterTexto(
-      formData,
-      "fonte",
-    ),
+    fonte:
+      obterTexto(
+        formData,
+        "fonte",
+      ),
 
-    endereco: obterTexto(
-      formData,
-      "endereco",
-    ),
+    endereco:
+      obterTexto(
+        formData,
+        "endereco",
+      ),
 
-    bairro: obterTexto(
-      formData,
-      "bairro",
-    ),
+    bairro:
+      obterTexto(
+        formData,
+        "bairro",
+      ),
 
-    cidade: obterTexto(
-      formData,
-      "cidade",
-    ),
+    cidade:
+      obterTexto(
+        formData,
+        "cidade",
+      ),
 
-    estado: obterTexto(
-      formData,
-      "estado",
-    ),
+    estado:
+      obterTexto(
+        formData,
+        "estado",
+      ),
 
-    tipoImovel: obterTexto(
-      formData,
-      "tipoImovel",
-    ),
+    tipoImovel:
+      obterTexto(
+        formData,
+        "tipoImovel",
+      ),
 
-    area: obterTexto(
-      formData,
-      "area",
-    ),
+    area:
+      obterTexto(
+        formData,
+        "area",
+      ),
 
-    valorOferta: obterTexto(
-      formData,
-      "valorOferta",
-    ),
+    valorOferta:
+      obterTexto(
+        formData,
+        "valorOferta",
+      ),
 
-    valorMetroQuadrado: obterTexto(
-      formData,
-      "valorMetroQuadrado",
-    ),
+    valorMetroQuadrado:
+      obterTexto(
+        formData,
+        "valorMetroQuadrado",
+      ),
 
-    fatorOferta: obterTexto(
-      formData,
-      "fatorOferta",
-    ),
+    fatorOferta:
+      obterTexto(
+        formData,
+        "fatorOferta",
+      ),
 
-    valorHomogeneizado: obterTexto(
-      formData,
-      "valorHomogeneizado",
-    ),
+    valorHomogeneizado:
+      obterTexto(
+        formData,
+        "valorHomogeneizado",
+      ),
 
-    link: obterTexto(
-      formData,
-      "link",
-    ),
+    link:
+      obterTexto(
+        formData,
+        "link",
+      ),
 
-    telefoneContato: obterTexto(
-      formData,
-      "telefoneContato",
-    ),
+    telefoneContato:
+      obterTexto(
+        formData,
+        "telefoneContato",
+      ),
 
-    observacoes: obterTexto(
-      formData,
-      "observacoes",
-    ),
+    observacoes:
+      obterTexto(
+        formData,
+        "observacoes",
+      ),
   };
 }
 
@@ -116,11 +154,14 @@ function arredondar(
   valor: number,
   casasDecimais: number,
 ) {
-  const fator = 10 ** casasDecimais;
+  const fator =
+    10 ** casasDecimais;
 
   return (
     Math.round(
-      (valor + Number.EPSILON) * fator,
+      (valor +
+        Number.EPSILON) *
+        fator,
     ) / fator
   );
 }
@@ -134,63 +175,125 @@ function numeroValido(
   );
 }
 
+function decimalParaNumero(
+  valor:
+    | DecimalLike
+    | null
+    | undefined,
+): number | null {
+  if (
+    valor === null ||
+    valor === undefined
+  ) {
+    return null;
+  }
+
+  const numero =
+    Number(
+      valor.toString(),
+    );
+
+  return Number.isFinite(numero)
+    ? numero
+    : null;
+}
+
+function normalizarTexto(
+  valor:
+    | string
+    | null
+    | undefined,
+) {
+  return (valor ?? "")
+    .trim()
+    .toUpperCase()
+    .normalize("NFD")
+    .replace(
+      /[\u0300-\u036f]/g,
+      "",
+    );
+}
+
+function ehMetodoInvolutivo(
+  metodo:
+    | string
+    | null
+    | undefined,
+) {
+  return normalizarTexto(
+    metodo,
+  ).includes(
+    "INVOLUTIVO",
+  );
+}
+
 function montarDadosAmostra(
   dados: AmostraMercadoInput,
 ) {
-  const area = numeroValido(dados.area)
-    ? dados.area
-    : undefined;
+  const area =
+    numeroValido(
+      dados.area,
+    )
+      ? dados.area
+      : undefined;
 
-  const valorOferta = numeroValido(
-    dados.valorOferta,
-  )
-    ? dados.valorOferta
-    : undefined;
+  const valorOferta =
+    numeroValido(
+      dados.valorOferta,
+    )
+      ? dados.valorOferta
+      : undefined;
 
   /*
-   * Usa o valor unitário informado quando existente.
-   * Caso contrário, calcula:
+   * Usa o valor unitário informado
+   * quando existente.
+   *
+   * Caso contrário:
    *
    * valor do metro quadrado =
    * valor da oferta ÷ área
    */
-  let valorMetroQuadrado = numeroValido(
-    dados.valorMetroQuadrado,
-  )
-    ? dados.valorMetroQuadrado
-    : undefined;
+  let valorMetroQuadrado =
+    numeroValido(
+      dados.valorMetroQuadrado,
+    )
+      ? dados.valorMetroQuadrado
+      : undefined;
 
   if (
-    valorMetroQuadrado === undefined &&
-    valorOferta !== undefined &&
+    valorMetroQuadrado ===
+      undefined &&
+    valorOferta !==
+      undefined &&
     area !== undefined &&
     area > 0
   ) {
-    valorMetroQuadrado = arredondar(
-      valorOferta / area,
-      2,
-    );
+    valorMetroQuadrado =
+      arredondar(
+        valorOferta /
+          area,
+        2,
+      );
   }
 
   /*
-   * Quando o fator não é informado,
+   * Quando não informado,
    * utiliza 1,0000.
    */
-  const fatorOferta = numeroValido(
-    dados.fatorOferta,
-  )
-    ? dados.fatorOferta
-    : 1;
+  const fatorOferta =
+    numeroValido(
+      dados.fatorOferta,
+    )
+      ? dados.fatorOferta
+      : 1;
 
   /*
-   * O valor homogeneizado é sempre
-   * recalculado para manter consistência:
-   *
-   * valor homogeneizado =
-   * valor do metro quadrado × fator
+   * O valor ajustado/homogeneizado
+   * é sempre recalculado.
    */
   const valorHomogeneizado =
-    valorMetroQuadrado !== undefined
+    valorMetroQuadrado !==
+    undefined
       ? arredondar(
           valorMetroQuadrado *
             fatorOferta,
@@ -199,41 +302,282 @@ function montarDadosAmostra(
       : undefined;
 
   return {
-    fonte: dados.fonte ?? null,
+    fonte:
+      dados.fonte ?? null,
 
     endereco:
-      dados.endereco ?? null,
+      dados.endereco ??
+      null,
 
-    bairro: dados.bairro ?? null,
+    bairro:
+      dados.bairro ??
+      null,
 
-    cidade: dados.cidade ?? null,
+    cidade:
+      dados.cidade ??
+      null,
 
-    estado: dados.estado ?? null,
+    estado:
+      dados.estado ??
+      null,
 
     tipoImovel:
-      dados.tipoImovel ?? null,
+      dados.tipoImovel ??
+      null,
 
-    area: area ?? null,
+    area:
+      area ?? null,
 
     valorOferta:
       valorOferta ?? null,
 
     valorMetroQuadrado:
-      valorMetroQuadrado ?? null,
+      valorMetroQuadrado ??
+      null,
 
     fatorOferta,
 
     valorHomogeneizado:
-      valorHomogeneizado ?? null,
+      valorHomogeneizado ??
+      null,
 
-    link: dados.link ?? null,
+    link:
+      dados.link ?? null,
 
     telefoneContato:
-      dados.telefoneContato ?? null,
+      dados.telefoneContato ??
+      null,
 
     observacoes:
-      dados.observacoes ?? null,
+      dados.observacoes ??
+      null,
   };
+}
+
+/*
+ * Verifica se um elemento da
+ * pesquisa do Método Involutivo
+ * respeita a delimitação definida
+ * na própria pesquisa.
+ *
+ * Elementos fora da faixa continuam
+ * podendo ser utilizados, desde que
+ * exista justificativa técnica nas
+ * observações.
+ */
+function validarCriteriosInvolutivo(
+  pesquisa:
+    DadosPesquisaValidacao,
+  dados:
+    AmostraMercadoInput,
+): string[] {
+  if (
+    !ehMetodoInvolutivo(
+      pesquisa.metodoAvaliacao,
+    )
+  ) {
+    return [];
+  }
+
+  const divergencias:
+    string[] = [];
+
+  /*
+   * Tipologia
+   */
+  if (
+    pesquisa.tipologia &&
+    dados.tipoImovel
+  ) {
+    const tipoPesquisa =
+      normalizarTexto(
+        pesquisa.tipologia,
+      );
+
+    const tipoAmostra =
+      normalizarTexto(
+        dados.tipoImovel,
+      );
+
+    if (
+      tipoPesquisa !==
+      tipoAmostra
+    ) {
+      divergencias.push(
+        `tipologia diferente da pesquisa (${pesquisa.tipologia})`,
+      );
+    }
+  }
+
+  /*
+   * Cidade
+   */
+  if (
+    pesquisa.cidade &&
+    dados.cidade
+  ) {
+    if (
+      normalizarTexto(
+        pesquisa.cidade,
+      ) !==
+      normalizarTexto(
+        dados.cidade,
+      )
+    ) {
+      divergencias.push(
+        `cidade diferente da região pesquisada (${pesquisa.cidade})`,
+      );
+    }
+  }
+
+  /*
+   * Estado
+   */
+  if (
+    pesquisa.estado &&
+    dados.estado
+  ) {
+    if (
+      normalizarTexto(
+        pesquisa.estado,
+      ) !==
+      normalizarTexto(
+        dados.estado,
+      )
+    ) {
+      divergencias.push(
+        `UF diferente da pesquisa (${pesquisa.estado})`,
+      );
+    }
+  }
+
+  const areaMinima =
+    decimalParaNumero(
+      pesquisa.areaMinima,
+    );
+
+  const areaMaxima =
+    decimalParaNumero(
+      pesquisa.areaMaxima,
+    );
+
+  const valorMinimo =
+    decimalParaNumero(
+      pesquisa.valorMinimo,
+    );
+
+  const valorMaximo =
+    decimalParaNumero(
+      pesquisa.valorMaximo,
+    );
+
+  /*
+   * Área
+   */
+  if (
+    numeroValido(
+      dados.area,
+    )
+  ) {
+    if (
+      areaMinima !== null &&
+      dados.area <
+        areaMinima
+    ) {
+      divergencias.push(
+        `área abaixo da mínima definida (${areaMinima.toLocaleString(
+          "pt-BR",
+          {
+            minimumFractionDigits:
+              2,
+            maximumFractionDigits:
+              2,
+          },
+        )} m²)`,
+      );
+    }
+
+    if (
+      areaMaxima !== null &&
+      dados.area >
+        areaMaxima
+    ) {
+      divergencias.push(
+        `área acima da máxima definida (${areaMaxima.toLocaleString(
+          "pt-BR",
+          {
+            minimumFractionDigits:
+              2,
+            maximumFractionDigits:
+              2,
+          },
+        )} m²)`,
+      );
+    }
+  }
+
+  /*
+   * Valor de oferta
+   */
+  if (
+    numeroValido(
+      dados.valorOferta,
+    )
+  ) {
+    if (
+      valorMinimo !== null &&
+      dados.valorOferta <
+        valorMinimo
+    ) {
+      divergencias.push(
+        `preço abaixo do mínimo definido (${valorMinimo.toLocaleString(
+          "pt-BR",
+          {
+            style: "currency",
+            currency: "BRL",
+          },
+        )})`,
+      );
+    }
+
+    if (
+      valorMaximo !== null &&
+      dados.valorOferta >
+        valorMaximo
+    ) {
+      divergencias.push(
+        `preço acima do máximo definido (${valorMaximo.toLocaleString(
+          "pt-BR",
+          {
+            style: "currency",
+            currency: "BRL",
+          },
+        )})`,
+      );
+    }
+  }
+
+  return divergencias;
+}
+
+function montarErroDivergencia(
+  divergencias:
+    string[],
+) {
+  if (
+    divergencias.length ===
+    0
+  ) {
+    return null;
+  }
+
+  return (
+    "Este elemento está fora dos critérios definidos para a pesquisa: " +
+    divergencias.join(
+      "; ",
+    ) +
+    ". Para utilizar este elemento mesmo assim, informe uma justificativa técnica no campo Observações."
+  );
 }
 
 function revalidarPaginasAmostra(
@@ -244,13 +588,17 @@ function revalidarPaginasAmostra(
     `/avaliacoes/${avaliacaoId}` +
     `/pesquisas/${pesquisaId}`;
 
-  revalidatePath(pesquisaUrl);
+  revalidatePath(
+    pesquisaUrl,
+  );
 
   revalidatePath(
     `/avaliacoes/${avaliacaoId}/pesquisas`,
   );
 
-  revalidatePath("/pesquisa-mercado");
+  revalidatePath(
+    "/pesquisa-mercado",
+  );
 
   revalidatePath(
     `/pesquisa-mercado/${pesquisaId}`,
@@ -260,11 +608,14 @@ function revalidarPaginasAmostra(
 }
 
 export async function criarAmostraMercado(
-  _estadoAnterior: AmostraMercadoActionState,
+  _estadoAnterior:
+    AmostraMercadoActionState,
   formData: FormData,
 ): Promise<AmostraMercadoActionState> {
   const valores =
-    obterValoresFormulario(formData);
+    obterValoresFormulario(
+      formData,
+    );
 
   const validacao =
     amostraMercadoSchema.safeParse(
@@ -279,19 +630,22 @@ export async function criarAmostraMercado(
         "Verifique os campos informados.",
 
       erros:
-        validacao.error.flatten()
+        validacao.error
+          .flatten()
           .fieldErrors,
 
       valores,
     };
   }
 
-  const dados = validacao.data;
+  const dados =
+    validacao.data;
 
   const pesquisa =
     await prisma.pesquisaMercado.findFirst({
       where: {
-        id: dados.pesquisaId,
+        id:
+          dados.pesquisaId,
 
         avaliacaoId:
           dados.avaliacaoId,
@@ -299,6 +653,24 @@ export async function criarAmostraMercado(
 
       select: {
         id: true,
+
+        tipologia: true,
+
+        cidade: true,
+        estado: true,
+
+        areaMinima: true,
+        areaMaxima: true,
+
+        valorMinimo: true,
+        valorMaximo: true,
+
+        avaliacao: {
+          select: {
+            metodoAvaliacao:
+              true,
+          },
+        },
       },
     });
 
@@ -313,12 +685,81 @@ export async function criarAmostraMercado(
     };
   }
 
+  const divergencias =
+    validarCriteriosInvolutivo(
+      {
+        metodoAvaliacao:
+          pesquisa.avaliacao
+            ?.metodoAvaliacao ??
+          null,
+
+        tipologia:
+          pesquisa.tipologia,
+
+        cidade:
+          pesquisa.cidade,
+
+        estado:
+          pesquisa.estado,
+
+        areaMinima:
+          pesquisa.areaMinima,
+
+        areaMaxima:
+          pesquisa.areaMaxima,
+
+        valorMinimo:
+          pesquisa.valorMinimo,
+
+        valorMaximo:
+          pesquisa.valorMaximo,
+      },
+
+      dados,
+    );
+
+  /*
+   * No Involutivo, elementos fora
+   * dos critérios exigem uma
+   * justificativa técnica.
+   */
+  if (
+    divergencias.length >
+      0 &&
+    !dados.observacoes
+      ?.trim()
+  ) {
+    const mensagem =
+      montarErroDivergencia(
+        divergencias,
+      );
+
+    return {
+      sucesso: false,
+
+      mensagem:
+        mensagem ??
+        "O elemento está fora dos critérios da pesquisa.",
+
+      erros: {
+        observacoes: [
+          "Informe por que este elemento fora dos critérios deve permanecer na pesquisa.",
+        ],
+      },
+
+      valores,
+    };
+  }
+
   try {
     await prisma.amostraMercado.create({
       data: {
-        pesquisaId: pesquisa.id,
+        pesquisaId:
+          pesquisa.id,
 
-        ...montarDadosAmostra(dados),
+        ...montarDadosAmostra(
+          dados,
+        ),
       },
     });
   } catch (error) {
@@ -343,16 +784,21 @@ export async function criarAmostraMercado(
       dados.pesquisaId,
     );
 
-  redirect(pesquisaUrl);
+  redirect(
+    pesquisaUrl,
+  );
 }
 
 export async function atualizarAmostraMercado(
   amostraId: string,
-  _estadoAnterior: AmostraMercadoActionState,
+  _estadoAnterior:
+    AmostraMercadoActionState,
   formData: FormData,
 ): Promise<AmostraMercadoActionState> {
   const valores =
-    obterValoresFormulario(formData);
+    obterValoresFormulario(
+      formData,
+    );
 
   const validacao =
     amostraMercadoSchema.safeParse(
@@ -367,19 +813,22 @@ export async function atualizarAmostraMercado(
         "Verifique os campos informados.",
 
       erros:
-        validacao.error.flatten()
+        validacao.error
+          .flatten()
           .fieldErrors,
 
       valores,
     };
   }
 
-  const dados = validacao.data;
+  const dados =
+    validacao.data;
 
   const amostra =
     await prisma.amostraMercado.findFirst({
       where: {
-        id: amostraId,
+        id:
+          amostraId,
 
         pesquisaId:
           dados.pesquisaId,
@@ -392,6 +841,28 @@ export async function atualizarAmostraMercado(
 
       select: {
         id: true,
+
+        pesquisa: {
+          select: {
+            tipologia: true,
+
+            cidade: true,
+            estado: true,
+
+            areaMinima: true,
+            areaMaxima: true,
+
+            valorMinimo: true,
+            valorMaximo: true,
+
+            avaliacao: {
+              select: {
+                metodoAvaliacao:
+                  true,
+              },
+            },
+          },
+        },
       },
     });
 
@@ -406,13 +877,86 @@ export async function atualizarAmostraMercado(
     };
   }
 
+  const divergencias =
+    validarCriteriosInvolutivo(
+      {
+        metodoAvaliacao:
+          amostra.pesquisa
+            .avaliacao
+            ?.metodoAvaliacao ??
+          null,
+
+        tipologia:
+          amostra.pesquisa
+            .tipologia,
+
+        cidade:
+          amostra.pesquisa
+            .cidade,
+
+        estado:
+          amostra.pesquisa
+            .estado,
+
+        areaMinima:
+          amostra.pesquisa
+            .areaMinima,
+
+        areaMaxima:
+          amostra.pesquisa
+            .areaMaxima,
+
+        valorMinimo:
+          amostra.pesquisa
+            .valorMinimo,
+
+        valorMaximo:
+          amostra.pesquisa
+            .valorMaximo,
+      },
+
+      dados,
+    );
+
+  if (
+    divergencias.length >
+      0 &&
+    !dados.observacoes
+      ?.trim()
+  ) {
+    const mensagem =
+      montarErroDivergencia(
+        divergencias,
+      );
+
+    return {
+      sucesso: false,
+
+      mensagem:
+        mensagem ??
+        "O elemento está fora dos critérios da pesquisa.",
+
+      erros: {
+        observacoes: [
+          "Informe por que este elemento fora dos critérios deve permanecer na pesquisa.",
+        ],
+      },
+
+      valores,
+    };
+  }
+
   try {
     await prisma.amostraMercado.update({
       where: {
-        id: amostra.id,
+        id:
+          amostra.id,
       },
 
-      data: montarDadosAmostra(dados),
+      data:
+        montarDadosAmostra(
+          dados,
+        ),
     });
   } catch (error) {
     console.error(
@@ -441,26 +985,31 @@ export async function atualizarAmostraMercado(
       `/amostras/${amostraId}/editar`,
   );
 
-  redirect(pesquisaUrl);
+  redirect(
+    pesquisaUrl,
+  );
 }
 
 export async function excluirAmostraMercado(
   formData: FormData,
 ) {
-  const amostraId = obterTexto(
-    formData,
-    "amostraId",
-  );
+  const amostraId =
+    obterTexto(
+      formData,
+      "amostraId",
+    );
 
-  const pesquisaId = obterTexto(
-    formData,
-    "pesquisaId",
-  );
+  const pesquisaId =
+    obterTexto(
+      formData,
+      "pesquisaId",
+    );
 
-  const avaliacaoId = obterTexto(
-    formData,
-    "avaliacaoId",
-  );
+  const avaliacaoId =
+    obterTexto(
+      formData,
+      "avaliacaoId",
+    );
 
   if (
     !amostraId ||
@@ -473,7 +1022,8 @@ export async function excluirAmostraMercado(
   const amostra =
     await prisma.amostraMercado.findFirst({
       where: {
-        id: amostraId,
+        id:
+          amostraId,
 
         pesquisaId,
 
@@ -494,7 +1044,8 @@ export async function excluirAmostraMercado(
   try {
     await prisma.amostraMercado.delete({
       where: {
-        id: amostra.id,
+        id:
+          amostra.id,
       },
     });
   } catch (error) {
@@ -512,7 +1063,9 @@ export async function excluirAmostraMercado(
       pesquisaId,
     );
 
-  redirect(pesquisaUrl);
+  redirect(
+    pesquisaUrl,
+  );
 }
 
 export async function obterAmostraMercado(
@@ -522,7 +1075,8 @@ export async function obterAmostraMercado(
 ) {
   return prisma.amostraMercado.findFirst({
     where: {
-      id: amostraId,
+      id:
+        amostraId,
 
       pesquisaId,
 
@@ -544,6 +1098,8 @@ export async function obterAmostraMercado(
               id: true,
               codigo: true,
               titulo: true,
+              metodoAvaliacao:
+                true,
             },
           },
         },

@@ -7,6 +7,9 @@ export const METODO_EVOLUTIVO =
 export const METODO_INVOLUTIVO =
   "Método involutivo";
 
+export const METODO_QUANTIFICACAO_CUSTO =
+  "Método da quantificação do custo";
+
 export const METODO_RENDA =
   "Método da capitalização da renda";
 
@@ -17,14 +20,15 @@ export type MetodoAvaliacao =
   | typeof METODO_COMPARATIVO
   | typeof METODO_EVOLUTIVO
   | typeof METODO_INVOLUTIVO
+  | typeof METODO_QUANTIFICACAO_CUSTO
   | typeof METODO_RENDA
   | typeof METODO_MISTO;
 
-  export type OpcaoMetodoAvaliacao = {
-    value: MetodoAvaliacao;
-    label: string;
-    recomendado?: boolean;
-  };
+export type OpcaoMetodoAvaliacao = {
+  value: MetodoAvaliacao;
+  label: string;
+  recomendado?: boolean;
+};
 
 export const CATALOGO_METODOS = {
   comparativo: {
@@ -43,6 +47,14 @@ export const CATALOGO_METODOS = {
     value: METODO_INVOLUTIVO,
     label:
       "Método Involutivo",
+  },
+
+  quantificacaoCusto: {
+    value:
+      METODO_QUANTIFICACAO_CUSTO,
+
+    label:
+      "Método da Quantificação do Custo",
   },
 
   renda: {
@@ -70,6 +82,9 @@ const matrizMetodos: Record<
       ...CATALOGO_METODOS.comparativo,
       recomendado: true,
     },
+
+    CATALOGO_METODOS.quantificacaoCusto,
+
     CATALOGO_METODOS.renda,
   ],
 
@@ -78,7 +93,11 @@ const matrizMetodos: Record<
       ...CATALOGO_METODOS.comparativo,
       recomendado: true,
     },
+
     CATALOGO_METODOS.evolutivo,
+
+    CATALOGO_METODOS.quantificacaoCusto,
+
     CATALOGO_METODOS.misto,
   ],
 
@@ -87,7 +106,11 @@ const matrizMetodos: Record<
       ...CATALOGO_METODOS.comparativo,
       recomendado: true,
     },
+
     CATALOGO_METODOS.evolutivo,
+
+    CATALOGO_METODOS.quantificacaoCusto,
+
     CATALOGO_METODOS.misto,
   ],
 
@@ -96,6 +119,7 @@ const matrizMetodos: Record<
       ...CATALOGO_METODOS.comparativo,
       recomendado: true,
     },
+
     CATALOGO_METODOS.involutivo,
   ],
 
@@ -104,6 +128,9 @@ const matrizMetodos: Record<
       ...CATALOGO_METODOS.comparativo,
       recomendado: true,
     },
+
+    CATALOGO_METODOS.quantificacaoCusto,
+
     CATALOGO_METODOS.renda,
   ],
 
@@ -112,6 +139,9 @@ const matrizMetodos: Record<
       ...CATALOGO_METODOS.comparativo,
       recomendado: true,
     },
+
+    CATALOGO_METODOS.quantificacaoCusto,
+
     CATALOGO_METODOS.renda,
   ],
 
@@ -120,18 +150,28 @@ const matrizMetodos: Record<
       ...CATALOGO_METODOS.comparativo,
       recomendado: true,
     },
+
     CATALOGO_METODOS.evolutivo,
+
+    CATALOGO_METODOS.quantificacaoCusto,
+
     CATALOGO_METODOS.renda,
+
     CATALOGO_METODOS.misto,
   ],
 
   PREDIO: [
     CATALOGO_METODOS.comparativo,
+
     CATALOGO_METODOS.evolutivo,
+
+    CATALOGO_METODOS.quantificacaoCusto,
+
     {
       ...CATALOGO_METODOS.renda,
       recomendado: true,
     },
+
     CATALOGO_METODOS.misto,
   ],
 
@@ -140,16 +180,27 @@ const matrizMetodos: Record<
       ...CATALOGO_METODOS.comparativo,
       recomendado: true,
     },
+
     CATALOGO_METODOS.evolutivo,
+
+    CATALOGO_METODOS.quantificacaoCusto,
+
     CATALOGO_METODOS.renda,
+
     CATALOGO_METODOS.misto,
   ],
 
   OUTRO: [
     CATALOGO_METODOS.comparativo,
+
     CATALOGO_METODOS.evolutivo,
+
     CATALOGO_METODOS.involutivo,
+
+    CATALOGO_METODOS.quantificacaoCusto,
+
     CATALOGO_METODOS.renda,
+
     CATALOGO_METODOS.misto,
   ],
 };
@@ -171,6 +222,7 @@ export function obterMetodosPermitidos(
     matrizMetodos.OUTRO
   ).map((metodo) => ({
     ...metodo,
+
     label: metodo.recomendado
       ? `${metodo.label} — recomendado`
       : metodo.label,

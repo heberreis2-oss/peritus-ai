@@ -2,6 +2,7 @@ import AppLayout from "@/components/AppLayout";
 import NovaAmostraForm from "@/components/pesquisas/AmostraForm";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 
 type NovaAmostraPageProps = {
   params: Promise<{
@@ -18,11 +19,6 @@ export default async function NovaAmostraPage({
     pesquisaId,
   } = await params;
 
-  /*
-   * Busca a pesquisa garantindo que ela
-   * realmente pertença à avaliação presente
-   * na URL.
-   */
   const pesquisa =
     await prisma.pesquisaMercado.findFirst({
       where: {
@@ -45,35 +41,30 @@ export default async function NovaAmostraPage({
       },
     });
 
-  /*
-   * TEMPORÁRIO PARA DIAGNÓSTICO
-   *
-   * Antes havia um notFound() aqui.
-   * Estamos mostrando os IDs para descobrir
-   * exatamente por que a rota retorna 404.
-   */
   if (!pesquisa) {
-    throw new Error(
-      [
-        "Pesquisa de mercado não encontrada.",
-        `avaliacaoId=${avaliacaoId}`,
-        `pesquisaId=${pesquisaId}`,
-      ].join(" | "),
+    console.error(
+      "[NovaAmostraPage] Pesquisa não encontrada",
+      {
+        avaliacaoId,
+        pesquisaId,
+      },
     );
+
+    notFound();
   }
 
-  /*
-   * Também deixamos este erro explícito
-   * durante o diagnóstico.
-   */
   if (!pesquisa.avaliacao) {
-    throw new Error(
-      [
-        "A pesquisa foi encontrada,",
-        "mas não possui avaliação vinculada.",
-        `pesquisaId=${pesquisaId}`,
-      ].join(" "),
+    console.error(
+      "[NovaAmostraPage] Pesquisa sem avaliação vinculada",
+      {
+        avaliacaoId,
+        pesquisaId,
+        pesquisaEncontradaId:
+          pesquisa.id,
+      },
     );
+
+    notFound();
   }
 
   const avaliacao =
@@ -89,11 +80,11 @@ export default async function NovaAmostraPage({
       subtitle={`${avaliacao.codigo} — ${avaliacao.titulo}`}
       activeItem="Avaliações"
     >
-      <div className="space-y-6">
+      <div className="mx-auto w-full max-w-5xl">
         <div>
           <Link
             href={pesquisaUrl}
-            className="text-sm font-medium text-blue-700 transition hover:text-blue-800"
+            className="text-sm font-semibold text-blue-700 transition hover:text-blue-900"
           >
             ← Voltar para a pesquisa
           </Link>
@@ -110,10 +101,12 @@ export default async function NovaAmostraPage({
           </div>
         </div>
 
-        <NovaAmostraForm
-          avaliacaoId={avaliacaoId}
-          pesquisaId={pesquisaId}
-        />
+        <div className="mt-6">
+          <NovaAmostraForm
+            avaliacaoId={avaliacaoId}
+            pesquisaId={pesquisaId}
+          />
+        </div>
       </div>
     </AppLayout>
   );

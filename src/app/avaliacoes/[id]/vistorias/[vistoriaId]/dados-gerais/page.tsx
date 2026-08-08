@@ -1,7 +1,13 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import {
+  notFound,
+  redirect,
+} from "next/navigation";
 
-import { StatusVistoria } from "@/generated/prisma/client";
+import {
+  StatusVistoria,
+} from "@/generated/prisma/client";
+
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 
@@ -12,161 +18,286 @@ type PageProps = {
   }>;
 };
 
-function formatarDataHoraInput(data: Date | null) {
-  if (!data) return "";
+function formatarDataHoraInput(
+  data: Date | null,
+) {
+  if (!data) {
+    return "";
+  }
 
-  const ano = data.getFullYear();
-  const mes = String(data.getMonth() + 1).padStart(2, "0");
-  const dia = String(data.getDate()).padStart(2, "0");
-  const hora = String(data.getHours()).padStart(2, "0");
-  const minuto = String(data.getMinutes()).padStart(2, "0");
+  const ano =
+    data.getFullYear();
+
+  const mes = String(
+    data.getMonth() + 1,
+  ).padStart(2, "0");
+
+  const dia = String(
+    data.getDate(),
+  ).padStart(2, "0");
+
+  const hora = String(
+    data.getHours(),
+  ).padStart(2, "0");
+
+  const minuto = String(
+    data.getMinutes(),
+  ).padStart(2, "0");
 
   return `${ano}-${mes}-${dia}T${hora}:${minuto}`;
 }
 
-function obterTexto(formData: FormData, campo: string) {
-  const valor = formData.get(campo);
-  return typeof valor === "string" ? valor.trim() : "";
+function obterTexto(
+  formData: FormData,
+  campo: string,
+) {
+  const valor =
+    formData.get(campo);
+
+  return typeof valor === "string"
+    ? valor.trim()
+    : "";
 }
 
-function converterDataOpcional(valor: string) {
-  if (!valor) return null;
+function converterDataOpcional(
+  valor: string,
+) {
+  if (!valor) {
+    return null;
+  }
 
-  const data = new Date(valor);
+  const data =
+    new Date(valor);
 
-  if (Number.isNaN(data.getTime())) {
-    throw new Error("A data informada é inválida.");
+  if (
+    Number.isNaN(
+      data.getTime(),
+    )
+  ) {
+    throw new Error(
+      "A data informada é inválida.",
+    );
   }
 
   return data;
 }
 
-function statusValido(valor: string): valor is StatusVistoria {
-  return Object.values(StatusVistoria).includes(valor as StatusVistoria);
+function statusValido(
+  valor: string,
+): valor is StatusVistoria {
+  return Object.values(
+    StatusVistoria,
+  ).includes(
+    valor as StatusVistoria,
+  );
 }
 
 export default async function DadosGeraisVistoriaPage({
   params,
 }: PageProps) {
-  const { id: avaliacaoId, vistoriaId } = await params;
+  const {
+    id: avaliacaoId,
+    vistoriaId,
+  } = await params;
 
-  const vistoria = await prisma.vistoria.findFirst({
-    where: {
-      id: vistoriaId,
-      avaliacaoId,
-    },
-    select: {
-      id: true,
-      codigo: true,
-      titulo: true,
-      status: true,
-      dataAgendada: true,
-      dataRealizada: true,
-      responsavelTecnico: true,
-      registroProfissional: true,
-      acompanhante: true,
-      telefoneAcompanhante: true,
-      condicoesAcesso: true,
-      observacoes: true,
-      avaliacao: {
-        select: {
-          id: true,
-          codigo: true,
-          titulo: true,
-        },
-      },
-      imovel: {
-        select: {
-          titulo: true,
-        },
-      },
-    },
-  });
-
-  if (
-    !vistoria ||
-    !vistoria.avaliacao
-  ) {
-    notFound();
-  }
-
-  async function atualizarDadosGerais(formData: FormData) {
-    "use server";
-
-    const titulo = obterTexto(formData, "titulo");
-    const statusInformado = obterTexto(formData, "status");
-    const dataAgendada = converterDataOpcional(
-      obterTexto(formData, "dataAgendada"),
-    );
-    const dataRealizada = converterDataOpcional(
-      obterTexto(formData, "dataRealizada"),
-    );
-
-    if (!titulo) {
-      throw new Error("Informe o título da vistoria.");
-    }
-
-    if (!statusValido(statusInformado)) {
-      throw new Error("Selecione uma situação válida.");
-    }
-
-    const statusFinal = dataRealizada
-      ? StatusVistoria.REALIZADA
-      : statusInformado;
-
-    const vistoriaAtual = await prisma.vistoria.findFirst({
+  const vistoria =
+    await prisma.vistoria.findFirst({
       where: {
         id: vistoriaId,
         avaliacaoId,
       },
+
       select: {
         id: true,
+        codigo: true,
+        titulo: true,
+        status: true,
+        dataAgendada: true,
+        dataRealizada: true,
+        responsavelTecnico: true,
+        registroProfissional: true,
+        acompanhante: true,
+        telefoneAcompanhante: true,
+        condicoesAcesso: true,
+        observacoes: true,
+
+        avaliacao: {
+          select: {
+            id: true,
+            codigo: true,
+            titulo: true,
+          },
+        },
+
+        imovel: {
+          select: {
+            titulo: true,
+          },
+        },
       },
     });
 
+  if (!vistoria) {
+    notFound();
+  }
+
+  async function atualizarDadosGerais(
+    formData: FormData,
+  ) {
+    "use server";
+
+    const titulo =
+      obterTexto(
+        formData,
+        "titulo",
+      );
+
+    const statusInformado =
+      obterTexto(
+        formData,
+        "status",
+      );
+
+    const dataAgendada =
+      converterDataOpcional(
+        obterTexto(
+          formData,
+          "dataAgendada",
+        ),
+      );
+
+    const dataRealizada =
+      converterDataOpcional(
+        obterTexto(
+          formData,
+          "dataRealizada",
+        ),
+      );
+
+    if (!titulo) {
+      throw new Error(
+        "Informe o título da vistoria.",
+      );
+    }
+
+    if (
+      !statusValido(
+        statusInformado,
+      )
+    ) {
+      throw new Error(
+        "Selecione uma situação válida.",
+      );
+    }
+
+    const statusFinal =
+      dataRealizada
+        ? StatusVistoria.REALIZADA
+        : statusInformado;
+
+    const vistoriaAtual =
+      await prisma.vistoria.findFirst({
+        where: {
+          id: vistoriaId,
+          avaliacaoId,
+        },
+
+        select: {
+          id: true,
+        },
+      });
+
     if (!vistoriaAtual) {
-      throw new Error("Vistoria não encontrada.");
+      throw new Error(
+        "Vistoria não encontrada.",
+      );
     }
 
     await prisma.vistoria.update({
       where: {
         id: vistoriaId,
       },
+
       data: {
         titulo,
-        status: statusFinal,
+        status:
+          statusFinal,
         dataAgendada,
         dataRealizada,
+
         responsavelTecnico:
-          obterTexto(formData, "responsavelTecnico") || null,
+          obterTexto(
+            formData,
+            "responsavelTecnico",
+          ) || null,
+
         registroProfissional:
-          obterTexto(formData, "registroProfissional") || null,
-        acompanhante: obterTexto(formData, "acompanhante") || null,
+          obterTexto(
+            formData,
+            "registroProfissional",
+          ) || null,
+
+        acompanhante:
+          obterTexto(
+            formData,
+            "acompanhante",
+          ) || null,
+
         telefoneAcompanhante:
-          obterTexto(formData, "telefoneAcompanhante") || null,
+          obterTexto(
+            formData,
+            "telefoneAcompanhante",
+          ) || null,
+
         condicoesAcesso:
-          obterTexto(formData, "condicoesAcesso") || null,
-        observacoes: obterTexto(formData, "observacoes") || null,
+          obterTexto(
+            formData,
+            "condicoesAcesso",
+          ) || null,
+
+        observacoes:
+          obterTexto(
+            formData,
+            "observacoes",
+          ) || null,
       },
     });
 
-    revalidatePath(`/avaliacoes/${avaliacaoId}`);
-    revalidatePath(`/avaliacoes/${avaliacaoId}/vistorias`);
-    revalidatePath(`/avaliacoes/${avaliacaoId}/vistorias/${vistoriaId}`);
+    revalidatePath(
+      `/avaliacoes/${avaliacaoId}`,
+    );
+
+    revalidatePath(
+      `/avaliacoes/${avaliacaoId}/vistorias`,
+    );
+
+    revalidatePath(
+      `/avaliacoes/${avaliacaoId}/vistorias/${vistoriaId}`,
+    );
+
     revalidatePath(
       `/avaliacoes/${avaliacaoId}/vistorias/${vistoriaId}/dados-gerais`,
     );
+
     revalidatePath("/");
 
-    if (statusFinal === StatusVistoria.REALIZADA) {
-      redirect(`/avaliacoes/${avaliacaoId}`);
+    if (
+      statusFinal ===
+      StatusVistoria.REALIZADA
+    ) {
+      redirect(
+        `/avaliacoes/${avaliacaoId}`,
+      );
     }
 
-    redirect(`/avaliacoes/${avaliacaoId}/vistorias/${vistoriaId}`);
+    redirect(
+      `/avaliacoes/${avaliacaoId}/vistorias/${vistoriaId}`,
+    );
   }
 
   const rotaVistoria =
-    `/avaliacoes/${avaliacaoId}` + `/vistorias/${vistoriaId}`;
+    `/avaliacoes/${avaliacaoId}` +
+    `/vistorias/${vistoriaId}`;
 
   return (
     <main className="min-h-screen bg-slate-50">
@@ -189,15 +320,22 @@ export default async function DadosGeraisVistoriaPage({
             </h1>
 
             <p className="mt-2 text-sm text-slate-600">
-              {vistoria.avaliacao.codigo} — {vistoria.avaliacao.titulo}
+              {vistoria.avaliacao
+                ? `${vistoria.avaliacao.codigo} — ${vistoria.avaliacao.titulo}`
+                : "Avaliação vinculada"}
             </p>
 
             <p className="mt-1 text-sm text-slate-500">
-              Imóvel: {vistoria.imovel.titulo}
+              Imóvel:{" "}
+              {vistoria.imovel?.titulo ??
+                "Não informado"}
             </p>
           </div>
 
-          <form action={atualizarDadosGerais} className="mt-8 space-y-8">
+          <form
+            action={atualizarDadosGerais}
+            className="mt-8 space-y-8"
+          >
             <section>
               <h2 className="text-lg font-bold text-slate-950">
                 Identificação
@@ -217,7 +355,9 @@ export default async function DadosGeraisVistoriaPage({
                     name="titulo"
                     type="text"
                     required
-                    defaultValue={vistoria.titulo}
+                    defaultValue={
+                      vistoria.titulo
+                    }
                     className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-slate-950 focus:ring-2 focus:ring-slate-950/10"
                   />
                 </div>
@@ -234,7 +374,11 @@ export default async function DadosGeraisVistoriaPage({
                     id="dataAgendada"
                     name="dataAgendada"
                     type="datetime-local"
-                    defaultValue={formatarDataHoraInput(vistoria.dataAgendada)}
+                    defaultValue={
+                      formatarDataHoraInput(
+                        vistoria.dataAgendada,
+                      )
+                    }
                     className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-slate-950 focus:ring-2 focus:ring-slate-950/10"
                   />
                 </div>
@@ -251,12 +395,19 @@ export default async function DadosGeraisVistoriaPage({
                     id="dataRealizada"
                     name="dataRealizada"
                     type="datetime-local"
-                    defaultValue={formatarDataHoraInput(vistoria.dataRealizada)}
+                    defaultValue={
+                      formatarDataHoraInput(
+                        vistoria.dataRealizada,
+                      )
+                    }
                     className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-slate-950 focus:ring-2 focus:ring-slate-950/10"
                   />
 
                   <p className="mt-2 text-xs text-slate-500">
-                    Ao preencher esta data, a vistoria será marcada automaticamente como realizada.
+                    Ao preencher esta data, a
+                    vistoria será marcada
+                    automaticamente como
+                    realizada.
                   </p>
                 </div>
 
@@ -271,15 +422,42 @@ export default async function DadosGeraisVistoriaPage({
                   <select
                     id="status"
                     name="status"
-                    defaultValue={vistoria.status}
+                    defaultValue={
+                      vistoria.status
+                    }
                     className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-slate-950 focus:ring-2 focus:ring-slate-950/10"
                   >
-                    <option value={StatusVistoria.AGENDADA}>Agendada</option>
-                    <option value={StatusVistoria.EM_ANDAMENTO}>
+                    <option
+                      value={
+                        StatusVistoria.AGENDADA
+                      }
+                    >
+                      Agendada
+                    </option>
+
+                    <option
+                      value={
+                        StatusVistoria.EM_ANDAMENTO
+                      }
+                    >
                       Em andamento
                     </option>
-                    <option value={StatusVistoria.REALIZADA}>Realizada</option>
-                    <option value={StatusVistoria.CANCELADA}>Cancelada</option>
+
+                    <option
+                      value={
+                        StatusVistoria.REALIZADA
+                      }
+                    >
+                      Realizada
+                    </option>
+
+                    <option
+                      value={
+                        StatusVistoria.CANCELADA
+                      }
+                    >
+                      Cancelada
+                    </option>
                   </select>
                 </div>
               </div>
@@ -303,7 +481,10 @@ export default async function DadosGeraisVistoriaPage({
                     id="responsavelTecnico"
                     name="responsavelTecnico"
                     type="text"
-                    defaultValue={vistoria.responsavelTecnico ?? ""}
+                    defaultValue={
+                      vistoria.responsavelTecnico ??
+                      ""
+                    }
                     className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-slate-950 focus:ring-2 focus:ring-slate-950/10"
                   />
                 </div>
@@ -320,7 +501,10 @@ export default async function DadosGeraisVistoriaPage({
                     id="registroProfissional"
                     name="registroProfissional"
                     type="text"
-                    defaultValue={vistoria.registroProfissional ?? ""}
+                    defaultValue={
+                      vistoria.registroProfissional ??
+                      ""
+                    }
                     className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-slate-950 focus:ring-2 focus:ring-slate-950/10"
                   />
                 </div>
@@ -345,7 +529,10 @@ export default async function DadosGeraisVistoriaPage({
                     id="acompanhante"
                     name="acompanhante"
                     type="text"
-                    defaultValue={vistoria.acompanhante ?? ""}
+                    defaultValue={
+                      vistoria.acompanhante ??
+                      ""
+                    }
                     className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-slate-950 focus:ring-2 focus:ring-slate-950/10"
                   />
                 </div>
@@ -362,7 +549,10 @@ export default async function DadosGeraisVistoriaPage({
                     id="telefoneAcompanhante"
                     name="telefoneAcompanhante"
                     type="tel"
-                    defaultValue={vistoria.telefoneAcompanhante ?? ""}
+                    defaultValue={
+                      vistoria.telefoneAcompanhante ??
+                      ""
+                    }
                     className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-slate-950 focus:ring-2 focus:ring-slate-950/10"
                   />
                 </div>
@@ -387,7 +577,10 @@ export default async function DadosGeraisVistoriaPage({
                     id="condicoesAcesso"
                     name="condicoesAcesso"
                     rows={4}
-                    defaultValue={vistoria.condicoesAcesso ?? ""}
+                    defaultValue={
+                      vistoria.condicoesAcesso ??
+                      ""
+                    }
                     className="mt-2 w-full resize-y rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-slate-950 focus:ring-2 focus:ring-slate-950/10"
                   />
                 </div>
@@ -404,7 +597,10 @@ export default async function DadosGeraisVistoriaPage({
                     id="observacoes"
                     name="observacoes"
                     rows={5}
-                    defaultValue={vistoria.observacoes ?? ""}
+                    defaultValue={
+                      vistoria.observacoes ??
+                      ""
+                    }
                     className="mt-2 w-full resize-y rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-slate-950 focus:ring-2 focus:ring-slate-950/10"
                   />
                 </div>

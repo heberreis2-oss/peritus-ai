@@ -74,24 +74,47 @@ async function criarVistoria(formData: FormData) {
     ? (statusInformado as StatusVistoria)
     : StatusVistoria.AGENDADA;
 
-  await prisma.vistoria.create({
-    data: {
-      codigo: criarCodigoVistoria(),
-      avaliacaoId: avaliacao.id,
-      imovelId: avaliacao.imovelId,
-      titulo,
-      dataAgendada: dataAgendada ? new Date(dataAgendada) : null,
-      responsavelTecnico: responsavelTecnico || null,
-      registroProfissional: registroProfissional || null,
-      acompanhante: acompanhante || null,
-      telefoneAcompanhante: telefoneAcompanhante || null,
-      condicoesAcesso: condicoesAcesso || null,
-      observacoes: observacoes || null,
-      status,
-    },
-  });
-
-  redirect(`/avaliacoes/${avaliacao.id}/vistorias`);
+    const vistoriaCriada =
+    await prisma.vistoria.create({
+      data: {
+        codigo: criarCodigoVistoria(),
+        avaliacaoId: avaliacao.id,
+        imovelId: avaliacao.imovelId,
+        titulo,
+  
+        dataAgendada: dataAgendada
+          ? new Date(dataAgendada)
+          : null,
+  
+        responsavelTecnico:
+          responsavelTecnico || null,
+  
+        registroProfissional:
+          registroProfissional || null,
+  
+        acompanhante:
+          acompanhante || null,
+  
+        telefoneAcompanhante:
+          telefoneAcompanhante || null,
+  
+        condicoesAcesso:
+          condicoesAcesso || null,
+  
+        observacoes:
+          observacoes || null,
+  
+        status,
+      },
+  
+      select: {
+        id: true,
+      },
+    });
+  
+  redirect(
+    `/avaliacoes/${avaliacao.id}/vistorias/${vistoriaCriada.id}`,
+  );
 }
 
 export default async function NovaVistoriaPage({ params }: PageProps) {

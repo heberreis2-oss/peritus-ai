@@ -455,6 +455,22 @@ export default async function LaudoPage({
             },
           },
 
+          calculoInvolutivo: {
+            select: {
+              pesquisaMercadoId: true,
+              areaComercializavel: true,
+              valorUnitarioReferencia: true,
+              receitaGeralVendas: true,
+              custosUrbanizacao: true,
+              custosConstrucao: true,
+              despesasAdicionais: true,
+              lucroEmpreendedor: true,
+              valorCalculado: true,
+              valorAdotado: true,
+              observacoes: true,
+            },
+          },
+
           vistorias: {
             orderBy: [
               {
@@ -523,8 +539,46 @@ export default async function LaudoPage({
       "EVOLUTIVO",
     );
 
+  const metodoInvolutivo =
+    metodoNormalizado.includes(
+      "INVOLUTIVO",
+    );
+
+  const pesquisaInvolutivo =
+    metodoInvolutivo &&
+    avaliacao.calculoInvolutivo
+      ?.pesquisaMercadoId
+      ? await prisma.pesquisaMercado.findFirst({
+          where: {
+            id:
+              avaliacao.calculoInvolutivo
+                .pesquisaMercadoId,
+            avaliacaoId:
+              avaliacao.id,
+          },
+
+          select: {
+            id: true,
+            codigo: true,
+            titulo: true,
+            tipologia: true,
+            cidade: true,
+            estado: true,
+            bairroRegiao: true,
+            status: true,
+
+            _count: {
+              select: {
+                amostras: true,
+              },
+            },
+          },
+        })
+      : null;
+
   const resultado =
     !metodoEvolutivo &&
+    !metodoInvolutivo &&
     pesquisa &&
     avaliacao.imovel
       ? concluirAvaliacao({
@@ -576,19 +630,35 @@ export default async function LaudoPage({
         ?.valorCalculado,
     );
 
+  const valorFinalInvolutivo =
+    converterNumero(
+      avaliacao.calculoInvolutivo
+        ?.valorAdotado,
+    ) ??
+    converterNumero(
+      avaliacao.calculoInvolutivo
+        ?.valorCalculado,
+    );
+
   const valorFinal =
     metodoEvolutivo
       ? valorFinalEvolutivo ??
         converterNumero(
           avaliacao.valorAvaliado,
         )
-      : resultado?.valorFinal ??
-        converterNumero(
-          avaliacao.valorAvaliado,
-        );
+      : metodoInvolutivo
+        ? valorFinalInvolutivo ??
+          converterNumero(
+            avaliacao.valorAvaliado,
+          )
+        : resultado?.valorFinal ??
+          converterNumero(
+            avaliacao.valorAvaliado,
+          );
 
   const valorUnitario =
-    metodoEvolutivo
+    metodoEvolutivo ||
+    metodoInvolutivo
       ? null
       : resultado
           ?.valorUnitarioAdotado ??
@@ -603,14 +673,20 @@ export default async function LaudoPage({
             valorFinal,
           )}.`
         : null
-      : resultado
-          ?.conclusaoTextual
-          ?.trim() ||
-        gerarConclusaoAlternativa({
-          valorFinal,
-          valorUnitario,
-          areaAvalianda: area.valor,
-        });
+      : metodoInvolutivo
+        ? valorFinal !== null
+          ? `Considerando o aproveitamento hipotético adotado, a pesquisa de mercado do produto imobiliário, a formação da Receita Geral de Vendas, os custos de urbanização e construção, as despesas adicionais e o lucro do empreendedor, conclui-se que o valor residual do terreno avaliando, na data de referência, corresponde a ${formatarMoeda(
+              valorFinal,
+            )}.`
+          : null
+        : resultado
+            ?.conclusaoTextual
+            ?.trim() ||
+          gerarConclusaoAlternativa({
+            valorFinal,
+            valorUnitario,
+            areaAvalianda: area.valor,
+          });
 
   const vistoriaPrincipal =
     avaliacao.vistorias[0] ?? null;
@@ -659,6 +735,59 @@ export default async function LaudoPage({
       pendencias.push(
         "Valor do Método Evolutivo ainda não calculado.",
       );
+    }
+  } else if (metodoInvolutivo) {
+    if (!avaliacao.calculoInvolutivo) {
+      pendencias.push(
+        "Cálculo do Método Involutivo ainda não preenchido.",
+      );
+    } else {
+      if (!pesquisaInvolutivo) {
+        pendencias.push(
+          "Pesquisa de mercado do empreendimento hipotético não localizada.",
+        );
+      }
+
+      if (
+        converterNumero(
+          avaliacao.calculoInvolutivo
+            .areaComercializavel,
+        ) === null
+      ) {
+        pendencias.push(
+          "Área comercializável do empreendimento hipotético não informada.",
+        );
+      }
+
+      if (
+        converterNumero(
+          avaliacao.calculoInvolutivo
+            .valorUnitarioReferencia,
+        ) === null
+      ) {
+        pendencias.push(
+          "Valor unitário de referência do Método Involutivo não informado.",
+        );
+      }
+
+      if (
+        converterNumero(
+          avaliacao.calculoInvolutivo
+            .receitaGeralVendas,
+        ) === null
+      ) {
+        pendencias.push(
+          "Receita Geral de Vendas do Método Involutivo não calculada.",
+        );
+      }
+
+      if (
+        valorFinalInvolutivo === null
+      ) {
+        pendencias.push(
+          "Valor do Método Involutivo ainda não calculado.",
+        );
+      }
     }
   } else {
     if (!pesquisa) {
@@ -796,7 +925,9 @@ export default async function LaudoPage({
               dataReferencia={formatarData(avaliacao.dataReferencia)}
             />
 
-            <SumarioLaudo />
+<SumarioLaudo
+  metodo={avaliacao.metodoAvaliacao}
+/>
 
             <SecaoLaudo
               numero="1"
@@ -1068,6 +1199,12 @@ export default async function LaudoPage({
               valorFinal={valorFinal}
               calculoEvolutivo={
                 avaliacao.calculoEvolutivo
+              }
+              calculoInvolutivo={
+                avaliacao.calculoInvolutivo
+              }
+              pesquisaInvolutivo={
+                pesquisaInvolutivo
               }
             />
 

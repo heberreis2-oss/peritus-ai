@@ -3,6 +3,7 @@
 import { calcularMetodoEvolutivo } from "@/lib/calculos/metodoEvolutivo";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
 export type MetodoEvolutivoActionState = {
   sucesso: boolean;
@@ -50,8 +51,7 @@ function converterNumero(
       texto.lastIndexOf(".");
 
     normalizado =
-      ultimaVirgula >
-      ultimoPonto
+      ultimaVirgula > ultimoPonto
         ? texto
             .replace(/\./g, "")
             .replace(",", ".")
@@ -61,7 +61,8 @@ function converterNumero(
       texto.replace(",", ".");
   }
 
-  const numero = Number(normalizado);
+  const numero =
+    Number(normalizado);
 
   return Number.isFinite(numero)
     ? numero
@@ -73,7 +74,8 @@ export async function salvarMetodoEvolutivo(
   _estadoAnterior: MetodoEvolutivoActionState,
   formData: FormData,
 ): Promise<MetodoEvolutivoActionState> {
-  const id = avaliacaoId.trim();
+  const id =
+    avaliacaoId.trim();
 
   if (!id) {
     return {
@@ -83,33 +85,37 @@ export async function salvarMetodoEvolutivo(
     };
   }
 
-  const valorTerreno = converterNumero(
-    obterTexto(
-      formData,
-      "valorTerreno",
-    ),
-  );
+  const valorTerreno =
+    converterNumero(
+      obterTexto(
+        formData,
+        "valorTerreno",
+      ),
+    );
 
-  const areaConstruida = converterNumero(
-    obterTexto(
-      formData,
-      "areaConstruida",
-    ),
-  );
+  const areaConstruida =
+    converterNumero(
+      obterTexto(
+        formData,
+        "areaConstruida",
+      ),
+    );
 
-  const custoUnitario = converterNumero(
-    obterTexto(
-      formData,
-      "custoUnitario",
-    ),
-  );
+  const custoUnitario =
+    converterNumero(
+      obterTexto(
+        formData,
+        "custoUnitario",
+      ),
+    );
 
-  const fatorDepreciacao = converterNumero(
-    obterTexto(
-      formData,
-      "fatorDepreciacao",
-    ),
-  );
+  const fatorDepreciacao =
+    converterNumero(
+      obterTexto(
+        formData,
+        "fatorDepreciacao",
+      ),
+    );
 
   const fatorComercializacao =
     converterNumero(
@@ -119,17 +125,19 @@ export async function salvarMetodoEvolutivo(
       ),
     );
 
-  const valorAdotado = converterNumero(
+  const valorAdotado =
+    converterNumero(
+      obterTexto(
+        formData,
+        "valorAdotado",
+      ),
+    );
+
+  const observacoes =
     obterTexto(
       formData,
-      "valorAdotado",
-    ),
-  );
-
-  const observacoes = obterTexto(
-    formData,
-    "observacoes",
-  );
+      "observacoes",
+    );
 
   if (
     valorTerreno === null ||
@@ -170,6 +178,7 @@ export async function salvarMetodoEvolutivo(
         where: {
           id,
         },
+
         select: {
           id: true,
         },
@@ -188,55 +197,77 @@ export async function salvarMetodoEvolutivo(
         where: {
           avaliacaoId: id,
         },
+
         create: {
           avaliacaoId: id,
+
           valorTerreno:
             resultado.valorTerreno,
+
           areaConstruida:
             resultado.areaConstruida,
+
           custoUnitario:
             resultado.custoUnitario,
+
           fatorDepreciacao:
             resultado.fatorDepreciacao,
+
           valorBenfeitorias:
             resultado.valorBenfeitorias,
+
           fatorComercializacao:
             resultado.fatorComercializacao,
+
           valorCalculado:
             resultado.valorCalculado,
+
           valorAdotado:
             resultado.valorAdotado,
+
           observacoes:
             observacoes || null,
         },
+
         update: {
           valorTerreno:
             resultado.valorTerreno,
+
           areaConstruida:
             resultado.areaConstruida,
+
           custoUnitario:
             resultado.custoUnitario,
+
           fatorDepreciacao:
             resultado.fatorDepreciacao,
+
           valorBenfeitorias:
             resultado.valorBenfeitorias,
+
           fatorComercializacao:
             resultado.fatorComercializacao,
+
           valorCalculado:
             resultado.valorCalculado,
+
           valorAdotado:
             resultado.valorAdotado,
+
           observacoes:
             observacoes || null,
         },
       }),
+
       prisma.avaliacao.update({
         where: {
           id,
         },
+
         data: {
           valorAvaliado:
             resultado.valorAdotado,
+
           metodoAvaliacao:
             "Método evolutivo",
         },
@@ -257,20 +288,29 @@ export async function salvarMetodoEvolutivo(
 
   revalidatePath("/");
   revalidatePath("/avaliacoes");
-  revalidatePath(`/avaliacoes/${id}`);
+
+  revalidatePath(
+    `/avaliacoes/${id}`,
+  );
+
   revalidatePath(
     `/avaliacoes/${id}/editar`,
   );
+
   revalidatePath(
     `/avaliacoes/${id}/resultado`,
   );
+
   revalidatePath(
     `/avaliacoes/${id}/laudo`,
   );
 
-  return {
-    sucesso: true,
-    mensagem:
-      "Método Evolutivo calculado e salvo com sucesso.",
-  };
+  /*
+   * Depois que o cálculo foi salvo
+   * corretamente, retorna para o
+   * Centro da Avaliação.
+   */
+  redirect(
+    `/avaliacoes/${id}`,
+  );
 }

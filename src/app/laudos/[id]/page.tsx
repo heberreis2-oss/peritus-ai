@@ -79,6 +79,71 @@ function formatarMoeda(valor: unknown) {
   }).format(numero);
 }
 
+
+function formatarDecimal(
+  valor: unknown,
+  sufixo = "",
+  casasDecimais = 2,
+) {
+  if (
+    valor === null ||
+    valor === undefined
+  ) {
+    return "Não informado";
+  }
+
+  const numero = Number(valor);
+
+  if (!Number.isFinite(numero)) {
+    return "Não informado";
+  }
+
+  const texto =
+    new Intl.NumberFormat("pt-BR", {
+      minimumFractionDigits:
+        casasDecimais,
+      maximumFractionDigits:
+        casasDecimais,
+    }).format(numero);
+
+  return sufixo
+    ? `${texto} ${sufixo}`
+    : texto;
+}
+
+function formatarPercentualFator(
+  valor: unknown,
+) {
+  if (
+    valor === null ||
+    valor === undefined
+  ) {
+    return "Não informado";
+  }
+
+  const numero = Number(valor);
+
+  if (!Number.isFinite(numero)) {
+    return "Não informado";
+  }
+
+  return new Intl.NumberFormat("pt-BR", {
+    style: "percent",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(numero);
+}
+
+function normalizarMetodo(
+  valor: string | null | undefined,
+) {
+  return (valor ?? "")
+    .trim()
+    .toUpperCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
 function formatarEnum(valor: string | null) {
   if (!valor) {
     return "Não informada";
@@ -207,6 +272,23 @@ export default async function LaudoDetalhesPage({
           grauFundamentacao: true,
           responsavelTecnico: true,
           registroProfissional: true,
+
+          calculoInvolutivo: {
+            select: {
+              pesquisaMercadoId: true,
+              areaComercializavel: true,
+              valorUnitarioReferencia: true,
+              receitaGeralVendas: true,
+              custosUrbanizacao: true,
+              custosConstrucao: true,
+              despesasAdicionais: true,
+              lucroEmpreendedor: true,
+              valorCalculado: true,
+              valorAdotado: true,
+              observacoes: true,
+            },
+          },
+
           vistorias: {
             where: {
               status: {
@@ -232,7 +314,13 @@ export default async function LaudoDetalhesPage({
             },
             select: {
               id: true,
+              codigo: true,
+              titulo: true,
               status: true,
+              tipologia: true,
+              cidade: true,
+              estado: true,
+              bairroRegiao: true,
               _count: {
                 select: {
                   amostras: true,
@@ -313,6 +401,49 @@ export default async function LaudoDetalhesPage({
     avaliacao
       ?.registroProfissional ??
     laudo.registroProfissional;
+
+  const calculoInvolutivo =
+    avaliacao?.calculoInvolutivo ??
+    null;
+
+  const ehMetodoInvolutivo =
+    normalizarMetodo(
+      metodoExibido,
+    ).includes("INVOLUTIVO");
+
+  const pesquisaInvolutivo =
+    calculoInvolutivo
+      ?.pesquisaMercadoId
+      ? avaliacao?.pesquisas.find(
+          (pesquisa) =>
+            pesquisa.id ===
+            calculoInvolutivo
+              .pesquisaMercadoId,
+        ) ?? null
+      : null;
+
+  const valorLucroEmpreendedor =
+    calculoInvolutivo
+      ?.receitaGeralVendas !==
+        null &&
+      calculoInvolutivo
+        ?.receitaGeralVendas !==
+        undefined &&
+      calculoInvolutivo
+        ?.lucroEmpreendedor !==
+        null &&
+      calculoInvolutivo
+        ?.lucroEmpreendedor !==
+        undefined
+      ? Number(
+          calculoInvolutivo
+            .receitaGeralVendas,
+        ) *
+        Number(
+          calculoInvolutivo
+            .lucroEmpreendedor,
+        )
+      : null;
 
   const pendencias: string[] = [];
 
@@ -874,6 +1005,261 @@ export default async function LaudoDetalhesPage({
             </dl>
           </section>
         )}
+
+        {ehMetodoInvolutivo &&
+        calculoInvolutivo ? (
+          <section className="overflow-hidden rounded-xl border border-violet-200 bg-white shadow-sm">
+            <div className="border-b border-violet-100 bg-violet-50 px-6 py-5">
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-violet-700">
+                Memória técnica
+              </p>
+
+              <h2 className="mt-2 text-xl font-bold text-violet-950">
+                Método Involutivo
+              </h2>
+
+              <p className="mt-2 max-w-4xl text-sm leading-6 text-violet-900">
+                Premissas de comercialização e memória do cálculo residual vinculadas a esta avaliação.
+              </p>
+            </div>
+
+            <div className="space-y-6 p-6">
+              <div>
+                <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+                  Pesquisa de mercado utilizada
+                </h3>
+
+                <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  {pesquisaInvolutivo ? (
+                    <>
+                      <p className="font-semibold text-slate-900">
+                        {pesquisaInvolutivo.codigo}
+                        {" — "}
+                        {pesquisaInvolutivo.titulo}
+                      </p>
+
+                      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <CampoDetalhe
+                          titulo="Produto pesquisado"
+                          valor={
+                            pesquisaInvolutivo.tipologia
+                              ? formatarEnum(
+                                  pesquisaInvolutivo.tipologia,
+                                )
+                              : "Não informado"
+                          }
+                        />
+
+                        <CampoDetalhe
+                          titulo="Região"
+                          valor={
+                            [
+                              pesquisaInvolutivo.bairroRegiao,
+                              pesquisaInvolutivo.cidade,
+                              pesquisaInvolutivo.estado,
+                            ]
+                              .filter(Boolean)
+                              .join(" — ") ||
+                            "Não informada"
+                          }
+                        />
+
+                        <CampoDetalhe
+                          titulo="Elementos cadastrados"
+                          valor={
+                            pesquisaInvolutivo
+                              ._count.amostras
+                          }
+                        />
+
+                        <CampoDetalhe
+                          titulo="Status"
+                          valor={formatarEnum(
+                            pesquisaInvolutivo.status,
+                          )}
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-sm text-amber-800">
+                      O cálculo registra uma pesquisa de mercado, mas ela não foi localizada entre as pesquisas desta avaliação.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+                  Formação da Receita Geral de Vendas
+                </h3>
+
+                <div className="mt-3 grid gap-4 md:grid-cols-3">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Área comercializável
+                    </p>
+
+                    <p className="mt-2 text-lg font-bold text-slate-900">
+                      {formatarDecimal(
+                        calculoInvolutivo.areaComercializavel,
+                        "m²",
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Valor unitário de referência
+                    </p>
+
+                    <p className="mt-2 text-lg font-bold text-slate-900">
+                      {calculoInvolutivo.valorUnitarioReferencia
+                        ? `${formatarMoeda(
+                            calculoInvolutivo.valorUnitarioReferencia,
+                          )}/m²`
+                        : "Não informado"}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
+                      Receita Geral de Vendas — VGV
+                    </p>
+
+                    <p className="mt-2 text-xl font-bold text-emerald-900">
+                      {formatarMoeda(
+                        calculoInvolutivo.receitaGeralVendas,
+                      )}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-4 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3">
+                  <p className="text-sm text-blue-900">
+                    <strong>Memória:</strong>{" "}
+                    {formatarDecimal(
+                      calculoInvolutivo.areaComercializavel,
+                      "m²",
+                    )}{" "}
+                    ×{" "}
+                    {calculoInvolutivo.valorUnitarioReferencia
+                      ? `${formatarMoeda(
+                          calculoInvolutivo.valorUnitarioReferencia,
+                        )}/m²`
+                      : "valor unitário não informado"}
+                    {" = "}
+                    <strong>
+                      {formatarMoeda(
+                        calculoInvolutivo.receitaGeralVendas,
+                      )}
+                    </strong>
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+                  Custos, lucro e resultado residual
+                </h3>
+
+                <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="rounded-xl border border-slate-200 p-4">
+                    <p className="text-xs text-slate-500">
+                      Custos de urbanização
+                    </p>
+
+                    <p className="mt-1 font-bold text-slate-900">
+                      {formatarMoeda(
+                        calculoInvolutivo.custosUrbanizacao,
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-slate-200 p-4">
+                    <p className="text-xs text-slate-500">
+                      Custos de construção
+                    </p>
+
+                    <p className="mt-1 font-bold text-slate-900">
+                      {formatarMoeda(
+                        calculoInvolutivo.custosConstrucao,
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-slate-200 p-4">
+                    <p className="text-xs text-slate-500">
+                      Despesas adicionais
+                    </p>
+
+                    <p className="mt-1 font-bold text-slate-900">
+                      {formatarMoeda(
+                        calculoInvolutivo.despesasAdicionais,
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-slate-200 p-4">
+                    <p className="text-xs text-slate-500">
+                      Lucro do empreendedor
+                    </p>
+
+                    <p className="mt-1 font-bold text-slate-900">
+                      {formatarPercentualFator(
+                        calculoInvolutivo.lucroEmpreendedor,
+                      )}
+                    </p>
+
+                    <p className="mt-1 text-xs text-slate-500">
+                      {valorLucroEmpreendedor !==
+                      null
+                        ? formatarMoeda(
+                            valorLucroEmpreendedor,
+                          )
+                        : "Valor não calculado"}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 sm:col-span-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
+                      Valor residual calculado
+                    </p>
+
+                    <p className="mt-1 text-xl font-bold text-blue-950">
+                      {formatarMoeda(
+                        calculoInvolutivo.valorCalculado,
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 sm:col-span-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
+                      Valor adotado
+                    </p>
+
+                    <p className="mt-1 text-xl font-bold text-emerald-950">
+                      {formatarMoeda(
+                        calculoInvolutivo.valorAdotado,
+                      )}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {calculoInvolutivo.observacoes ? (
+                <div>
+                  <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+                    Observações técnicas do cálculo
+                  </h3>
+
+                  <p className="mt-3 whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700">
+                    {calculoInvolutivo.observacoes}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
 
         <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="mb-5 text-lg font-semibold text-slate-900">

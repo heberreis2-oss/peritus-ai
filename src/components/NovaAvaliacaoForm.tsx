@@ -10,6 +10,7 @@ import SelectInput from "@/components/ui/SelectInput";
 import TextArea from "@/components/ui/TextArea";
 import TextInput from "@/components/ui/TextInput";
 import MetodoAvaliacaoFormulario from "./avaliacoes/metodos/MetodoAvaliacaoFormulario";
+import type { CalculoQuantificacaoCustoInitialData } from "./FormularioMetodoQuantificacaoCusto";
 import {
   metodoPermitidoParaImovel,
 } from "@/lib/avaliacoes/metodosPermitidos";
@@ -60,11 +61,36 @@ export type AvaliacaoInitialData = {
   status: string;
 };
 
+export type PesquisaInvolutivoOption = {
+  id: string;
+  codigo: string;
+  titulo: string;
+  tipologia: string | null;
+  quantidadeElementos: number;
+  valorUnitarioReferencia: number | null;
+};
+
+export type CalculoInvolutivoInitialData = {
+  pesquisaMercadoId: string;
+  areaComercializavel: string;
+  valorUnitarioReferencia: string;
+  receitaGeralVendas: string;
+  custosUrbanizacao: string;
+  custosConstrucao: string;
+  despesasAdicionais: string;
+  lucroEmpreendedor: string;
+  valorAdotado: string;
+  observacoes: string;
+};
+
 type NovaAvaliacaoFormProps = {
   clientes: ClienteOption[];
   imoveis: ImovelOption[];
   modo?: "novo" | "editar";
   initialData?: AvaliacaoInitialData;
+  pesquisasInvolutivo?: PesquisaInvolutivoOption[];
+  calculoInvolutivoInicial?: CalculoInvolutivoInitialData;
+  calculoQuantificacaoCustoInicial?: CalculoQuantificacaoCustoInitialData;
 };
 
 type FormDataState = {
@@ -236,6 +262,9 @@ export default function NovaAvaliacaoForm({
   imoveis,
   modo = "novo",
   initialData,
+  pesquisasInvolutivo = [],
+  calculoInvolutivoInicial,
+  calculoQuantificacaoCustoInicial,
 }: NovaAvaliacaoFormProps) {
   const [formData, setFormData] =
     useState<FormDataState>(
@@ -1029,6 +1058,15 @@ export default function NovaAvaliacaoForm({
         }
         modo={modo}
         avaliacaoId={initialData?.id}
+        pesquisasInvolutivo={
+          pesquisasInvolutivo
+        }
+        calculoInvolutivoInicial={
+          calculoInvolutivoInicial
+        }
+        calculoQuantificacaoCustoInicial={
+          calculoQuantificacaoCustoInicial
+        }
       />
     </>
   );
