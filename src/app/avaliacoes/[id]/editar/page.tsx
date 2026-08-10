@@ -98,7 +98,10 @@ function calcularMediaValores(
 
   const soma =
     valores.reduce(
-      (total, valor) =>
+      (
+        total,
+        valor,
+      ) =>
         total + valor,
       0,
     );
@@ -123,10 +126,16 @@ export default async function EditarAvaliacaoPage({
       },
 
       include: {
+        calculoEvolutivo:
+          true,
+
         calculoInvolutivo:
           true,
 
         calculoQuantificacaoCusto:
+          true,
+
+        calculoValorLocativo:
           true,
       },
     });
@@ -138,7 +147,7 @@ export default async function EditarAvaliacaoPage({
   const [
     clientes,
     imoveis,
-    pesquisasInvolutivo,
+    pesquisasMercado,
   ] =
     await Promise.all([
       prisma.cliente.findMany({
@@ -161,7 +170,8 @@ export default async function EditarAvaliacaoPage({
         },
 
         orderBy: {
-          nome: "asc",
+          nome:
+            "asc",
         },
 
         select: {
@@ -191,7 +201,8 @@ export default async function EditarAvaliacaoPage({
         },
 
         orderBy: {
-          titulo: "asc",
+          titulo:
+            "asc",
         },
 
         select: {
@@ -199,12 +210,29 @@ export default async function EditarAvaliacaoPage({
           codigo: true,
           titulo: true,
           tipo: true,
+
           logradouro:
             true,
-          numero: true,
-          bairro: true,
-          cidade: true,
+
+          numero:
+            true,
+
+          bairro:
+            true,
+
+          cidade:
+            true,
+
           clienteId:
+            true,
+
+          areaTerreno:
+            true,
+
+          areaConstruida:
+            true,
+
+          areaPrivativa:
             true,
         },
       }),
@@ -218,15 +246,24 @@ export default async function EditarAvaliacaoPage({
             "CONCLUIDA",
         },
 
-        orderBy: {
-          atualizadoEm:
-            "desc",
-        },
+        orderBy: [
+          {
+            principal:
+              "desc",
+          },
+
+          {
+            atualizadoEm:
+              "desc",
+          },
+        ],
 
         select: {
           id: true,
           codigo: true,
           titulo: true,
+          finalidade:
+            true,
           tipologia:
             true,
 
@@ -239,6 +276,46 @@ export default async function EditarAvaliacaoPage({
         },
       }),
     ]);
+
+  /*
+   * =========================================================
+   * IMÓVEIS SERIALIZADOS
+   * =========================================================
+   *
+   * Os Decimal do Prisma não devem ser enviados
+   * diretamente para componentes Client.
+   */
+
+  const imoveisSerializados =
+    imoveis.map(
+      (imovel) => ({
+        ...imovel,
+
+        areaTerreno:
+          imovel.areaTerreno !==
+          null
+            ? imovel.areaTerreno.toString()
+            : null,
+
+        areaConstruida:
+          imovel.areaConstruida !==
+          null
+            ? imovel.areaConstruida.toString()
+            : null,
+
+        areaPrivativa:
+          imovel.areaPrivativa !==
+          null
+            ? imovel.areaPrivativa.toString()
+            : null,
+      }),
+    );
+
+  /*
+   * =========================================================
+   * DADOS GERAIS DA AVALIAÇÃO
+   * =========================================================
+   */
 
   const initialData = {
     id:
@@ -306,8 +383,20 @@ export default async function EditarAvaliacaoPage({
       avaliacao.status,
   };
 
+  /*
+   * =========================================================
+   * PESQUISAS DE MERCADO DISPONÍVEIS
+   * =========================================================
+   *
+   * A mesma estrutura pode ser utilizada pelo
+   * Método Evolutivo e pelo Método Involutivo.
+   *
+   * O valor unitário de referência corresponde
+   * à média dos valores homogeneizados válidos.
+   */
+
   const pesquisasDisponiveis =
-    pesquisasInvolutivo.map(
+    pesquisasMercado.map(
       (pesquisa) => {
         const valoresValidos =
           pesquisa.amostras
@@ -347,6 +436,13 @@ export default async function EditarAvaliacaoPage({
           titulo:
             pesquisa.titulo,
 
+          finalidade:
+            pesquisa.finalidade
+              ? String(
+                  pesquisa.finalidade,
+                )
+              : null,
+
           tipologia:
             pesquisa.tipologia
               ? String(
@@ -362,6 +458,102 @@ export default async function EditarAvaliacaoPage({
         };
       },
     );
+
+  const pesquisasLocacao =
+    pesquisasDisponiveis
+      .filter(
+        (pesquisa) =>
+          pesquisa.finalidade ===
+          "LOCACAO",
+      )
+      .map(
+        ({
+          finalidade:
+            _finalidade,
+          ...pesquisa
+        }) =>
+          pesquisa,
+      );
+
+  /*
+   * =========================================================
+   * MÉTODO EVOLUTIVO
+   * =========================================================
+   */
+
+  const calculoEvolutivoInicial =
+    avaliacao.calculoEvolutivo
+      ? {
+          pesquisaMercadoId:
+            avaliacao.calculoEvolutivo
+              .pesquisaMercadoId ??
+            "",
+
+          valorUnitarioTerreno:
+            formatarDecimalInput(
+              avaliacao.calculoEvolutivo
+                .valorUnitarioTerreno,
+            ),
+
+          areaTerrenoAdotada:
+            formatarDecimalInput(
+              avaliacao.calculoEvolutivo
+                .areaTerrenoAdotada,
+            ),
+
+          valorTerreno:
+            formatarDecimalInput(
+              avaliacao.calculoEvolutivo
+                .valorTerreno,
+            ),
+
+          areaConstruida:
+            formatarDecimalInput(
+              avaliacao.calculoEvolutivo
+                .areaConstruida,
+            ),
+
+          custoUnitario:
+            formatarDecimalInput(
+              avaliacao.calculoEvolutivo
+                .custoUnitario,
+            ),
+
+          fatorDepreciacao:
+            formatarFatorInput(
+              avaliacao.calculoEvolutivo
+                .fatorDepreciacao,
+            ),
+
+          fatorComercializacao:
+            formatarFatorInput(
+              avaliacao.calculoEvolutivo
+                .fatorComercializacao,
+            ),
+
+          valorAdotado:
+            formatarDecimalInput(
+              avaliacao.calculoEvolutivo
+                .valorAdotado,
+            ),
+
+          observacoes:
+            avaliacao.calculoEvolutivo
+              .observacoes ??
+            "",
+
+          justificativaAreaAdotada:
+            avaliacao.calculoEvolutivo
+              .justificativaAreaAdotada ??
+            "",
+        }
+      : undefined;
+
+  /*
+   * =========================================================
+   * MÉTODO INVOLUTIVO
+   * =========================================================
+   */
 
   const calculoInvolutivoInicial =
     avaliacao.calculoInvolutivo
@@ -426,6 +618,62 @@ export default async function EditarAvaliacaoPage({
         }
       : undefined;
 
+  /*
+   * =========================================================
+   * VALOR LOCATIVO
+   * =========================================================
+   */
+
+  const calculoValorLocativoInicial =
+    avaliacao.calculoValorLocativo
+      ? {
+          pesquisaMercadoId:
+            avaliacao.calculoValorLocativo
+              .pesquisaMercadoId ??
+            "",
+
+          areaAdotada:
+            formatarDecimalInput(
+              avaliacao.calculoValorLocativo
+                .areaAdotada,
+            ),
+
+          valorUnitarioReferencia:
+            formatarDecimalInput(
+              avaliacao.calculoValorLocativo
+                .valorUnitarioReferencia,
+            ),
+
+          valorLocativoCalculado:
+            formatarDecimalInput(
+              avaliacao.calculoValorLocativo
+                .valorLocativoCalculado,
+            ),
+
+          valorAdotado:
+            formatarDecimalInput(
+              avaliacao.calculoValorLocativo
+                .valorAdotado,
+            ),
+
+          justificativaAreaAdotada:
+            avaliacao.calculoValorLocativo
+              .justificativaAreaAdotada ??
+            "",
+
+          observacoes:
+            avaliacao.calculoValorLocativo
+              .observacoes ??
+            "",
+        }
+      : undefined;
+
+  /*
+   * =========================================================
+   * MÉTODO DA QUANTIFICAÇÃO DO CUSTO
+   * =========================================================
+   */
+
   const calculoQuantificacaoCustoInicial =
     avaliacao.calculoQuantificacaoCusto
       ? {
@@ -458,12 +706,23 @@ export default async function EditarAvaliacaoPage({
               .fonteCusto ??
             "",
 
+          justificativaAreaAdotada:
+            avaliacao.calculoQuantificacaoCusto
+              .justificativaAreaAdotada ??
+            "",
+
           observacoes:
             avaliacao.calculoQuantificacaoCusto
               .observacoes ??
             "",
         }
       : undefined;
+
+  /*
+   * =========================================================
+   * PÁGINA
+   * =========================================================
+   */
 
   return (
     <AppLayout
@@ -482,19 +741,41 @@ export default async function EditarAvaliacaoPage({
         clientes={
           clientes
         }
+
         imoveis={
-          imoveis
+          imoveisSerializados
         }
+
         modo="editar"
+
         initialData={
           initialData
         }
+
+        pesquisasEvolutivo={
+          pesquisasDisponiveis
+        }
+
         pesquisasInvolutivo={
           pesquisasDisponiveis
         }
+
+        pesquisasLocacao={
+          pesquisasLocacao
+        }
+
+        calculoEvolutivoInicial={
+          calculoEvolutivoInicial
+        }
+
         calculoInvolutivoInicial={
           calculoInvolutivoInicial
         }
+
+        calculoValorLocativoInicial={
+          calculoValorLocativoInicial
+        }
+
         calculoQuantificacaoCustoInicial={
           calculoQuantificacaoCustoInicial
         }

@@ -5,19 +5,31 @@ import {
   criarAvaliacao,
   type AvaliacaoActionState,
 } from "@/actions/avaliacoes";
+
 import FormField from "@/components/ui/FormField";
 import SelectInput from "@/components/ui/SelectInput";
 import TextArea from "@/components/ui/TextArea";
 import TextInput from "@/components/ui/TextInput";
-import MetodoAvaliacaoFormulario from "./avaliacoes/metodos/MetodoAvaliacaoFormulario";
+
+import MetodoAvaliacaoFormulario, {
+  type CalculoValorLocativoInitialData,
+  type PesquisaLocacaoOption,
+} from "./avaliacoes/metodos/MetodoAvaliacaoFormulario";
+
+import type { CalculoEvolutivoInitialData } from "./avaliacoes/metodos/FormularioMetodoEvolutivo";
+
 import type { CalculoQuantificacaoCustoInitialData } from "./FormularioMetodoQuantificacaoCusto";
+
 import {
   metodoPermitidoParaImovel,
 } from "@/lib/avaliacoes/metodosPermitidos";
+
 import {
   executarEngineAvaliacao,
 } from "@/lib/avaliacoes/engine";
+
 import Link from "next/link";
+
 import {
   useActionState,
   useMemo,
@@ -40,6 +52,10 @@ type ImovelOption = {
   bairro: string | null;
   cidade: string | null;
   clienteId: string | null;
+
+  areaTerreno: unknown;
+  areaConstruida: unknown;
+  areaPrivativa: unknown;
 };
 
 export type AvaliacaoInitialData = {
@@ -61,13 +77,24 @@ export type AvaliacaoInitialData = {
   status: string;
 };
 
+export type PesquisaEvolutivoOption = {
+  id: string;
+  codigo: string;
+  titulo: string;
+  tipologia: string | null;
+  quantidadeElementos: number;
+  valorUnitarioReferencia:
+    number | null;
+};
+
 export type PesquisaInvolutivoOption = {
   id: string;
   codigo: string;
   titulo: string;
   tipologia: string | null;
   quantidadeElementos: number;
-  valorUnitarioReferencia: number | null;
+  valorUnitarioReferencia:
+    number | null;
 };
 
 export type CalculoInvolutivoInitialData = {
@@ -86,11 +113,34 @@ export type CalculoInvolutivoInitialData = {
 type NovaAvaliacaoFormProps = {
   clientes: ClienteOption[];
   imoveis: ImovelOption[];
-  modo?: "novo" | "editar";
-  initialData?: AvaliacaoInitialData;
-  pesquisasInvolutivo?: PesquisaInvolutivoOption[];
-  calculoInvolutivoInicial?: CalculoInvolutivoInitialData;
-  calculoQuantificacaoCustoInicial?: CalculoQuantificacaoCustoInitialData;
+
+  modo?:
+    | "novo"
+    | "editar";
+
+  initialData?:
+    AvaliacaoInitialData;
+
+  pesquisasEvolutivo?:
+    PesquisaEvolutivoOption[];
+
+  pesquisasInvolutivo?:
+    PesquisaInvolutivoOption[];
+
+  pesquisasLocacao?:
+    PesquisaLocacaoOption[];
+
+  calculoEvolutivoInicial?:
+    CalculoEvolutivoInitialData;
+
+  calculoInvolutivoInicial?:
+    CalculoInvolutivoInitialData;
+
+  calculoValorLocativoInicial?:
+    CalculoValorLocativoInitialData;
+
+  calculoQuantificacaoCustoInicial?:
+    CalculoQuantificacaoCustoInitialData;
 };
 
 type FormDataState = {
@@ -111,28 +161,30 @@ type FormDataState = {
   status: string;
 };
 
-const estadoInicialAction: AvaliacaoActionState = {
-  sucesso: false,
-  mensagem: "",
-};
+const estadoInicialAction:
+  AvaliacaoActionState = {
+    sucesso: false,
+    mensagem: "",
+  };
 
-const estadoInicialFormulario: FormDataState = {
-  clienteId: "",
-  imovelId: "",
-  titulo: "",
-  finalidade: "",
-  dataVistoria: "",
-  dataReferencia: "",
-  valorAvaliado: "",
-  valorMetroQuadrado: "",
-  metodoAvaliacao: "",
-  grauFundamentacao: "",
-  grauPrecisao: "",
-  responsavelTecnico: "",
-  registroProfissional: "",
-  observacoes: "",
-  status: "RASCUNHO",
-};
+const estadoInicialFormulario:
+  FormDataState = {
+    clienteId: "",
+    imovelId: "",
+    titulo: "",
+    finalidade: "",
+    dataVistoria: "",
+    dataReferencia: "",
+    valorAvaliado: "",
+    valorMetroQuadrado: "",
+    metodoAvaliacao: "",
+    grauFundamentacao: "",
+    grauPrecisao: "",
+    responsavelTecnico: "",
+    registroProfissional: "",
+    observacoes: "",
+    status: "RASCUNHO",
+  };
 
 const finalidades = [
   {
@@ -241,12 +293,44 @@ function montarDescricaoImovel(
   return `${imovel.codigo} — ${imovel.titulo} — ${endereco}`;
 }
 
+function formatarDecimalHerdado(
+  valor: unknown,
+) {
+  if (
+    valor === null ||
+    valor === undefined
+  ) {
+    return "";
+  }
+
+  const numero =
+    Number(valor);
+
+  if (
+    !Number.isFinite(
+      numero,
+    )
+  ) {
+    return "";
+  }
+
+  return numero.toLocaleString(
+    "pt-BR",
+    {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    },
+  );
+}
+
 function MensagemErro({
   mensagens,
 }: {
   mensagens?: string[];
 }) {
-  if (!mensagens?.length) {
+  if (
+    !mensagens?.length
+  ) {
     return null;
   }
 
@@ -262,42 +346,67 @@ export default function NovaAvaliacaoForm({
   imoveis,
   modo = "novo",
   initialData,
+
+  pesquisasEvolutivo = [],
   pesquisasInvolutivo = [],
+  pesquisasLocacao = [],
+
+  calculoEvolutivoInicial,
   calculoInvolutivoInicial,
+  calculoValorLocativoInicial,
   calculoQuantificacaoCustoInicial,
 }: NovaAvaliacaoFormProps) {
-  const [formData, setFormData] =
+  const [
+    formData,
+    setFormData,
+  ] =
     useState<FormDataState>(
       initialData
         ? {
             clienteId:
               initialData.clienteId,
+
             imovelId:
               initialData.imovelId,
-            titulo: initialData.titulo,
+
+            titulo:
+              initialData.titulo,
+
             finalidade:
               initialData.finalidade,
+
             dataVistoria:
               initialData.dataVistoria,
+
             dataReferencia:
               initialData.dataReferencia,
+
             valorAvaliado:
               initialData.valorAvaliado,
+
             valorMetroQuadrado:
               initialData.valorMetroQuadrado,
+
             metodoAvaliacao:
               initialData.metodoAvaliacao,
+
             grauFundamentacao:
               initialData.grauFundamentacao,
+
             grauPrecisao:
               initialData.grauPrecisao,
+
             responsavelTecnico:
               initialData.responsavelTecnico,
+
             registroProfissional:
               initialData.registroProfissional,
+
             observacoes:
               initialData.observacoes,
-            status: initialData.status,
+
+            status:
+              initialData.status,
           }
         : estadoInicialFormulario,
     );
@@ -311,76 +420,127 @@ export default function NovaAvaliacaoForm({
         )
       : criarAvaliacao;
 
-  const [estado, formAction, pendente] =
-    useActionState(
-      action,
-      estadoInicialAction,
-    );
-
-  const opcoesClientes = useMemo(
-    () =>
-      clientes.map((cliente) => ({
-        value: cliente.id,
-        label: `${cliente.codigo} — ${cliente.nome}`,
-      })),
-    [clientes],
+  const [
+    estado,
+    formAction,
+    pendente,
+  ] = useActionState(
+    action,
+    estadoInicialAction,
   );
 
-  const imoveisFiltrados = useMemo(() => {
-    if (!formData.clienteId) {
-      return imoveis;
-    }
+  const opcoesClientes =
+    useMemo(
+      () =>
+        clientes.map(
+          (cliente) => ({
+            value:
+              cliente.id,
 
-    return imoveis.filter(
-      (imovel) =>
-        !imovel.clienteId ||
-        imovel.clienteId ===
-          formData.clienteId,
+            label:
+              `${cliente.codigo} — ${cliente.nome}`,
+          }),
+        ),
+      [clientes],
     );
-  }, [formData.clienteId, imoveis]);
 
-  const opcoesImoveis = useMemo(
-    () =>
-      imoveisFiltrados.map((imovel) => ({
-        value: imovel.id,
-        label:
-          montarDescricaoImovel(imovel),
-      })),
-    [imoveisFiltrados],
-  );
+  const imoveisFiltrados =
+    useMemo(() => {
+      if (
+        !formData.clienteId
+      ) {
+        return imoveis;
+      }
 
-  const imovelSelecionado = useMemo(
-    () =>
-      imoveis.find(
+      return imoveis.filter(
         (imovel) =>
-          imovel.id ===
-          formData.imovelId,
-      ) ?? null,
-    [formData.imovelId, imoveis],
-  );
+          !imovel.clienteId ||
+          imovel.clienteId ===
+            formData.clienteId,
+      );
+    }, [
+      formData.clienteId,
+      imoveis,
+    ]);
 
-  const resultadoEngine = useMemo(
-    () =>
-      executarEngineAvaliacao({
-        tipoImovel:
-          imovelSelecionado?.tipo,
-        finalidade:
-          formData.finalidade,
-      }),
-    [
-      imovelSelecionado?.tipo,
-      formData.finalidade,
-    ],
-  );
+  const opcoesImoveis =
+    useMemo(
+      () =>
+        imoveisFiltrados.map(
+          (imovel) => ({
+            value:
+              imovel.id,
+
+            label:
+              montarDescricaoImovel(
+                imovel,
+              ),
+          }),
+        ),
+      [imoveisFiltrados],
+    );
+
+  const imovelSelecionado =
+    useMemo(
+      () =>
+        imoveis.find(
+          (imovel) =>
+            imovel.id ===
+            formData.imovelId,
+        ) ?? null,
+      [
+        formData.imovelId,
+        imoveis,
+      ],
+    );
+
+  const areaTerrenoCadastrada =
+    formatarDecimalHerdado(
+      imovelSelecionado
+        ?.areaTerreno,
+    );
+
+  const areaConstruidaCadastrada =
+    formatarDecimalHerdado(
+      imovelSelecionado
+        ?.areaConstruida,
+    );
+
+  const areaPrivativaCadastrada =
+    formatarDecimalHerdado(
+      imovelSelecionado
+        ?.areaPrivativa,
+    );
+
+  const resultadoEngine =
+    useMemo(
+      () =>
+        executarEngineAvaliacao({
+          tipoImovel:
+            imovelSelecionado
+              ?.tipo,
+
+          finalidade:
+            formData.finalidade,
+        }),
+      [
+        imovelSelecionado
+          ?.tipo,
+
+        formData.finalidade,
+      ],
+    );
 
   const metodosDisponiveis =
-    resultadoEngine.metodosPermitidos;
+    resultadoEngine
+      .metodosPermitidos;
 
   const metodoRecomendado =
     metodosDisponiveis.find(
       (metodo) =>
         metodo.value ===
-        resultadoEngine.metodoRecomendado,
+        resultadoEngine
+          .metodoRecomendado,
     ) ?? null;
 
   function atualizarCampo<
@@ -389,63 +549,91 @@ export default function NovaAvaliacaoForm({
     campo: K,
     valor: FormDataState[K],
   ) {
-    setFormData((dadosAtuais) => ({
-      ...dadosAtuais,
-      [campo]: valor,
-    }));
+    setFormData(
+      (dadosAtuais) => ({
+        ...dadosAtuais,
+
+        [campo]:
+          valor,
+      }),
+    );
   }
 
-  function alterarCliente(valor: string) {
-    setFormData((dadosAtuais) => {
-      const imovelSelecionadoAtual =
-        imoveis.find(
-          (imovel) =>
-            imovel.id ===
-            dadosAtuais.imovelId,
-        );
+  function alterarCliente(
+    valor: string,
+  ) {
+    setFormData(
+      (dadosAtuais) => {
+        const imovelSelecionadoAtual =
+          imoveis.find(
+            (imovel) =>
+              imovel.id ===
+              dadosAtuais
+                .imovelId,
+          );
 
-      const deveLimparImovel =
-        imovelSelecionadoAtual?.clienteId &&
-        imovelSelecionadoAtual.clienteId !==
-          valor;
+        const deveLimparImovel =
+          imovelSelecionadoAtual
+            ?.clienteId &&
+          imovelSelecionadoAtual
+            .clienteId !==
+            valor;
 
-      return {
-        ...dadosAtuais,
-        clienteId: valor,
-        imovelId: deveLimparImovel
-          ? ""
-          : dadosAtuais.imovelId,
-        metodoAvaliacao:
-          deveLimparImovel
-            ? ""
-            : dadosAtuais.metodoAvaliacao,
-      };
-    });
+        return {
+          ...dadosAtuais,
+
+          clienteId:
+            valor,
+
+          imovelId:
+            deveLimparImovel
+              ? ""
+              : dadosAtuais
+                  .imovelId,
+
+          metodoAvaliacao:
+            deveLimparImovel
+              ? ""
+              : dadosAtuais
+                  .metodoAvaliacao,
+        };
+      },
+    );
   }
 
-  function alterarImovel(valor: string) {
-    setFormData((dadosAtuais) => {
-      const novoImovel =
-        imoveis.find(
-          (imovel) =>
-            imovel.id === valor,
-        );
+  function alterarImovel(
+    valor: string,
+  ) {
+    setFormData(
+      (dadosAtuais) => {
+        const novoImovel =
+          imoveis.find(
+            (imovel) =>
+              imovel.id ===
+              valor,
+          );
 
-      const metodoAtualPermitido =
-        metodoPermitidoParaImovel(
-          novoImovel?.tipo,
-          dadosAtuais.metodoAvaliacao,
-        );
+        const metodoAtualPermitido =
+          metodoPermitidoParaImovel(
+            novoImovel?.tipo,
+            dadosAtuais
+              .metodoAvaliacao,
+          );
 
-      return {
-        ...dadosAtuais,
-        imovelId: valor,
-        metodoAvaliacao:
-          metodoAtualPermitido
-            ? dadosAtuais.metodoAvaliacao
-            : "",
-      };
-    });
+        return {
+          ...dadosAtuais,
+
+          imovelId:
+            valor,
+
+          metodoAvaliacao:
+            metodoAtualPermitido
+              ? dadosAtuais
+                  .metodoAvaliacao
+              : "",
+        };
+      },
+    );
   }
 
   const hrefCancelar =
@@ -477,595 +665,765 @@ export default function NovaAvaliacaoForm({
   return (
     <>
       <form
-      action={formAction}
-      className="space-y-6"
-    >
-      {estado.mensagem &&
-        !estado.sucesso && (
+        action={
+          formAction
+        }
+        className="space-y-6"
+      >
+        {estado.mensagem &&
+        !estado.sucesso ? (
           <div
             role="alert"
             className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
           >
-            {estado.mensagem}
+            {
+              estado.mensagem
+            }
           </div>
-        )}
+        ) : null}
 
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h3 className="mb-6 text-lg font-semibold text-slate-900">
-          Identificação da avaliação
-        </h3>
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h3 className="mb-6 text-lg font-semibold text-slate-900">
+            Identificação da
+            avaliação
+          </h3>
 
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <FormField
-              label="Título da avaliação"
-              htmlFor="titulo"
-              required
-            >
-              <TextInput
-                id="titulo"
-                name="titulo"
-                value={formData.titulo}
-                onChange={(valor) =>
-                  atualizarCampo(
-                    "titulo",
-                    valor,
-                  )
-                }
-                placeholder="Ex.: Avaliação mercadológica do imóvel residencial"
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <FormField
+                label="Título da avaliação"
+                htmlFor="titulo"
                 required
-              />
-            </FormField>
-
-            <MensagemErro
-              mensagens={
-                estado.erros?.titulo
-              }
-            />
-          </div>
-
-          <div>
-            <FormField
-              label="Cliente"
-              htmlFor="clienteId"
-            >
-              <SelectInput
-                id="clienteId"
-                name="clienteId"
-                value={formData.clienteId}
-                onChange={alterarCliente}
-                options={opcoesClientes}
-                placeholder="Selecione o cliente"
-              />
-            </FormField>
-
-            <MensagemErro
-              mensagens={
-                estado.erros?.clienteId
-              }
-            />
-
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-slate-500">
-                Não encontrou o cliente?
-              </p>
-
-              <Link
-                href={novoClienteUrl}
-                className="text-xs font-semibold text-blue-700 transition hover:text-blue-900 hover:underline"
               >
-                + Cadastrar novo cliente
-              </Link>
-            </div>
-          </div>
+                <TextInput
+                  id="titulo"
+                  name="titulo"
+                  value={
+                    formData.titulo
+                  }
+                  onChange={(
+                    valor,
+                  ) =>
+                    atualizarCampo(
+                      "titulo",
+                      valor,
+                    )
+                  }
+                  placeholder="Ex.: Avaliação mercadológica do imóvel residencial"
+                  required
+                />
+              </FormField>
 
-          <div>
-            <FormField
-              label="Imóvel"
-              htmlFor="imovelId"
-            >
-              <SelectInput
-                id="imovelId"
-                name="imovelId"
-                value={formData.imovelId}
-                onChange={alterarImovel}
-                options={opcoesImoveis}
-                placeholder="Selecione o imóvel"
+              <MensagemErro
+                mensagens={
+                  estado.erros
+                    ?.titulo
+                }
               />
-            </FormField>
+            </div>
 
-            <MensagemErro
-              mensagens={
-                estado.erros?.imovelId
-              }
-            />
+            <div>
+              <FormField
+                label="Cliente"
+                htmlFor="clienteId"
+              >
+                <SelectInput
+                  id="clienteId"
+                  name="clienteId"
+                  value={
+                    formData
+                      .clienteId
+                  }
+                  onChange={
+                    alterarCliente
+                  }
+                  options={
+                    opcoesClientes
+                  }
+                  placeholder="Selecione o cliente"
+                />
+              </FormField>
 
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-slate-500">
-                {formData.clienteId
-                  ? imoveisFiltrados.length > 0
-                    ? "Precisa cadastrar outro imóvel?"
-                    : "Nenhum imóvel disponível para este cliente."
-                  : "Selecione um cliente antes de cadastrar o imóvel."}
-              </p>
+              <MensagemErro
+                mensagens={
+                  estado.erros
+                    ?.clienteId
+                }
+              />
 
-              {formData.clienteId ? (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-slate-500">
+                  Não encontrou o
+                  cliente?
+                </p>
+
                 <Link
-                  href={novoImovelUrl}
+                  href={
+                    novoClienteUrl
+                  }
                   className="text-xs font-semibold text-blue-700 transition hover:text-blue-900 hover:underline"
                 >
-                  + Cadastrar novo imóvel
+                  + Cadastrar novo
+                  cliente
                 </Link>
-              ) : (
-                <span className="cursor-not-allowed text-xs font-semibold text-slate-400">
-                  + Cadastrar novo imóvel
-                </span>
-              )}
+              </div>
+            </div>
+
+            <div>
+              <FormField
+                label="Imóvel"
+                htmlFor="imovelId"
+              >
+                <SelectInput
+                  id="imovelId"
+                  name="imovelId"
+                  value={
+                    formData
+                      .imovelId
+                  }
+                  onChange={
+                    alterarImovel
+                  }
+                  options={
+                    opcoesImoveis
+                  }
+                  placeholder="Selecione o imóvel"
+                />
+              </FormField>
+
+              <MensagemErro
+                mensagens={
+                  estado.erros
+                    ?.imovelId
+                }
+              />
+
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-slate-500">
+                  {formData
+                    .clienteId
+                    ? imoveisFiltrados.length >
+                      0
+                      ? "Precisa cadastrar outro imóvel?"
+                      : "Nenhum imóvel disponível para este cliente."
+                    : "Selecione um cliente antes de cadastrar o imóvel."}
+                </p>
+
+                {formData
+                  .clienteId ? (
+                  <Link
+                    href={
+                      novoImovelUrl
+                    }
+                    className="text-xs font-semibold text-blue-700 transition hover:text-blue-900 hover:underline"
+                  >
+                    + Cadastrar novo
+                    imóvel
+                  </Link>
+                ) : (
+                  <span className="cursor-not-allowed text-xs font-semibold text-slate-400">
+                    + Cadastrar novo
+                    imóvel
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <FormField
+                label="Finalidade"
+                htmlFor="finalidade"
+                required
+              >
+                <SelectInput
+                  id="finalidade"
+                  name="finalidade"
+                  value={
+                    formData
+                      .finalidade
+                  }
+                  onChange={(
+                    valor,
+                  ) =>
+                    atualizarCampo(
+                      "finalidade",
+                      valor,
+                    )
+                  }
+                  options={
+                    finalidades
+                  }
+                  placeholder="Selecione a finalidade"
+                  required
+                />
+              </FormField>
+
+              <MensagemErro
+                mensagens={
+                  estado.erros
+                    ?.finalidade
+                }
+              />
+            </div>
+
+            <div>
+              <FormField
+                label="Status"
+                htmlFor="status"
+                required
+              >
+                <SelectInput
+                  id="status"
+                  name="status"
+                  value={
+                    formData.status
+                  }
+                  onChange={(
+                    valor,
+                  ) =>
+                    atualizarCampo(
+                      "status",
+                      valor,
+                    )
+                  }
+                  options={
+                    statusAvaliacao
+                  }
+                  required
+                />
+              </FormField>
+
+              <MensagemErro
+                mensagens={
+                  estado.erros
+                    ?.status
+                }
+              />
             </div>
           </div>
+        </section>
 
-          <div>
-            <FormField
-              label="Finalidade"
-              htmlFor="finalidade"
-              required
-            >
-              <SelectInput
-                id="finalidade"
-                name="finalidade"
-                value={
-                  formData.finalidade
-                }
-                onChange={(valor) =>
-                  atualizarCampo(
-                    "finalidade",
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h3 className="mb-6 text-lg font-semibold text-slate-900">
+            {modo === "editar"
+              ? "Datas e valores"
+              : "Datas da avaliação"}
+          </h3>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <FormField
+                label="Data da vistoria"
+                htmlFor="dataVistoria"
+              >
+                <TextInput
+                  id="dataVistoria"
+                  name="dataVistoria"
+                  type="date"
+                  value={
+                    formData
+                      .dataVistoria
+                  }
+                  onChange={(
                     valor,
-                  )
-                }
-                options={finalidades}
-                placeholder="Selecione a finalidade"
-                required
-              />
-            </FormField>
-
-            <MensagemErro
-              mensagens={
-                estado.erros?.finalidade
-              }
-            />
-          </div>
-
-          <div>
-            <FormField
-              label="Status"
-              htmlFor="status"
-              required
-            >
-              <SelectInput
-                id="status"
-                name="status"
-                value={formData.status}
-                onChange={(valor) =>
-                  atualizarCampo(
-                    "status",
-                    valor,
-                  )
-                }
-                options={statusAvaliacao}
-                required
-              />
-            </FormField>
-
-            <MensagemErro
-              mensagens={
-                estado.erros?.status
-              }
-            />
-          </div>
-        </div>
-      </section>
-
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h3 className="mb-6 text-lg font-semibold text-slate-900">
-          {modo === "editar"
-            ? "Datas e valores"
-            : "Datas da avaliação"}
-        </h3>
-
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div>
-            <FormField
-              label="Data da vistoria"
-              htmlFor="dataVistoria"
-            >
-              <TextInput
-                id="dataVistoria"
-                name="dataVistoria"
-                type="date"
-                value={
-                  formData.dataVistoria
-                }
-                onChange={(valor) =>
-                  atualizarCampo(
-                    "dataVistoria",
-                    valor,
-                  )
-                }
-              />
-            </FormField>
-
-            <MensagemErro
-              mensagens={
-                estado.erros?.dataVistoria
-              }
-            />
-          </div>
-
-          <div>
-            <FormField
-              label="Data de referência"
-              htmlFor="dataReferencia"
-            >
-              <TextInput
-                id="dataReferencia"
-                name="dataReferencia"
-                type="date"
-                value={
-                  formData.dataReferencia
-                }
-                onChange={(valor) =>
-                  atualizarCampo(
-                    "dataReferencia",
-                    valor,
-                  )
-                }
-              />
-            </FormField>
-
-            <MensagemErro
-              mensagens={
-                estado.erros
-                  ?.dataReferencia
-              }
-            />
-          </div>
-
-          {modo === "editar" ? (
-            <>
-              <div>
-                <FormField
-                  label="Valor avaliado"
-                  htmlFor="valorAvaliado"
-                >
-                  <TextInput
-                    id="valorAvaliado"
-                    name="valorAvaliado"
-                    value={
-                      formData.valorAvaliado
-                    }
-                    onChange={(valor) =>
-                      atualizarCampo(
-                        "valorAvaliado",
-                        valor,
-                      )
-                    }
-                    placeholder="Ex.: 450.000,00"
-                  />
-                </FormField>
-
-                <MensagemErro
-                  mensagens={
-                    estado.erros
-                      ?.valorAvaliado
+                  ) =>
+                    atualizarCampo(
+                      "dataVistoria",
+                      valor,
+                    )
                   }
                 />
-              </div>
+              </FormField>
 
-              <div>
-                <FormField
-                  label="Valor por metro quadrado"
-                  htmlFor="valorMetroQuadrado"
-                >
-                  <TextInput
-                    id="valorMetroQuadrado"
-                    name="valorMetroQuadrado"
-                    value={
-                      formData
-                        .valorMetroQuadrado
-                    }
-                    onChange={(valor) =>
-                      atualizarCampo(
-                        "valorMetroQuadrado",
-                        valor,
-                      )
-                    }
-                    placeholder="Ex.: 5.500,00"
-                  />
-                </FormField>
+              <MensagemErro
+                mensagens={
+                  estado.erros
+                    ?.dataVistoria
+                }
+              />
+            </div>
 
-                <MensagemErro
-                  mensagens={
-                    estado.erros
-                      ?.valorMetroQuadrado
+            <div>
+              <FormField
+                label="Data de referência"
+                htmlFor="dataReferencia"
+              >
+                <TextInput
+                  id="dataReferencia"
+                  name="dataReferencia"
+                  type="date"
+                  value={
+                    formData
+                      .dataReferencia
+                  }
+                  onChange={(
+                    valor,
+                  ) =>
+                    atualizarCampo(
+                      "dataReferencia",
+                      valor,
+                    )
                   }
                 />
-              </div>
-            </>
-          ) : (
-            <>
-              <input
-                type="hidden"
-                name="valorAvaliado"
-                value=""
-              />
+              </FormField>
 
-              <input
-                type="hidden"
-                name="valorMetroQuadrado"
-                value=""
-              />
-            </>
-          )}
-        </div>
-      </section>
-
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h3 className="mb-6 text-lg font-semibold text-slate-900">
-          Dados técnicos
-        </h3>
-
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <FormField
-              label="Método de avaliação"
-              htmlFor="metodoAvaliacao"
-            >
-              <SelectInput
-                id="metodoAvaliacao"
-                name="metodoAvaliacao"
-                value={
-                  formData.metodoAvaliacao
-                }
-                onChange={(valor) =>
-                  atualizarCampo(
-                    "metodoAvaliacao",
-                    valor,
-                  )
-                }
-                options={metodosDisponiveis}
-                placeholder={
-                  imovelSelecionado
-                    ? "Selecione o método"
-                    : "Selecione primeiro o imóvel"
+              <MensagemErro
+                mensagens={
+                  estado.erros
+                    ?.dataReferencia
                 }
               />
-            </FormField>
+            </div>
 
-            <MensagemErro
-              mensagens={
-                estado.erros
-                  ?.metodoAvaliacao
-              }
-            />
+            {modo ===
+            "editar" ? (
+              <>
+                <div>
+                  <FormField
+                    label="Valor avaliado"
+                    htmlFor="valorAvaliado"
+                  >
+                    <TextInput
+                      id="valorAvaliado"
+                      name="valorAvaliado"
+                      value={
+                        formData
+                          .valorAvaliado
+                      }
+                      onChange={(
+                        valor,
+                      ) =>
+                        atualizarCampo(
+                          "valorAvaliado",
+                          valor,
+                        )
+                      }
+                      placeholder="Ex.: 450.000,00"
+                    />
+                  </FormField>
 
-            {imovelSelecionado ? (
-              <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-4">
-                <p className="text-xs font-bold uppercase tracking-wide text-blue-700">
-                  Método recomendado
-                </p>
-
-                <p className="mt-1 text-sm font-semibold text-blue-950">
-                  {metodoRecomendado?.label ??
-                    "Nenhum método recomendado"}
-                </p>
-
-                {resultadoEngine.justificativa ? (
-                  <p className="mt-2 text-xs leading-5 text-blue-900">
-                    {
-                      resultadoEngine.justificativa
+                  <MensagemErro
+                    mensagens={
+                      estado.erros
+                        ?.valorAvaliado
                     }
+                  />
+                </div>
+
+                <div>
+                  <FormField
+                    label="Valor por metro quadrado"
+                    htmlFor="valorMetroQuadrado"
+                  >
+                    <TextInput
+                      id="valorMetroQuadrado"
+                      name="valorMetroQuadrado"
+                      value={
+                        formData
+                          .valorMetroQuadrado
+                      }
+                      onChange={(
+                        valor,
+                      ) =>
+                        atualizarCampo(
+                          "valorMetroQuadrado",
+                          valor,
+                        )
+                      }
+                      placeholder="Ex.: 5.500,00"
+                    />
+                  </FormField>
+
+                  <MensagemErro
+                    mensagens={
+                      estado.erros
+                        ?.valorMetroQuadrado
+                    }
+                  />
+                </div>
+              </>
+            ) : (
+              <>
+                <input
+                  type="hidden"
+                  name="valorAvaliado"
+                  value=""
+                />
+
+                <input
+                  type="hidden"
+                  name="valorMetroQuadrado"
+                  value=""
+                />
+              </>
+            )}
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h3 className="mb-6 text-lg font-semibold text-slate-900">
+            Dados técnicos
+          </h3>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <FormField
+                label="Método de avaliação"
+                htmlFor="metodoAvaliacao"
+              >
+                <SelectInput
+                  id="metodoAvaliacao"
+                  name="metodoAvaliacao"
+                  value={
+                    formData
+                      .metodoAvaliacao
+                  }
+                  onChange={(
+                    valor,
+                  ) =>
+                    atualizarCampo(
+                      "metodoAvaliacao",
+                      valor,
+                    )
+                  }
+                  options={
+                    metodosDisponiveis
+                  }
+                  placeholder={
+                    imovelSelecionado
+                      ? "Selecione o método"
+                      : "Selecione primeiro o imóvel"
+                  }
+                />
+              </FormField>
+
+              <MensagemErro
+                mensagens={
+                  estado.erros
+                    ?.metodoAvaliacao
+                }
+              />
+
+              {imovelSelecionado ? (
+                <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-xs font-bold uppercase tracking-wide text-slate-600">
+                    Dados herdados do
+                    imóvel
                   </p>
-                ) : null}
 
-                <p className="mt-2 text-xs text-slate-600">
-                  O perito pode selecionar outra
-                  opção compatível quando houver
-                  justificativa técnica.
-                </p>
-              </div>
-            ) : null}
-          </div>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                    <div>
+                      <p className="text-xs text-slate-500">
+                        Área do terreno
+                      </p>
 
-          <div>
-            <FormField
-              label="Grau de fundamentação"
-              htmlFor="grauFundamentacao"
-            >
-              <SelectInput
-                id="grauFundamentacao"
-                name="grauFundamentacao"
-                value={
-                  formData.grauFundamentacao
-                }
-                onChange={(valor) =>
-                  atualizarCampo(
-                    "grauFundamentacao",
+                      <p className="mt-1 text-sm font-semibold text-slate-900">
+                        {areaTerrenoCadastrada
+                          ? `${areaTerrenoCadastrada} m²`
+                          : "Não informada"}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-slate-500">
+                        Área construída
+                      </p>
+
+                      <p className="mt-1 text-sm font-semibold text-slate-900">
+                        {areaConstruidaCadastrada
+                          ? `${areaConstruidaCadastrada} m²`
+                          : "Não informada"}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-slate-500">
+                        Área privativa
+                      </p>
+
+                      <p className="mt-1 text-sm font-semibold text-slate-900">
+                        {areaPrivativaCadastrada
+                          ? `${areaPrivativaCadastrada} m²`
+                          : "Não informada"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              {imovelSelecionado ? (
+                <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-4">
+                  <p className="text-xs font-bold uppercase tracking-wide text-blue-700">
+                    Método recomendado
+                  </p>
+
+                  <p className="mt-1 text-sm font-semibold text-blue-950">
+                    {metodoRecomendado
+                      ?.label ??
+                      "Nenhum método recomendado"}
+                  </p>
+
+                  {resultadoEngine
+                    .justificativa ? (
+                    <p className="mt-2 text-xs leading-5 text-blue-900">
+                      {
+                        resultadoEngine
+                          .justificativa
+                      }
+                    </p>
+                  ) : null}
+
+                  <p className="mt-2 text-xs text-slate-600">
+                    O perito pode
+                    selecionar outra
+                    opção compatível
+                    quando houver
+                    justificativa
+                    técnica.
+                  </p>
+                </div>
+              ) : null}
+            </div>
+
+            <div>
+              <FormField
+                label="Grau de fundamentação"
+                htmlFor="grauFundamentacao"
+              >
+                <SelectInput
+                  id="grauFundamentacao"
+                  name="grauFundamentacao"
+                  value={
+                    formData
+                      .grauFundamentacao
+                  }
+                  onChange={(
                     valor,
-                  )
+                  ) =>
+                    atualizarCampo(
+                      "grauFundamentacao",
+                      valor,
+                    )
+                  }
+                  options={
+                    grausFundamentacao
+                  }
+                  placeholder="Selecione o grau"
+                />
+              </FormField>
+
+              <MensagemErro
+                mensagens={
+                  estado.erros
+                    ?.grauFundamentacao
                 }
-                options={
-                  grausFundamentacao
-                }
-                placeholder="Selecione o grau"
               />
-            </FormField>
+            </div>
 
-            <MensagemErro
-              mensagens={
-                estado.erros
-                  ?.grauFundamentacao
-              }
-            />
-          </div>
-
-          <div>
-            <FormField
-              label="Grau de precisão"
-              htmlFor="grauPrecisao"
-            >
-              <SelectInput
-                id="grauPrecisao"
-                name="grauPrecisao"
-                value={
-                  formData.grauPrecisao
-                }
-                onChange={(valor) =>
-                  atualizarCampo(
-                    "grauPrecisao",
+            <div>
+              <FormField
+                label="Grau de precisão"
+                htmlFor="grauPrecisao"
+              >
+                <SelectInput
+                  id="grauPrecisao"
+                  name="grauPrecisao"
+                  value={
+                    formData
+                      .grauPrecisao
+                  }
+                  onChange={(
                     valor,
-                  )
+                  ) =>
+                    atualizarCampo(
+                      "grauPrecisao",
+                      valor,
+                    )
+                  }
+                  options={
+                    grausPrecisao
+                  }
+                  placeholder="Selecione o grau"
+                />
+              </FormField>
+
+              <MensagemErro
+                mensagens={
+                  estado.erros
+                    ?.grauPrecisao
                 }
-                options={grausPrecisao}
-                placeholder="Selecione o grau"
               />
-            </FormField>
+            </div>
 
-            <MensagemErro
-              mensagens={
-                estado.erros?.grauPrecisao
-              }
-            />
-          </div>
-
-          <div>
-            <FormField
-              label="Responsável técnico"
-              htmlFor="responsavelTecnico"
-            >
-              <TextInput
-                id="responsavelTecnico"
-                name="responsavelTecnico"
-                value={
-                  formData
-                    .responsavelTecnico
-                }
-                onChange={(valor) =>
-                  atualizarCampo(
-                    "responsavelTecnico",
+            <div>
+              <FormField
+                label="Responsável técnico"
+                htmlFor="responsavelTecnico"
+              >
+                <TextInput
+                  id="responsavelTecnico"
+                  name="responsavelTecnico"
+                  value={
+                    formData
+                      .responsavelTecnico
+                  }
+                  onChange={(
                     valor,
-                  )
+                  ) =>
+                    atualizarCampo(
+                      "responsavelTecnico",
+                      valor,
+                    )
+                  }
+                  placeholder="Nome do responsável técnico"
+                />
+              </FormField>
+
+              <MensagemErro
+                mensagens={
+                  estado.erros
+                    ?.responsavelTecnico
                 }
-                placeholder="Nome do responsável técnico"
               />
-            </FormField>
+            </div>
 
-            <MensagemErro
-              mensagens={
-                estado.erros
-                  ?.responsavelTecnico
-              }
-            />
-          </div>
-
-          <div>
-            <FormField
-              label="Registro profissional"
-              htmlFor="registroProfissional"
-            >
-              <TextInput
-                id="registroProfissional"
-                name="registroProfissional"
-                value={
-                  formData
-                    .registroProfissional
-                }
-                onChange={(valor) =>
-                  atualizarCampo(
-                    "registroProfissional",
+            <div>
+              <FormField
+                label="Registro profissional"
+                htmlFor="registroProfissional"
+              >
+                <TextInput
+                  id="registroProfissional"
+                  name="registroProfissional"
+                  value={
+                    formData
+                      .registroProfissional
+                  }
+                  onChange={(
                     valor,
-                  )
+                  ) =>
+                    atualizarCampo(
+                      "registroProfissional",
+                      valor,
+                    )
+                  }
+                  placeholder="Ex.: CREA, CAU ou CNAI"
+                />
+              </FormField>
+
+              <MensagemErro
+                mensagens={
+                  estado.erros
+                    ?.registroProfissional
                 }
-                placeholder="Ex.: CREA, CAU ou CNAI"
               />
-            </FormField>
+            </div>
 
-            <MensagemErro
-              mensagens={
-                estado.erros
-                  ?.registroProfissional
-              }
-            />
-          </div>
-
-          <div className="sm:col-span-2">
-            <FormField
-              label="Observações"
-              htmlFor="observacoes"
-            >
-              <TextArea
-                id="observacoes"
-                name="observacoes"
-                value={
-                  formData.observacoes
-                }
-                onChange={(valor) =>
-                  atualizarCampo(
-                    "observacoes",
+            <div className="sm:col-span-2">
+              <FormField
+                label="Observações"
+                htmlFor="observacoes"
+              >
+                <TextArea
+                  id="observacoes"
+                  name="observacoes"
+                  value={
+                    formData
+                      .observacoes
+                  }
+                  onChange={(
                     valor,
-                  )
-                }
-                placeholder="Informações adicionais sobre a avaliação..."
-                rows={5}
-              />
-            </FormField>
+                  ) =>
+                    atualizarCampo(
+                      "observacoes",
+                      valor,
+                    )
+                  }
+                  placeholder="Informações adicionais sobre a avaliação..."
+                  rows={5}
+                />
+              </FormField>
 
-            <MensagemErro
-              mensagens={
-                estado.erros?.observacoes
-              }
-            />
+              <MensagemErro
+                mensagens={
+                  estado.erros
+                    ?.observacoes
+                }
+              />
+            </div>
           </div>
+        </section>
+
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <Link
+            href={
+              hrefCancelar
+            }
+            className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            Cancelar
+          </Link>
+
+          <button
+            type="submit"
+            disabled={
+              pendente
+            }
+            className="inline-flex items-center justify-center rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {pendente
+              ? modo ===
+                "editar"
+                ? "Atualizando..."
+                : "Salvando..."
+              : modo ===
+                  "editar"
+                ? "Atualizar avaliação"
+                : "Salvar avaliação"}
+          </button>
         </div>
-      </section>
-
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-        <Link
-          href={hrefCancelar}
-          className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-        >
-          Cancelar
-        </Link>
-
-        <button
-          type="submit"
-          disabled={pendente}
-          className="inline-flex items-center justify-center rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {pendente
-            ? modo === "editar"
-              ? "Atualizando..."
-              : "Salvando..."
-            : modo === "editar"
-              ? "Atualizar avaliação"
-              : "Salvar avaliação"}
-        </button>
-      </div>
       </form>
 
       <MetodoAvaliacaoFormulario
         metodo={
           formData.metodoAvaliacao
         }
+        finalidade={
+          formData.finalidade
+        }
         modo={modo}
-        avaliacaoId={initialData?.id}
+        avaliacaoId={
+          initialData?.id
+        }
+        pesquisasEvolutivo={
+          pesquisasEvolutivo
+        }
         pesquisasInvolutivo={
           pesquisasInvolutivo
+        }
+        pesquisasLocacao={
+          pesquisasLocacao
+        }
+        calculoEvolutivoInicial={
+          calculoEvolutivoInicial
         }
         calculoInvolutivoInicial={
           calculoInvolutivoInicial
         }
+        calculoValorLocativoInicial={
+          calculoValorLocativoInicial
+        }
         calculoQuantificacaoCustoInicial={
           calculoQuantificacaoCustoInicial
+        }
+        areaTerrenoCadastrada={
+          areaTerrenoCadastrada
+        }
+        areaConstruidaCadastrada={
+          areaConstruidaCadastrada
+        }
+        areaPrivativaCadastrada={
+          areaPrivativaCadastrada
         }
       />
     </>

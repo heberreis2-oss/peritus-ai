@@ -398,6 +398,13 @@ export default async function AvaliacaoDetalhesPage({
             status: true,
           },
         },
+        calculoQuantificacaoCusto: {
+          select: {
+            id: true,
+            valorCalculado: true,
+            valorAdotado: true,
+          },
+        },
         movimentacoes: {
           where: {
             status: {
@@ -492,13 +499,46 @@ export default async function AvaliacaoDetalhesPage({
       0,
     );
 
+  const metodoNormalizado =
+    avaliacao.metodoAvaliacao
+      ?.trim()
+      .toUpperCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "") ?? "";
+
+  const usaQuantificacaoCusto =
+    metodoNormalizado.includes("QUANTIFICACAO") ||
+    metodoNormalizado.includes("CUSTO");
+
+  const usaInvolutivo =
+    metodoNormalizado.includes("INVOLUTIVO");
+
+  const exigePesquisaMercado =
+    !usaQuantificacaoCusto;
+
+  const calculoQuantificacaoConcluido =
+    Boolean(
+      avaliacao.calculoQuantificacaoCusto &&
+        (avaliacao.calculoQuantificacaoCusto.valorAdotado !== null ||
+          avaliacao.calculoQuantificacaoCusto.valorCalculado !== null),
+    );
+
+  const resultadoConcluido =
+    usaQuantificacaoCusto
+      ? calculoQuantificacaoConcluido
+      : avaliacao.valorAvaliado !== null;
+
+  const pesquisaObrigatoriaConcluida =
+    !exigePesquisaMercado ||
+    (pesquisaConcluida && quantidadeAmostras >= 1);
+
   const laudoProntoParaEmissao =
     laudoIniciado &&
     !laudoConcluido &&
     vistoriaConcluida &&
     quantidadeFotos >= 1 &&
-    pesquisaConcluida &&
-    quantidadeAmostras >= 1 &&
+    pesquisaObrigatoriaConcluida &&
+    resultadoConcluido &&
     avaliacao.valorAvaliado !== null &&
     Boolean(avaliacao.responsavelTecnico) &&
     Boolean(avaliacao.registroProfissional);
@@ -525,7 +565,7 @@ export default async function AvaliacaoDetalhesPage({
         0,
       );
 
-  const etapasBase: Etapa[] = [
+  const etapasCatalogo: Etapa[] = [
     {
       id: "dados",
       titulo: "Dados da avaliação",
@@ -589,6 +629,23 @@ export default async function AvaliacaoDetalhesPage({
               ? "amostra cadastrada"
               : "amostras cadastradas"
           }`
+        : undefined,
+    },
+    {
+      id: "resultado",
+      titulo: "Resultado",
+      descricao: usaQuantificacaoCusto
+        ? "Conferência da memória de cálculo e do valor obtido pela Quantificação do Custo."
+        : "Conferência do valor calculado e da conclusão técnica da avaliação.",
+      status: resultadoConcluido
+        ? "CONCLUIDA"
+        : "NAO_INICIADA",
+      href: `/avaliacoes/${avaliacao.id}/resultado`,
+      acao: resultadoConcluido
+        ? "Ver resultado"
+        : "Calcular resultado",
+      detalhes: resultadoConcluido
+        ? `Valor avaliado: ${formatarMoeda(avaliacao.valorAvaliado)}`
         : undefined,
     },
     {
@@ -659,6 +716,13 @@ export default async function AvaliacaoDetalhesPage({
           : undefined,
     },
   ];
+
+  const etapasBase = etapasCatalogo.filter(
+    (etapa) =>
+      etapa.id !== "pesquisa" ||
+      exigePesquisaMercado ||
+      usaInvolutivo,
+  );
 
   const indicePrimeiraPendente =
     etapasBase.findIndex(

@@ -155,6 +155,77 @@ function formatarEnum(valor: string | null) {
     .replace(/\b\w/g, (letra) => letra.toUpperCase());
 }
 
+function formatarStatusPesquisa(
+  valor: string | null,
+) {
+  if (!valor) {
+    return "Não informado";
+  }
+
+  const normalizado = valor
+    .trim()
+    .toUpperCase();
+
+  const rotulos: Record<
+    string,
+    string
+  > = {
+    RASCUNHO: "Rascunho",
+    EM_ANDAMENTO: "Em andamento",
+    CONCLUIDA: "Concluída",
+    CANCELADA: "Cancelada",
+  };
+
+  return (
+    rotulos[normalizado] ??
+    formatarEnum(valor)
+  );
+}
+
+function formatarFinalidade(
+  valor: string | null,
+) {
+  if (!valor) {
+    return "Não informada";
+  }
+
+  const normalizado = valor
+    .trim()
+    .toUpperCase()
+    .normalize("NFD")
+    .replace(
+      /[\u0300-\u036f]/g,
+      "",
+    );
+
+  const rotulos: Record<
+    string,
+    string
+  > = {
+    COMPRA_VENDA:
+      "Compra e venda",
+    LOCACAO:
+      "Locação",
+    FINANCIAMENTO:
+      "Financiamento",
+    GARANTIA:
+      "Garantia",
+    JUDICIAL:
+      "Judicial",
+    INVENTARIO:
+      "Inventário",
+    DESAPROPRIACAO:
+      "Desapropriação",
+    OUTRA:
+      "Outra",
+  };
+
+  return (
+    rotulos[normalizado] ??
+    formatarEnum(valor)
+  );
+}
+
 function montarEndereco(imovel: {
   logradouro: string | null;
   numero: string | null;
@@ -273,6 +344,25 @@ export default async function LaudoDetalhesPage({
           responsavelTecnico: true,
           registroProfissional: true,
 
+          calculoValorLocativo: {
+            select: {
+              pesquisaMercadoId:
+                true,
+              areaAdotada:
+                true,
+              valorUnitarioReferencia:
+                true,
+              valorLocativoCalculado:
+                true,
+              valorAdotado:
+                true,
+              justificativaAreaAdotada:
+                true,
+              observacoes:
+                true,
+            },
+          },
+
           calculoInvolutivo: {
             select: {
               pesquisaMercadoId: true,
@@ -317,6 +407,7 @@ export default async function LaudoDetalhesPage({
               codigo: true,
               titulo: true,
               status: true,
+              finalidade: true,
               tipologia: true,
               cidade: true,
               estado: true,
@@ -406,10 +497,47 @@ export default async function LaudoDetalhesPage({
     avaliacao?.calculoInvolutivo ??
     null;
 
-  const ehMetodoInvolutivo =
+  const calculoValorLocativo =
+    avaliacao?.calculoValorLocativo ??
+    null;
+
+  const finalidadeNormalizada =
+    (
+      laudo.finalidade ?? ""
+    )
+      .trim()
+      .toUpperCase()
+      .normalize("NFD")
+      .replace(
+        /[\u0300-\u036f]/g,
+        "",
+      );
+
+  const ehLocacao =
+    finalidadeNormalizada ===
+    "LOCACAO";
+
+
+  const metodoNormalizado =
     normalizarMetodo(
       metodoExibido,
-    ).includes("INVOLUTIVO");
+    );
+
+  const ehMetodoInvolutivo =
+    metodoNormalizado.includes(
+      "INVOLUTIVO",
+    );
+
+  const ehMetodoQuantificacaoCusto =
+    metodoNormalizado.includes(
+      "QUANTIFICACAO",
+    ) ||
+    metodoNormalizado.includes(
+      "CUSTO",
+    );
+
+  const exigePesquisaMercado =
+    !ehMetodoQuantificacaoCusto;
 
   const pesquisaInvolutivo =
     calculoInvolutivo
@@ -418,6 +546,17 @@ export default async function LaudoDetalhesPage({
           (pesquisa) =>
             pesquisa.id ===
             calculoInvolutivo
+              .pesquisaMercadoId,
+        ) ?? null
+      : null;
+
+  const pesquisaLocacao =
+    calculoValorLocativo
+      ?.pesquisaMercadoId
+      ? avaliacao?.pesquisas.find(
+          (pesquisa) =>
+            pesquisa.id ===
+            calculoValorLocativo
               .pesquisaMercadoId,
         ) ?? null
       : null;
@@ -445,6 +584,17 @@ export default async function LaudoDetalhesPage({
         )
       : null;
 
+  const tipoImovelNormalizado = (
+    laudo.imovel?.tipo ?? ""
+  )
+    .trim()
+    .toUpperCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  const ehTerreno =
+    tipoImovelNormalizado.includes("TERRENO");
+
   const pendencias: string[] = [];
 
   if (!avaliacao) {
@@ -458,19 +608,25 @@ export default async function LaudoDetalhesPage({
       );
     }
 
-    if (quantidadeFotos < 1) {
+    if (!ehTerreno && quantidadeFotos < 1) {
       pendencias.push(
         "Cadastrar pelo menos uma fotografia da vistoria.",
       );
     }
 
-    if (!pesquisaConcluida) {
+    if (
+      exigePesquisaMercado &&
+      !pesquisaConcluida
+    ) {
       pendencias.push(
         "Concluir a pesquisa de mercado.",
       );
     }
 
-    if (quantidadeAmostras < 1) {
+    if (
+      exigePesquisaMercado &&
+      quantidadeAmostras < 1
+    ) {
       pendencias.push(
         "Cadastrar pelo menos uma amostra de mercado.",
       );
@@ -498,7 +654,14 @@ export default async function LaudoDetalhesPage({
     }
   }
 
-  const totalVerificacoes = 7;
+  const totalVerificacoes =
+    exigePesquisaMercado
+      ? ehTerreno
+        ? 6
+        : 7
+      : ehTerreno
+        ? 4
+        : 5;
 
   const verificacoesConcluidas =
     Math.max(
@@ -825,14 +988,18 @@ export default async function LaudoDetalhesPage({
             <CampoDetalhe titulo="Tipo" valor={laudo.tipo} />
             <CampoDetalhe
               titulo="Finalidade"
-              valor={formatarEnum(laudo.finalidade)}
+              valor={formatarFinalidade(laudo.finalidade)}
             />
             <CampoDetalhe
               titulo="Data de emissão"
               valor={formatarData(laudo.dataEmissao)}
             />
             <CampoDetalhe
-              titulo="Valor avaliado"
+              titulo={
+                ehLocacao
+                  ? "Valor locativo mensal"
+                  : "Valor avaliado"
+              }
               valor={formatarMoeda(valorAvaliadoExibido)}
             />
             <CampoDetalhe
@@ -928,36 +1095,59 @@ export default async function LaudoDetalhesPage({
                     titulo="Endereço"
                     valor={montarEndereco(laudo.imovel)}
                   />
-                  <CampoDetalhe
-                    titulo="Área do terreno"
-                    valor={
-                      laudo.imovel.areaTerreno
-                        ? `${Number(laudo.imovel.areaTerreno).toLocaleString(
-                            "pt-BR",
-                          )} m²`
-                        : "Não informada"
-                    }
-                  />
-                  <CampoDetalhe
-                    titulo="Área construída"
-                    valor={
-                      laudo.imovel.areaConstruida
-                        ? `${Number(
-                            laudo.imovel.areaConstruida,
-                          ).toLocaleString("pt-BR")} m²`
-                        : "Não informada"
-                    }
-                  />
-                  <CampoDetalhe
-                    titulo="Área privativa"
-                    valor={
-                      laudo.imovel.areaPrivativa
-                        ? `${Number(
-                            laudo.imovel.areaPrivativa,
-                          ).toLocaleString("pt-BR")} m²`
-                        : "Não informada"
-                    }
-                  />
+                  {[
+                    "APARTAMENTO",
+                    "SALA_COMERCIAL",
+                    "LOJA",
+                  ].includes(
+                    tipoImovelNormalizado,
+                  ) ? (
+                    <CampoDetalhe
+                      titulo="Área privativa"
+                      valor={
+                        laudo.imovel.areaPrivativa
+                          ? `${Number(
+                              laudo.imovel.areaPrivativa,
+                            ).toLocaleString("pt-BR")} m²`
+                          : "Não informada"
+                      }
+                    />
+                  ) : (
+                    <>
+                      <CampoDetalhe
+                        titulo="Área do terreno"
+                        valor={
+                          laudo.imovel.areaTerreno
+                            ? `${Number(
+                                laudo.imovel.areaTerreno,
+                              ).toLocaleString("pt-BR")} m²`
+                            : "Não informada"
+                        }
+                      />
+
+                      <CampoDetalhe
+                        titulo="Área construída"
+                        valor={
+                          laudo.imovel.areaConstruida
+                            ? `${Number(
+                                laudo.imovel.areaConstruida,
+                              ).toLocaleString("pt-BR")} m²`
+                            : "Não informada"
+                        }
+                      />
+
+                      <CampoDetalhe
+                        titulo="Área privativa"
+                        valor={
+                          laudo.imovel.areaPrivativa
+                            ? `${Number(
+                                laudo.imovel.areaPrivativa,
+                              ).toLocaleString("pt-BR")} m²`
+                            : "Não informada"
+                        }
+                      />
+                    </>
+                  )}
                 </dl>
 
                 <Link
@@ -1005,6 +1195,185 @@ export default async function LaudoDetalhesPage({
             </dl>
           </section>
         )}
+
+        {ehLocacao &&
+        calculoValorLocativo ? (
+          <section className="overflow-hidden rounded-xl border border-emerald-200 bg-white shadow-sm">
+            <div className="border-b border-emerald-100 bg-emerald-50 px-6 py-5">
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">
+                Memória técnica
+              </p>
+
+              <h2 className="mt-2 text-xl font-bold text-emerald-950">
+                Valor Locativo
+              </h2>
+
+              <p className="mt-2 max-w-4xl text-sm leading-6 text-emerald-900">
+                Determinação do valor locativo mensal pelo Método Comparativo Direto de Dados de Mercado.
+              </p>
+            </div>
+
+            <div className="space-y-6 p-6">
+              <div>
+                <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+                  Pesquisa de mercado utilizada
+                </h3>
+
+                <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  {pesquisaLocacao ? (
+                    <>
+                      <p className="font-semibold text-slate-900">
+                        {pesquisaLocacao.codigo}
+                        {" — "}
+                        {pesquisaLocacao.titulo}
+                      </p>
+
+                      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <CampoDetalhe
+                          titulo="Tipologia pesquisada"
+                          valor={
+                            pesquisaLocacao.tipologia
+                              ? formatarEnum(
+                                  pesquisaLocacao.tipologia,
+                                )
+                              : "Não informada"
+                          }
+                        />
+
+                        <CampoDetalhe
+                          titulo="Região"
+                          valor={
+                            [
+                              pesquisaLocacao.bairroRegiao,
+                              pesquisaLocacao.cidade,
+                              pesquisaLocacao.estado,
+                            ]
+                              .filter(Boolean)
+                              .join(" — ") ||
+                            "Não informada"
+                          }
+                        />
+
+                        <CampoDetalhe
+                          titulo="Elementos cadastrados"
+                          valor={
+                            pesquisaLocacao
+                              ._count.amostras
+                          }
+                        />
+
+                        <CampoDetalhe
+                          titulo="Status"
+                          valor={formatarStatusPesquisa(
+                            pesquisaLocacao.status,
+                          )}
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-sm text-amber-800">
+                      O cálculo registra uma pesquisa de locação, mas ela não foi localizada entre as pesquisas desta avaliação.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+                  Determinação do valor locativo mensal
+                </h3>
+
+                <div className="mt-3 grid gap-4 md:grid-cols-3">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Área adotada
+                    </p>
+
+                    <p className="mt-2 text-lg font-bold text-slate-900">
+                      {formatarDecimal(
+                        calculoValorLocativo.areaAdotada,
+                        "m²",
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Valor unitário locativo
+                    </p>
+
+                    <p className="mt-2 text-lg font-bold text-slate-900">
+                      {calculoValorLocativo.valorUnitarioReferencia
+                        ? `${formatarMoeda(
+                            calculoValorLocativo.valorUnitarioReferencia,
+                          )}/m²/mês`
+                        : "Não informado"}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
+                      Valor locativo mensal
+                    </p>
+
+                    <p className="mt-2 text-xl font-bold text-emerald-950">
+                      {formatarMoeda(
+                        calculoValorLocativo.valorAdotado ??
+                          calculoValorLocativo.valorLocativoCalculado,
+                      )}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-4 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3">
+                  <p className="text-sm text-blue-900">
+                    <strong>Memória:</strong>{" "}
+                    {formatarDecimal(
+                      calculoValorLocativo.areaAdotada,
+                      "m²",
+                    )}{" "}
+                    ×{" "}
+                    {calculoValorLocativo.valorUnitarioReferencia
+                      ? `${formatarMoeda(
+                          calculoValorLocativo.valorUnitarioReferencia,
+                        )}/m²/mês`
+                      : "valor unitário não informado"}
+                    {" = "}
+                    <strong>
+                      {formatarMoeda(
+                        calculoValorLocativo.valorLocativoCalculado,
+                      )}
+                    </strong>
+                  </p>
+                </div>
+              </div>
+
+              {calculoValorLocativo.justificativaAreaAdotada ? (
+                <div>
+                  <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+                    Justificativa da área adotada
+                  </h3>
+
+                  <p className="mt-3 whitespace-pre-wrap rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
+                    {calculoValorLocativo.justificativaAreaAdotada}
+                  </p>
+                </div>
+              ) : null}
+
+              {calculoValorLocativo.observacoes ? (
+                <div>
+                  <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+                    Observações técnicas
+                  </h3>
+
+                  <p className="mt-3 whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700">
+                    {calculoValorLocativo.observacoes}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
 
         {ehMetodoInvolutivo &&
         calculoInvolutivo ? (
@@ -1074,7 +1443,7 @@ export default async function LaudoDetalhesPage({
 
                         <CampoDetalhe
                           titulo="Status"
-                          valor={formatarEnum(
+                          valor={formatarStatusPesquisa(
                             pesquisaInvolutivo.status,
                           )}
                         />

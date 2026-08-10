@@ -26,11 +26,26 @@ function converterNumero(
   const numero =
     typeof valor === "number"
       ? valor
-      : Number(valor.toString());
+      : Number(
+          valor.toString(),
+        );
 
   return Number.isFinite(numero)
     ? numero
     : null;
+}
+
+function normalizarMetodo(
+  metodo: string | null | undefined,
+) {
+  return (
+    metodo
+      ?.trim()
+      .toUpperCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "") ??
+    ""
+  );
 }
 
 function obterAreaAvalianda(imovel: {
@@ -54,7 +69,10 @@ function obterAreaAvalianda(imovel: {
       imovel.areaPrivativa,
     );
 
-  if (imovel.tipo === "TERRENO") {
+  if (
+    imovel.tipo ===
+    "TERRENO"
+  ) {
     return (
       areaTerreno ??
       areaConstruida ??
@@ -64,7 +82,8 @@ function obterAreaAvalianda(imovel: {
   }
 
   if (
-    imovel.tipo === "APARTAMENTO"
+    imovel.tipo ===
+    "APARTAMENTO"
   ) {
     return (
       areaPrivativa ??
@@ -99,6 +118,7 @@ export async function salvarResultadoAvaliacao(
 
       select: {
         id: true,
+        metodoAvaliacao: true,
 
         imovel: {
           select: {
@@ -106,6 +126,18 @@ export async function salvarResultadoAvaliacao(
             areaTerreno: true,
             areaConstruida: true,
             areaPrivativa: true,
+          },
+        },
+
+        calculoQuantificacaoCusto: {
+          select: {
+            areaConstruida: true,
+            custoUnitario: true,
+            custoReproducao: true,
+            fatorDepreciacao: true,
+            valorCalculado: true,
+            valorAdotado: true,
+            fonteCusto: true,
           },
         },
 
@@ -121,7 +153,8 @@ export async function salvarResultadoAvaliacao(
               principal: "desc",
             },
             {
-              atualizadoEm: "desc",
+              atualizadoEm:
+                "desc",
             },
           ],
 
@@ -134,7 +167,8 @@ export async function salvarResultadoAvaliacao(
             amostras: {
               select: {
                 id: true,
-                valorHomogeneizado: true,
+                valorHomogeneizado:
+                  true,
               },
             },
           },
@@ -145,6 +179,162 @@ export async function salvarResultadoAvaliacao(
   if (!avaliacao) {
     throw new Error(
       "Avaliação não encontrada.",
+    );
+  }
+
+  const metodoNormalizado =
+    normalizarMetodo(
+      avaliacao.metodoAvaliacao,
+    );
+
+  const metodoQuantificacaoCusto =
+    metodoNormalizado.includes(
+      "QUANTIFICACAO",
+    ) ||
+    metodoNormalizado.includes(
+      "CUSTO",
+    );
+
+  if (metodoQuantificacaoCusto) {
+    const calculo =
+      avaliacao.calculoQuantificacaoCusto;
+
+    if (!calculo) {
+      throw new Error(
+        "O cálculo da Quantificação do Custo ainda não foi preenchido.",
+      );
+    }
+
+    const valorCalculado =
+      converterNumero(
+        calculo.valorCalculado,
+      );
+
+    const valorAdotado =
+      converterNumero(
+        calculo.valorAdotado,
+      ) ??
+      valorCalculado;
+
+    const areaConstruida =
+      converterNumero(
+        calculo.areaConstruida,
+      );
+
+    const custoUnitario =
+      converterNumero(
+        calculo.custoUnitario,
+      );
+
+    const fatorDepreciacao =
+      converterNumero(
+        calculo.fatorDepreciacao,
+      );
+
+    if (
+      valorAdotado === null
+    ) {
+      throw new Error(
+        "O valor da Quantificação do Custo ainda não foi calculado.",
+      );
+    }
+
+    if (
+      areaConstruida === null ||
+      custoUnitario === null ||
+      fatorDepreciacao === null
+    ) {
+      throw new Error(
+        "Os dados técnicos da Quantificação do Custo estão incompletos.",
+      );
+    }
+
+    const conclusao =
+      `Considerando a área construída de ${areaConstruida.toLocaleString(
+        "pt-BR",
+        {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        },
+      )} m², o custo unitário de reprodução de ${custoUnitario.toLocaleString(
+        "pt-BR",
+        {
+          style: "currency",
+          currency: "BRL",
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        },
+      )}/m² e o fator de depreciação de ${fatorDepreciacao.toLocaleString(
+        "pt-BR",
+        {
+          minimumFractionDigits: 4,
+          maximumFractionDigits: 4,
+        },
+      )}, o valor das benfeitorias determinado pelo Método da Quantificação do Custo corresponde a ${valorAdotado.toLocaleString(
+        "pt-BR",
+        {
+          style: "currency",
+          currency: "BRL",
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        },
+      )}.`;
+
+    await prisma.$transaction([
+      prisma.avaliacao.update({
+        where: {
+          id: avaliacao.id,
+        },
+
+        data: {
+          valorAvaliado:
+            valorAdotado,
+
+          /*
+           * A Quantificação do Custo
+           * determina o valor das
+           * benfeitorias. Não gravamos
+           * um valor unitário de mercado
+           * neste campo.
+           */
+          valorMetroQuadrado:
+            null,
+        },
+      }),
+
+      prisma.laudo.updateMany({
+        where: {
+          avaliacaoId:
+            avaliacao.id,
+        },
+
+        data: {
+          valorAvaliado:
+            valorAdotado,
+
+          conclusao,
+        },
+      }),
+    ]);
+
+    revalidatePath(
+      `/avaliacoes/${avaliacao.id}`,
+    );
+
+    revalidatePath(
+      `/avaliacoes/${avaliacao.id}/resultado`,
+    );
+
+    revalidatePath(
+      `/avaliacoes/${avaliacao.id}/laudo`,
+    );
+
+    revalidatePath(
+      "/laudos",
+    );
+
+    redirect(
+      `/avaliacoes/${avaliacao.id}/resultado`,
     );
   }
 
@@ -168,7 +358,9 @@ export async function salvarResultadoAvaliacao(
       avaliacao.imovel,
     );
 
-  if (areaAvalianda <= 0) {
+  if (
+    areaAvalianda <= 0
+  ) {
     throw new Error(
       "A área avalianda não é válida.",
     );
@@ -182,6 +374,7 @@ export async function salvarResultadoAvaliacao(
         pesquisa.amostras.map(
           (amostra) => ({
             id: amostra.id,
+
             valorHomogeneizado:
               amostra.valorHomogeneizado,
           }),
@@ -191,7 +384,8 @@ export async function salvarResultadoAvaliacao(
   if (
     !resultado.determinacao
       .calculado ||
-    resultado.valorFinal === null ||
+    resultado.valorFinal ===
+      null ||
     resultado.valorUnitarioAdotado ===
       null
   ) {
@@ -245,7 +439,9 @@ export async function salvarResultadoAvaliacao(
     `/avaliacoes/${avaliacao.id}/laudo`,
   );
 
-  revalidatePath("/laudos");
+  revalidatePath(
+    "/laudos",
+  );
 
   redirect(
     `/avaliacoes/${avaliacao.id}/resultado`,

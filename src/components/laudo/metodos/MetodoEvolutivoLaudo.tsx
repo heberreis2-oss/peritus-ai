@@ -10,6 +10,8 @@ type ValorNumerico =
   | undefined;
 
 type MetodoEvolutivoLaudoProps = {
+  areaTerreno: ValorNumerico;
+  valorUnitarioTerreno: ValorNumerico;
   valorTerreno: ValorNumerico;
   areaConstruida: ValorNumerico;
   custoUnitario: ValorNumerico;
@@ -98,6 +100,8 @@ function formatarValorUnitario(
 }
 
 export function MetodoEvolutivoLaudo({
+  areaTerreno,
+  valorUnitarioTerreno,
   valorTerreno,
   areaConstruida,
   custoUnitario,
@@ -110,6 +114,16 @@ export function MetodoEvolutivoLaudo({
   numeroMemoria = "6",
   numeroDeterminacao = "7",
 }: MetodoEvolutivoLaudoProps) {
+  const areaTerrenoNumero =
+    converterNumero(
+      areaTerreno,
+    );
+
+  const valorUnitarioTerrenoNumero =
+    converterNumero(
+      valorUnitarioTerreno,
+    );
+
   const terreno =
     converterNumero(
       valorTerreno,
@@ -184,6 +198,20 @@ export function MetodoEvolutivoLaudo({
 
         <dl className="mt-5">
           <LinhaLaudo
+            titulo="Área do terreno"
+            valor={formatarArea(
+              areaTerrenoNumero,
+            )}
+          />
+
+          <LinhaLaudo
+            titulo="Valor unitário do terreno"
+            valor={formatarValorUnitario(
+              valorUnitarioTerrenoNumero,
+            )}
+          />
+
+          <LinhaLaudo
             titulo="Valor total do terreno"
             valor={formatarMoeda(
               terreno,
@@ -243,14 +271,36 @@ export function MetodoEvolutivoLaudo({
           <div className="mt-4 space-y-5 text-sm leading-6 text-zinc-800">
             <div>
               <p className="font-semibold text-zinc-950">
-                1. Custo de reprodução
+                1. Valor do terreno
               </p>
 
               <p className="mt-1">
-                {formatarNumero(
+                {formatarArea(
+                  areaTerrenoNumero,
+                )}{" "}
+                ×{" "}
+                {formatarValorUnitario(
+                  valorUnitarioTerrenoNumero,
+                )}{" "}
+                ={" "}
+                <strong>
+                  {formatarMoeda(
+                    terreno,
+                  )}
+                </strong>
+              </p>
+            </div>
+
+            <div>
+              <p className="font-semibold text-zinc-950">
+                2. Custo de reprodução
+              </p>
+
+              <p className="mt-1">
+                {formatarArea(
                   area,
                 )}{" "}
-                m² ×{" "}
+                ×{" "}
                 {formatarValorUnitario(
                   custo,
                 )}{" "}
@@ -265,8 +315,7 @@ export function MetodoEvolutivoLaudo({
 
             <div>
               <p className="font-semibold text-zinc-950">
-                2. Valor depreciado das
-                benfeitorias
+                3. Valor depreciado das benfeitorias
               </p>
 
               <p className="mt-1">
@@ -289,7 +338,7 @@ export function MetodoEvolutivoLaudo({
 
             <div>
               <p className="font-semibold text-zinc-950">
-                3. Valor do imóvel
+                4. Valor do imóvel
               </p>
 
               <p className="mt-1">

@@ -254,6 +254,23 @@ model PatologiaVistoria {
   @@index([fotoId])
 }
 
+// Cadastro do profissional responsável pelas avaliações e laudos.
+// CRECI e CNAI ficam cadastrados no profissional e não fixos no código.
+model Profissional {
+  id       String @id @default(cuid())
+  nome     String
+  titulo   String?
+  creci    String?
+  cnai     String?
+  telefone String?
+  email    String?
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@index([nome])
+}
+
 model Avaliacao {
   id        String   @id @default(cuid())
   codigo    String   @unique
@@ -279,13 +296,15 @@ model Avaliacao {
   criadoEm             DateTime        @default(now())
   atualizadoEm         DateTime        @updatedAt
 
-  pesquisas          PesquisaMercado[]
-  laudos             Laudo[]
-  vistorias           Vistoria[]
-  movimentacoes       MovimentacaoFinanceira[]
+  pesquisas                 PesquisaMercado[]
+  laudos                    Laudo[]
+  vistorias                 Vistoria[]
+  movimentacoes             MovimentacaoFinanceira[]
   calculoEvolutivo          CalculoEvolutivo?
   calculoInvolutivo         CalculoInvolutivo?
   calculoQuantificacaoCusto CalculoQuantificacaoCusto?
+
+  calculoValorLocativo CalculoValorLocativo?
 
   @@index([clienteId])
   @@index([imovelId])
@@ -297,20 +316,33 @@ model CalculoEvolutivo {
   avaliacaoId String    @unique
   avaliacao   Avaliacao @relation(fields: [avaliacaoId], references: [id], onDelete: Cascade)
 
+  // Pesquisa de mercado utilizada para fundamentar o valor do terreno.
+  pesquisaMercadoId String?
+
+  // Formação do valor do terreno.
+  valorUnitarioTerreno Decimal? @db.Decimal(15, 2)
+  areaTerrenoAdotada   Decimal? @db.Decimal(12, 2)
   valorTerreno         Decimal? @db.Decimal(15, 2)
-  areaConstruida       Decimal? @db.Decimal(12, 2)
+
+  // Formação do valor das benfeitorias.
+  areaConstruida Decimal? @db.Decimal(12, 2)
+
+  justificativaAreaAdotada String?
+
   custoUnitario        Decimal? @db.Decimal(15, 2)
   fatorDepreciacao     Decimal? @db.Decimal(8, 4)
   valorBenfeitorias    Decimal? @db.Decimal(15, 2)
   fatorComercializacao Decimal? @db.Decimal(8, 4)
   valorCalculado       Decimal? @db.Decimal(15, 2)
   valorAdotado         Decimal? @db.Decimal(15, 2)
-  observacoes          String?
+
+  observacoes String?
 
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
 
   @@index([avaliacaoId])
+  @@index([pesquisaMercadoId])
 }
 
 model CalculoInvolutivo {
@@ -348,9 +380,12 @@ model CalculoQuantificacaoCusto {
   avaliacaoId String    @unique
   avaliacao   Avaliacao @relation(fields: [avaliacaoId], references: [id], onDelete: Cascade)
 
-  areaConstruida   Decimal? @db.Decimal(12, 2)
-  custoUnitario    Decimal? @db.Decimal(15, 2)
-  custoReproducao  Decimal? @db.Decimal(15, 2)
+  areaConstruida Decimal? @db.Decimal(12, 2)
+
+  justificativaAreaAdotada String?
+
+  custoUnitario   Decimal? @db.Decimal(15, 2)
+  custoReproducao Decimal? @db.Decimal(15, 2)
 
   fatorDepreciacao Decimal? @db.Decimal(8, 4)
 
@@ -366,11 +401,35 @@ model CalculoQuantificacaoCusto {
   @@index([avaliacaoId])
 }
 
+model CalculoValorLocativo {
+  id          String    @id @default(cuid())
+  avaliacaoId String    @unique
+  avaliacao   Avaliacao @relation(fields: [avaliacaoId], references: [id], onDelete: Cascade)
+
+  // Pesquisa de mercado de locação utilizada como referência.
+  pesquisaMercadoId String?
+
+  // Formação do valor locativo mensal.
+  areaAdotada             Decimal? @db.Decimal(12, 2)
+  valorUnitarioReferencia Decimal? @db.Decimal(15, 2)
+  valorLocativoCalculado  Decimal? @db.Decimal(15, 2)
+  valorAdotado            Decimal? @db.Decimal(15, 2)
+
+  justificativaAreaAdotada String?
+  observacoes              String?
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@index([avaliacaoId])
+  @@index([pesquisaMercadoId])
+}
+
 model Vistoria {
-  id          String @id @default(cuid())
-  codigo      String @unique
-  imovelId    String
-  imovel      Imovel @relation(fields: [imovelId], references: [id], onDelete: Cascade)
+  id       String @id @default(cuid())
+  codigo   String @unique
+  imovelId String
+  imovel   Imovel @relation(fields: [imovelId], references: [id], onDelete: Cascade)
 
   avaliacaoId String?
   avaliacao   Avaliacao? @relation(fields: [avaliacaoId], references: [id], onDelete: SetNull)
@@ -450,7 +509,7 @@ model AmostraMercado {
   valorMetroQuadrado Decimal? @db.Decimal(15, 2)
   fatorOferta        Decimal? @db.Decimal(8, 4)
   valorHomogeneizado Decimal? @db.Decimal(15, 2)
-  link               String?
+  link                String?
   telefoneContato    String?
   observacoes        String?
   criadoEm           DateTime @default(now())

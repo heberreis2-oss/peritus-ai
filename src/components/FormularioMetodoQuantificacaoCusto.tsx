@@ -20,11 +20,19 @@ export type CalculoQuantificacaoCustoInitialData = {
   valorAdotado: string;
   fonteCusto: string;
   observacoes: string;
+  justificativaAreaAdotada: string;
 };
 
 type FormularioMetodoQuantificacaoCustoProps = {
   avaliacaoId: string;
   initialData?: CalculoQuantificacaoCustoInitialData;
+
+  /**
+   * Área construída cadastrada no imóvel.
+   * O formulário usa este valor como ponto de partida
+   * quando ainda não existe cálculo salvo.
+   */
+  areaConstruidaCadastrada?: string;
 };
 
 type CamposQuantificacaoCusto = {
@@ -34,6 +42,7 @@ type CamposQuantificacaoCusto = {
   valorAdotado: string;
   fonteCusto: string;
   observacoes: string;
+  justificativaAreaAdotada: string;
 };
 
 const estadoInicialAction: MetodoQuantificacaoCustoActionState =
@@ -49,6 +58,7 @@ const camposIniciais: CamposQuantificacaoCusto = {
   valorAdotado: "",
   fonteCusto: "",
   observacoes: "",
+  justificativaAreaAdotada: "",
 };
 
 function converterNumero(
@@ -137,11 +147,22 @@ function formatarNumero(
 export default function FormularioMetodoQuantificacaoCusto({
   avaliacaoId,
   initialData,
+  areaConstruidaCadastrada = "",
 }: FormularioMetodoQuantificacaoCustoProps) {
   const [campos, setCampos] =
-    useState<CamposQuantificacaoCusto>(
-      initialData ?? camposIniciais,
-    );
+    useState<CamposQuantificacaoCusto>(() => ({
+      ...camposIniciais,
+      ...(initialData ?? {}),
+
+      areaConstruida:
+        initialData?.areaConstruida ||
+        areaConstruidaCadastrada ||
+        "",
+
+      justificativaAreaAdotada:
+        initialData?.justificativaAreaAdotada ??
+        "",
+    }));
 
   const action =
     salvarMetodoQuantificacaoCusto.bind(
@@ -157,6 +178,32 @@ export default function FormularioMetodoQuantificacaoCusto({
     action,
     estadoInicialAction,
   );
+
+  const areaCadastradaNumero =
+    converterNumero(
+      areaConstruidaCadastrada,
+    );
+
+  const areaAdotadaNumero =
+    converterNumero(
+      campos.areaConstruida,
+    );
+
+  const areaFoiAlterada =
+    areaCadastradaNumero !== null &&
+    areaAdotadaNumero !== null &&
+    Math.abs(
+      areaCadastradaNumero -
+        areaAdotadaNumero,
+    ) > 0.0001;
+
+  const justificativaAreaObrigatoria =
+    areaFoiAlterada;
+
+  const formularioPodeSerSalvo =
+    !justificativaAreaObrigatoria ||
+    campos.justificativaAreaAdotada
+      .trim().length > 0;
 
   const previa = useMemo(() => {
     const areaConstruida =
@@ -263,8 +310,36 @@ export default function FormularioMetodoQuantificacaoCusto({
         ) : null}
 
         <div className="grid gap-5 sm:grid-cols-2">
+          <div className="sm:col-span-2 rounded-xl border border-blue-200 bg-blue-50 p-4">
+            <p className="text-xs font-bold uppercase tracking-wide text-blue-700">
+              Dado herdado do imóvel
+            </p>
+
+            <div className="mt-2 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-sm text-blue-900">
+                  Área construída cadastrada
+                </p>
+
+                <p className="mt-1 text-xl font-bold text-blue-950">
+                  {areaCadastradaNumero !== null
+                    ? `${formatarNumero(
+                        areaCadastradaNumero,
+                      )} m²`
+                    : "Não informada no cadastro do imóvel"}
+                </p>
+              </div>
+
+              {areaCadastradaNumero !== null ? (
+                <p className="text-xs text-blue-800">
+                  Este valor é usado automaticamente como base do cálculo.
+                </p>
+              ) : null}
+            </div>
+          </div>
+
           <FormField
-            label="Área construída (m²)"
+            label="Área adotada no cálculo (m²)"
             htmlFor="areaConstruida"
             required
           >
@@ -283,7 +358,52 @@ export default function FormularioMetodoQuantificacaoCusto({
               placeholder="Ex.: 180,00"
               required
             />
+
+            <p className="mt-2 text-xs leading-5 text-slate-500">
+              O PERITUS preenche este campo com a área construída cadastrada no imóvel.
+              Altere somente quando houver justificativa técnica.
+            </p>
           </FormField>
+
+          {areaFoiAlterada ? (
+            <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <p className="text-sm font-semibold text-amber-950">
+                A área adotada é diferente da área cadastrada no imóvel.
+              </p>
+
+              <p className="mt-1 text-xs leading-5 text-amber-800">
+                Cadastros: {formatarNumero(
+                  areaCadastradaNumero,
+                )} m² · Área adotada: {formatarNumero(
+                  areaAdotadaNumero,
+                )} m². Informe a justificativa técnica para manter a divergência.
+              </p>
+
+              <div className="mt-4">
+                <FormField
+                  label="Justificativa da área adotada"
+                  htmlFor="justificativaAreaAdotada"
+                  required
+                >
+                  <TextArea
+                    id="justificativaAreaAdotada"
+                    name="justificativaAreaAdotada"
+                    value={
+                      campos.justificativaAreaAdotada
+                    }
+                    onChange={(valor) =>
+                      atualizarCampo(
+                        "justificativaAreaAdotada",
+                        valor,
+                      )
+                    }
+                    rows={3}
+                    placeholder="Ex.: foi considerada somente a área efetivamente vistoriada e mensurada para as benfeitorias avaliadas."
+                  />
+                </FormField>
+              </div>
+            </div>
+          ) : null}
 
           <FormField
             label="Custo unitário de reprodução (R$/m²)"
@@ -411,7 +531,11 @@ export default function FormularioMetodoQuantificacaoCusto({
                 reprodução por metro
                 quadrado adotado na
                 avaliação e registre sua
-                fonte.
+                fonte. A área utilizada no
+                cálculo é herdada do cadastro
+                do imóvel e só deve ser
+                alterada com justificativa
+                técnica.
               </p>
             </div>
 
@@ -525,10 +649,19 @@ export default function FormularioMetodoQuantificacaoCusto({
         </details>
       </section>
 
-      <div className="flex justify-end">
+      <div className="flex flex-col items-end gap-2">
+        {!formularioPodeSerSalvo ? (
+          <p className="text-sm font-medium text-amber-700">
+            Informe a justificativa técnica para a área adotada antes de salvar.
+          </p>
+        ) : null}
+
         <button
           type="submit"
-          disabled={pendente}
+          disabled={
+            pendente ||
+            !formularioPodeSerSalvo
+          }
           className="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {pendente

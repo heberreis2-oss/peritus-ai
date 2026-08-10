@@ -17,7 +17,6 @@ import { QuadroValorMercado } from "@/components/laudo/QuadroValorMercado";
 import { RegistroFotografico } from "@/components/laudo/RegistroFotografico";
 import { SecaoLaudo } from "@/components/laudo/SecaoLaudo";
 import { SeloCofeciCreci } from "@/components/laudo/SeloCofeciCreci";
-import { SumarioLaudo } from "@/components/laudo/SumarioLaudo";
 import { concluirAvaliacao } from "@/lib/calculos/conclusaoAvaliacao";
 import { prisma } from "@/lib/prisma";
 
@@ -132,6 +131,33 @@ function formatarEnum(
     );
 }
 
+function formatarFinalidade(
+  valor: string | null | undefined,
+) {
+  if (!valor) {
+    return "Não informada";
+  }
+
+  const normalizado = valor
+    .trim()
+    .toUpperCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  const rotulos: Record<string, string> = {
+    COMPRA_VENDA: "Compra e venda",
+    LOCACAO: "Locação",
+    FINANCIAMENTO: "Financiamento",
+    GARANTIA: "Garantia",
+    JUDICIAL: "Judicial",
+    INVENTARIO: "Inventário",
+    DESAPROPRIACAO: "Desapropriação",
+    OUTRA: "Outra",
+  };
+
+  return rotulos[normalizado] ?? formatarEnum(valor);
+}
+
 function formatarArea(
   valor: number | null | undefined,
 ) {
@@ -157,6 +183,19 @@ function formatarValorUnitario(
   }
 
   return `${formatarMoeda(valor)}/m²`;
+}
+
+function formatarValorUnitarioLocativo(
+  valor: number | null | undefined,
+) {
+  if (
+    valor === null ||
+    valor === undefined
+  ) {
+    return "Não calculado";
+  }
+
+  return `${formatarMoeda(valor)}/m²/mês`;
 }
 
 function gerarConclusaoAlternativa({
@@ -441,8 +480,22 @@ export default async function LaudoPage({
             },
           },
 
+          calculoValorLocativo: {
+            select: {
+              pesquisaMercadoId: true,
+              areaAdotada: true,
+              valorUnitarioReferencia: true,
+              valorLocativoCalculado: true,
+              valorAdotado: true,
+              justificativaAreaAdotada: true,
+              observacoes: true,
+            },
+          },
+
           calculoEvolutivo: {
             select: {
+              valorUnitarioTerreno: true,
+              areaTerrenoAdotada: true,
               valorTerreno: true,
               areaConstruida: true,
               custoUnitario: true,
@@ -467,6 +520,20 @@ export default async function LaudoPage({
               lucroEmpreendedor: true,
               valorCalculado: true,
               valorAdotado: true,
+              observacoes: true,
+            },
+          },
+
+          calculoQuantificacaoCusto: {
+            select: {
+              areaConstruida: true,
+              justificativaAreaAdotada: true,
+              custoUnitario: true,
+              custoReproducao: true,
+              fatorDepreciacao: true,
+              valorCalculado: true,
+              valorAdotado: true,
+              fonteCusto: true,
               observacoes: true,
             },
           },
@@ -529,6 +596,30 @@ export default async function LaudoPage({
             "Área avalianda",
         };
 
+  const finalidadeNormalizada =
+    (avaliacao.finalidade ?? "")
+      .trim()
+      .toUpperCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+
+  const ehLocacao =
+    finalidadeNormalizada === "LOCACAO";
+
+  const tipoImovelNormalizado =
+    (avaliacao.imovel?.tipo ?? "")
+      .trim()
+      .toUpperCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+
+  const ehUnidadeAutonoma =
+    [
+      "APARTAMENTO",
+      "SALA_COMERCIAL",
+      "LOJA",
+    ].includes(tipoImovelNormalizado);
+
   const metodoNormalizado =
     normalizarMetodo(
       avaliacao.metodoAvaliacao,
@@ -543,6 +634,47 @@ export default async function LaudoPage({
     metodoNormalizado.includes(
       "INVOLUTIVO",
     );
+
+  const metodoQuantificacaoCusto =
+    metodoNormalizado.includes(
+      "QUANTIFICACAO",
+    ) ||
+    metodoNormalizado.includes(
+      "CUSTO",
+    );
+
+  const pesquisaLocacao =
+    ehLocacao &&
+    avaliacao.calculoValorLocativo
+      ?.pesquisaMercadoId
+      ? await prisma.pesquisaMercado.findFirst({
+          where: {
+            id:
+              avaliacao.calculoValorLocativo
+                .pesquisaMercadoId,
+            avaliacaoId:
+              avaliacao.id,
+          },
+
+          select: {
+            id: true,
+            codigo: true,
+            titulo: true,
+            finalidade: true,
+            tipologia: true,
+            cidade: true,
+            estado: true,
+            bairroRegiao: true,
+            status: true,
+
+            _count: {
+              select: {
+                amostras: true,
+              },
+            },
+          },
+        })
+      : null;
 
   const pesquisaInvolutivo =
     metodoInvolutivo &&
@@ -577,8 +709,10 @@ export default async function LaudoPage({
       : null;
 
   const resultado =
+    !ehLocacao &&
     !metodoEvolutivo &&
     !metodoInvolutivo &&
+    !metodoQuantificacaoCusto &&
     pesquisa &&
     avaliacao.imovel
       ? concluirAvaliacao({
@@ -598,10 +732,20 @@ export default async function LaudoPage({
       : null;
 
   const metodologia =
-    obterMetodologia(
-      avaliacao.metodoAvaliacao,
-      resultado !== null,
-    );
+    ehLocacao
+      ? {
+          nome:
+            avaliacao.metodoAvaliacao?.trim() ||
+            "Método Comparativo Direto de Dados de Mercado",
+          paragrafos: [
+            "Para a determinação do valor locativo mensal foi adotado o Método Comparativo Direto de Dados de Mercado, com base em elementos de imóveis comparáveis ofertados ou negociados para locação.",
+            "A análise considerou a tipologia, a localização, a área efetivamente adotada, as características do imóvel avaliando e o valor unitário locativo obtido da pesquisa de mercado na data de referência.",
+          ],
+        }
+      : obterMetodologia(
+          avaliacao.metodoAvaliacao,
+          resultado !== null,
+        );
 
   const endereco =
     avaliacao.imovel
@@ -618,6 +762,34 @@ export default async function LaudoPage({
   const longitudeImovel =
     converterNumero(
       avaliacao.imovel?.longitude,
+    );
+
+  const areaLocativaAdotada =
+    converterNumero(
+      avaliacao.calculoValorLocativo
+        ?.areaAdotada,
+    );
+
+  const valorUnitarioLocativo =
+    converterNumero(
+      avaliacao.calculoValorLocativo
+        ?.valorUnitarioReferencia,
+    );
+
+  const valorLocativoCalculado =
+    converterNumero(
+      avaliacao.calculoValorLocativo
+        ?.valorLocativoCalculado,
+    );
+
+  const valorLocativoAdotado =
+    converterNumero(
+      avaliacao.calculoValorLocativo
+        ?.valorAdotado,
+    ) ??
+    valorLocativoCalculado ??
+    converterNumero(
+      avaliacao.valorAvaliado,
     );
 
   const valorFinalEvolutivo =
@@ -640,9 +812,59 @@ export default async function LaudoPage({
         ?.valorCalculado,
     );
 
+  const areaQuantificacaoCusto =
+    converterNumero(
+      avaliacao.calculoQuantificacaoCusto
+        ?.areaConstruida,
+    );
+
+  const areaConstruidaCadastrada =
+    converterNumero(
+      avaliacao.imovel?.areaConstruida,
+    );
+
+  const existeDivergenciaAreaQuantificacao =
+    metodoQuantificacaoCusto &&
+    areaConstruidaCadastrada !== null &&
+    areaQuantificacaoCusto !== null &&
+    Math.abs(
+      areaConstruidaCadastrada -
+        areaQuantificacaoCusto,
+    ) > 0.0001;
+
+  const valorFinalQuantificacaoCusto =
+    converterNumero(
+      avaliacao.calculoQuantificacaoCusto
+        ?.valorAdotado,
+    ) ??
+    converterNumero(
+      avaliacao.calculoQuantificacaoCusto
+        ?.valorCalculado,
+    );
+
+  const areaTecnica =
+    ehLocacao &&
+    areaLocativaAdotada !== null &&
+    areaLocativaAdotada > 0
+      ? {
+          valor: areaLocativaAdotada,
+          descricao: "Área adotada",
+        }
+      : metodoQuantificacaoCusto &&
+          areaQuantificacaoCusto !== null &&
+          areaQuantificacaoCusto > 0
+        ? {
+            valor: areaQuantificacaoCusto,
+            descricao:
+              "Área construída adotada no cálculo",
+          }
+        : area;
+
   const valorFinal =
-    metodoEvolutivo
-      ? valorFinalEvolutivo ??
+    ehLocacao
+      ? valorLocativoAdotado
+      : metodoEvolutivo
+        ? valorFinalEvolutivo ??
         converterNumero(
           avaliacao.valorAvaliado,
         )
@@ -651,24 +873,42 @@ export default async function LaudoPage({
           converterNumero(
             avaliacao.valorAvaliado,
           )
-        : resultado?.valorFinal ??
-          converterNumero(
-            avaliacao.valorAvaliado,
-          );
+        : metodoQuantificacaoCusto
+          ? valorFinalQuantificacaoCusto ??
+            converterNumero(
+              avaliacao.valorAvaliado,
+            )
+          : resultado?.valorFinal ??
+            converterNumero(
+              avaliacao.valorAvaliado,
+            );
 
   const valorUnitario =
-    metodoEvolutivo ||
-    metodoInvolutivo
-      ? null
-      : resultado
+    ehLocacao
+      ? valorUnitarioLocativo
+      : metodoEvolutivo ||
+          metodoInvolutivo ||
+          metodoQuantificacaoCusto
+        ? null
+        : resultado
           ?.valorUnitarioAdotado ??
         converterNumero(
           avaliacao.valorMetroQuadrado,
         );
 
   const conclusaoLaudo =
-    metodoEvolutivo
+    ehLocacao
       ? valorFinal !== null
+        ? `Considerando a pesquisa de mercado para locação, a área adotada de ${formatarArea(
+            areaLocativaAdotada,
+          )} e o valor unitário locativo de referência de ${formatarValorUnitarioLocativo(
+            valorUnitarioLocativo,
+          )}, conclui-se que o valor locativo mensal adotado para o imóvel avaliando, na data de referência, corresponde a ${formatarMoeda(
+            valorFinal,
+          )}.`
+        : null
+      : metodoEvolutivo
+        ? valorFinal !== null
         ? `Considerando a composição do valor total do terreno com o valor depreciado das benfeitorias e a aplicação do fator de comercialização adotado, conclui-se que o valor de mercado do imóvel avaliando, na data de referência, corresponde a ${formatarMoeda(
             valorFinal,
           )}.`
@@ -679,14 +919,30 @@ export default async function LaudoPage({
               valorFinal,
             )}.`
           : null
-        : resultado
-            ?.conclusaoTextual
-            ?.trim() ||
-          gerarConclusaoAlternativa({
-            valorFinal,
-            valorUnitario,
-            areaAvalianda: area.valor,
-          });
+        : metodoQuantificacaoCusto
+          ? valorFinal !== null
+            ? existeDivergenciaAreaQuantificacao &&
+              avaliacao.calculoQuantificacaoCusto
+                ?.justificativaAreaAdotada
+              ? `Considerando a área construída adotada de ${formatarArea(
+                  areaQuantificacaoCusto,
+                )}, distinta da área construída cadastrada de ${formatarArea(
+                  areaConstruidaCadastrada,
+                )} pelos motivos técnicos registrados na avaliação, bem como o custo unitário de reprodução, o custo de reprodução das benfeitorias e o fator de depreciação aplicado, conclui-se que o valor adotado pelo Método da Quantificação do Custo, na data de referência, corresponde a ${formatarMoeda(
+                  valorFinal,
+                )}.`
+              : `Considerando a área construída adotada, o custo unitário de reprodução, o custo de reprodução das benfeitorias e o fator de depreciação aplicado, conclui-se que o valor adotado pelo Método da Quantificação do Custo, na data de referência, corresponde a ${formatarMoeda(
+                  valorFinal,
+                )}.`
+            : null
+          : resultado
+              ?.conclusaoTextual
+              ?.trim() ||
+            gerarConclusaoAlternativa({
+              valorFinal,
+              valorUnitario,
+              areaAvalianda: area.valor,
+            });
 
   const vistoriaPrincipal =
     avaliacao.vistorias[0] ?? null;
@@ -706,6 +962,9 @@ export default async function LaudoPage({
 
   const pendencias: string[] = [];
 
+  const imovelEhTerreno =
+    avaliacao.imovel?.tipo === "TERRENO";
+
   if (!vistoriaPrincipal) {
     pendencias.push(
       "Vistoria não vinculada à avaliação.",
@@ -718,13 +977,55 @@ export default async function LaudoPage({
     );
   }
 
-  if (fotosVistoria.length === 0) {
+  if (
+    !imovelEhTerreno &&
+    fotosVistoria.length === 0
+  ) {
     pendencias.push(
       "Nenhuma fotografia foi cadastrada na vistoria.",
     );
   }
 
-  if (metodoEvolutivo) {
+  if (ehLocacao) {
+    if (!avaliacao.calculoValorLocativo) {
+      pendencias.push(
+        "Cálculo do valor locativo ainda não preenchido.",
+      );
+    } else {
+      if (!pesquisaLocacao) {
+        pendencias.push(
+          "Pesquisa de mercado de locação não localizada.",
+        );
+      }
+
+      if (
+        areaLocativaAdotada === null ||
+        areaLocativaAdotada <= 0
+      ) {
+        pendencias.push(
+          "Área adotada para o valor locativo não informada.",
+        );
+      }
+
+      if (
+        valorUnitarioLocativo === null ||
+        valorUnitarioLocativo <= 0
+      ) {
+        pendencias.push(
+          "Valor unitário locativo de referência não informado.",
+        );
+      }
+
+      if (
+        valorLocativoAdotado === null ||
+        valorLocativoAdotado <= 0
+      ) {
+        pendencias.push(
+          "Valor locativo mensal ainda não calculado.",
+        );
+      }
+    }
+  } else if (metodoEvolutivo) {
     if (!avaliacao.calculoEvolutivo) {
       pendencias.push(
         "Cálculo do Método Evolutivo ainda não preenchido.",
@@ -789,6 +1090,68 @@ export default async function LaudoPage({
         );
       }
     }
+  } else if (
+    metodoQuantificacaoCusto
+  ) {
+    if (
+      !avaliacao.calculoQuantificacaoCusto
+    ) {
+      pendencias.push(
+        "Cálculo do Método da Quantificação do Custo ainda não preenchido.",
+      );
+    } else {
+      if (
+        areaQuantificacaoCusto ===
+          null ||
+        areaQuantificacaoCusto <= 0
+      ) {
+        pendencias.push(
+          "Área construída da Quantificação do Custo não informada.",
+        );
+      }
+
+      if (
+        converterNumero(
+          avaliacao.calculoQuantificacaoCusto
+            .custoUnitario,
+        ) === null
+      ) {
+        pendencias.push(
+          "Custo unitário da Quantificação do Custo não informado.",
+        );
+      }
+
+      if (
+        converterNumero(
+          avaliacao.calculoQuantificacaoCusto
+            .custoReproducao,
+        ) === null
+      ) {
+        pendencias.push(
+          "Custo de reprodução ainda não calculado.",
+        );
+      }
+
+      if (
+        converterNumero(
+          avaliacao.calculoQuantificacaoCusto
+            .fatorDepreciacao,
+        ) === null
+      ) {
+        pendencias.push(
+          "Fator de depreciação não informado.",
+        );
+      }
+
+      if (
+        valorFinalQuantificacaoCusto ===
+        null
+      ) {
+        pendencias.push(
+          "Valor da Quantificação do Custo ainda não calculado.",
+        );
+      }
+    }
   } else {
     if (!pesquisa) {
       pendencias.push(
@@ -811,7 +1174,9 @@ export default async function LaudoPage({
 
   if (valorFinal === null) {
     pendencias.push(
-      "Valor de mercado ainda não calculado.",
+      ehLocacao
+        ? "Valor locativo mensal ainda não calculado."
+        : "Valor de mercado ainda não calculado.",
     );
   }
 
@@ -833,6 +1198,305 @@ export default async function LaudoPage({
 
   const laudoEmRascunho =
     pendencias.length > 0;
+
+  /*
+   * Componentes de método são Client Components.
+   * Objetos Decimal do Prisma não podem atravessar
+   * diretamente a fronteira Server -> Client.
+   * Por isso os cálculos são convertidos para
+   * objetos simples contendo apenas number/string/null.
+   */
+  const calculoEvolutivoSerializado =
+    avaliacao.calculoEvolutivo
+      ? {
+          areaTerrenoAdotada:
+            converterNumero(
+              avaliacao.calculoEvolutivo
+                .areaTerrenoAdotada,
+            ),
+
+          valorUnitarioTerreno:
+            converterNumero(
+              avaliacao.calculoEvolutivo
+                .valorUnitarioTerreno,
+            ),
+
+          valorTerreno:
+            converterNumero(
+              avaliacao.calculoEvolutivo
+                .valorTerreno,
+            ),
+
+          areaConstruida:
+            converterNumero(
+              avaliacao.calculoEvolutivo
+                .areaConstruida,
+            ),
+
+          custoUnitario:
+            converterNumero(
+              avaliacao.calculoEvolutivo
+                .custoUnitario,
+            ),
+
+          fatorDepreciacao:
+            converterNumero(
+              avaliacao.calculoEvolutivo
+                .fatorDepreciacao,
+            ),
+
+          valorBenfeitorias:
+            converterNumero(
+              avaliacao.calculoEvolutivo
+                .valorBenfeitorias,
+            ),
+
+          fatorComercializacao:
+            converterNumero(
+              avaliacao.calculoEvolutivo
+                .fatorComercializacao,
+            ),
+
+          valorCalculado:
+            converterNumero(
+              avaliacao.calculoEvolutivo
+                .valorCalculado,
+            ),
+
+          valorAdotado:
+            converterNumero(
+              avaliacao.calculoEvolutivo
+                .valorAdotado,
+            ),
+
+          observacoes:
+            avaliacao.calculoEvolutivo
+              .observacoes,
+        }
+      : null;
+
+  const calculoInvolutivoSerializado =
+    avaliacao.calculoInvolutivo
+      ? {
+          pesquisaMercadoId:
+            avaliacao.calculoInvolutivo
+              .pesquisaMercadoId,
+
+          areaComercializavel:
+            converterNumero(
+              avaliacao.calculoInvolutivo
+                .areaComercializavel,
+            ),
+
+          valorUnitarioReferencia:
+            converterNumero(
+              avaliacao.calculoInvolutivo
+                .valorUnitarioReferencia,
+            ),
+
+          receitaGeralVendas:
+            converterNumero(
+              avaliacao.calculoInvolutivo
+                .receitaGeralVendas,
+            ),
+
+          custosUrbanizacao:
+            converterNumero(
+              avaliacao.calculoInvolutivo
+                .custosUrbanizacao,
+            ),
+
+          custosConstrucao:
+            converterNumero(
+              avaliacao.calculoInvolutivo
+                .custosConstrucao,
+            ),
+
+          despesasAdicionais:
+            converterNumero(
+              avaliacao.calculoInvolutivo
+                .despesasAdicionais,
+            ),
+
+          lucroEmpreendedor:
+            converterNumero(
+              avaliacao.calculoInvolutivo
+                .lucroEmpreendedor,
+            ),
+
+          valorCalculado:
+            converterNumero(
+              avaliacao.calculoInvolutivo
+                .valorCalculado,
+            ),
+
+          valorAdotado:
+            converterNumero(
+              avaliacao.calculoInvolutivo
+                .valorAdotado,
+            ),
+
+          observacoes:
+            avaliacao.calculoInvolutivo
+              .observacoes,
+        }
+      : null;
+
+  const calculoQuantificacaoCustoSerializado =
+    avaliacao.calculoQuantificacaoCusto
+      ? {
+          areaConstruida:
+            converterNumero(
+              avaliacao.calculoQuantificacaoCusto
+                .areaConstruida,
+            ),
+
+          justificativaAreaAdotada:
+            avaliacao.calculoQuantificacaoCusto
+              .justificativaAreaAdotada,
+
+          custoUnitario:
+            converterNumero(
+              avaliacao.calculoQuantificacaoCusto
+                .custoUnitario,
+            ),
+
+          custoReproducao:
+            converterNumero(
+              avaliacao.calculoQuantificacaoCusto
+                .custoReproducao,
+            ),
+
+          fatorDepreciacao:
+            converterNumero(
+              avaliacao.calculoQuantificacaoCusto
+                .fatorDepreciacao,
+            ),
+
+          valorCalculado:
+            converterNumero(
+              avaliacao.calculoQuantificacaoCusto
+                .valorCalculado,
+            ),
+
+          valorAdotado:
+            converterNumero(
+              avaliacao.calculoQuantificacaoCusto
+                .valorAdotado,
+            ),
+
+          fonteCusto:
+            avaliacao.calculoQuantificacaoCusto
+              .fonteCusto,
+
+          observacoes:
+            avaliacao.calculoQuantificacaoCusto
+              .observacoes,
+        }
+      : null;
+
+  const itensSumario =
+    ehLocacao
+      ? [
+          ["1", "Identificação da avaliação"],
+          ["2", "Identificação do solicitante"],
+          ["3", "Identificação do imóvel avaliando"],
+          ["4", "Objetivo e finalidade"],
+          ["5", "Metodologia"],
+          ["6", "Pesquisa de mercado para locação"],
+          ["7", "Memória de cálculo do valor locativo"],
+          ["8", "Conclusão"],
+          ["9", "Registro fotográfico"],
+          ["10", "Responsabilidade técnica"],
+        ]
+      : metodoQuantificacaoCusto
+        ? [
+          ["1", "Identificação da avaliação"],
+          ["2", "Identificação do solicitante"],
+          ["3", "Identificação do imóvel avaliando"],
+          ["4", "Objetivo e finalidade"],
+          ["5", "Metodologia"],
+          [
+            "6",
+            "Memória de cálculo da Quantificação do Custo",
+          ],
+          [
+            "7",
+            "Determinação do valor pela Quantificação do Custo",
+          ],
+          ["8", "Conclusão"],
+          ["9", "Registro fotográfico"],
+          ["10", "Responsabilidade técnica"],
+        ]
+      : metodoEvolutivo
+        ? [
+            ["1", "Identificação da avaliação"],
+            ["2", "Identificação do solicitante"],
+            ["3", "Identificação do imóvel avaliando"],
+            ["4", "Objetivo e finalidade"],
+            ["5", "Metodologia"],
+            [
+              "6",
+              "Memória de cálculo do Método Evolutivo",
+            ],
+            [
+              "7",
+              "Determinação do valor pelo Método Evolutivo",
+            ],
+            ["8", "Conclusão"],
+            ["9", "Registro fotográfico"],
+            ["10", "Responsabilidade técnica"],
+          ]
+        : metodoInvolutivo
+          ? [
+              ["1", "Identificação da avaliação"],
+              ["2", "Identificação do solicitante"],
+              ["3", "Identificação do imóvel avaliando"],
+              ["4", "Objetivo e finalidade"],
+              ["5", "Metodologia"],
+              [
+                "6",
+                "Pesquisa de mercado e empreendimento hipotético",
+              ],
+              [
+                "7",
+                "Memória de cálculo do Método Involutivo",
+              ],
+              [
+                "8",
+                "Determinação do valor pelo Método Involutivo",
+              ],
+              ["9", "Conclusão"],
+              ["10", "Registro fotográfico"],
+              ["11", "Responsabilidade técnica"],
+            ]
+          : [
+              ["1", "Identificação da avaliação"],
+              ["2", "Identificação do solicitante"],
+              ["3", "Identificação do imóvel avaliando"],
+              ["4", "Objetivo e finalidade"],
+              ["5", "Metodologia"],
+              ["6", "Pesquisa de mercado"],
+              ["7", "Tratamento estatístico"],
+              ["8", "Determinação do valor"],
+              ["9", "Conclusão"],
+              ["10", "Registro fotográfico"],
+              ["11", "Responsabilidade técnica"],
+            ];
+
+  const numeroRegistroFotografico =
+    ehLocacao ||
+    metodoQuantificacaoCusto ||
+    metodoEvolutivo
+      ? "9"
+      : "10";
+
+  const numeroResponsabilidadeTecnica =
+    ehLocacao ||
+    metodoQuantificacaoCusto ||
+    metodoEvolutivo
+      ? "10"
+      : "11";
 
   return (
     <main className="min-h-screen bg-zinc-100 print:bg-white">
@@ -914,20 +1578,143 @@ export default async function LaudoPage({
           />
 
           <div className="mt-14 space-y-12 print:mt-0">
-            <QuadroResumoLaudo
-              codigo={avaliacao.codigo}
-              cliente={avaliacao.cliente?.nome ?? "Não informado"}
-              imovel={avaliacao.imovel?.titulo ?? "Não informado"}
-              finalidade={formatarEnum(avaliacao.finalidade)}
-              metodo={metodologia.nome}
-              area={formatarArea(area.valor)}
-              valor={formatarMoeda(valorFinal)}
-              dataReferencia={formatarData(avaliacao.dataReferencia)}
-            />
+            {ehLocacao ? (
+              <section className="border border-emerald-200 bg-emerald-50 p-6 print:break-inside-avoid">
+                <p className="text-xs font-black uppercase tracking-[0.18em] text-emerald-700">
+                  Resumo da avaliação locativa
+                </p>
 
-<SumarioLaudo
-  metodo={avaliacao.metodoAvaliacao}
-/>
+                <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wide text-zinc-500">
+                      Código
+                    </p>
+                    <p className="mt-1 font-semibold text-zinc-950">
+                      {avaliacao.codigo}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wide text-zinc-500">
+                      Finalidade
+                    </p>
+                    <p className="mt-1 font-semibold text-zinc-950">
+                      {formatarFinalidade(avaliacao.finalidade)}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wide text-zinc-500">
+                      Área adotada
+                    </p>
+                    <p className="mt-1 font-semibold text-zinc-950">
+                      {formatarArea(areaLocativaAdotada)}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wide text-zinc-500">
+                      Valor unitário locativo
+                    </p>
+                    <p className="mt-1 font-semibold text-zinc-950">
+                      {formatarValorUnitarioLocativo(
+                        valorUnitarioLocativo,
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">
+                      Valor locativo mensal
+                    </p>
+                    <p className="mt-1 text-2xl font-black text-emerald-950">
+                      {formatarMoeda(valorFinal)}
+                    </p>
+                  </div>
+                </div>
+              </section>
+            ) : (
+              <QuadroResumoLaudo
+                codigo={avaliacao.codigo}
+                cliente={avaliacao.cliente?.nome ?? "Não informado"}
+                imovel={avaliacao.imovel?.titulo ?? "Não informado"}
+                finalidade={formatarFinalidade(avaliacao.finalidade)}
+                metodo={metodologia.nome}
+                areaTitulo={
+                  metodoEvolutivo
+                    ? "Área do terreno"
+                    : undefined
+                }
+                area={
+                  metodoEvolutivo
+                    ? formatarArea(
+                        converterNumero(
+                          avaliacao.calculoEvolutivo
+                            ?.areaTerrenoAdotada,
+                        ) ??
+                          converterNumero(
+                            avaliacao.imovel
+                              ?.areaTerreno,
+                          ),
+                      )
+                    : formatarArea(
+                        areaTecnica.valor,
+                      )
+                }
+                areaSecundariaTitulo={
+                  metodoEvolutivo
+                    ? "Área construída"
+                    : undefined
+                }
+                areaSecundaria={
+                  metodoEvolutivo
+                    ? formatarArea(
+                        converterNumero(
+                          avaliacao.calculoEvolutivo
+                            ?.areaConstruida,
+                        ) ??
+                          converterNumero(
+                            avaliacao.imovel
+                              ?.areaConstruida,
+                          ),
+                      )
+                    : undefined
+                }
+                valor={formatarMoeda(valorFinal)}
+                dataReferencia={formatarData(avaliacao.dataReferencia)}
+              />
+            )}
+
+            <section className="print:break-inside-avoid">
+              <p className="text-xs font-bold uppercase tracking-[0.24em] text-zinc-500">
+                Organização do documento
+              </p>
+
+              <h2 className="mt-2 text-2xl font-black text-zinc-950">
+                Sumário
+              </h2>
+
+              <div className="mt-7 space-y-3">
+                {itensSumario.map(
+                  ([numero, titulo]) => (
+                    <div
+                      key={`${numero}-${titulo}`}
+                      className="flex items-end gap-3 text-sm text-zinc-700"
+                    >
+                      <span className="w-5 shrink-0 font-bold text-zinc-950">
+                        {numero}
+                      </span>
+
+                      <span className="shrink-0">
+                        {titulo}
+                      </span>
+
+                      <span className="mb-1 h-px flex-1 border-b border-dashed border-zinc-400" />
+                    </div>
+                  ),
+                )}
+              </div>
+            </section>
 
             <SecaoLaudo
               numero="1"
@@ -950,7 +1737,7 @@ export default async function LaudoPage({
 
                 <LinhaLaudo
                   titulo="Finalidade"
-                  valor={formatarEnum(
+                  valor={formatarFinalidade(
                     avaliacao.finalidade,
                   )}
                 />
@@ -1056,61 +1843,183 @@ export default async function LaudoPage({
                   valor={endereco}
                 />
 
-                <LinhaLaudo
-                  titulo="Área do terreno"
-                  valor={formatarArea(
-                    converterNumero(
-                      avaliacao.imovel
-                        ?.areaTerreno,
-                    ),
-                  )}
-                />
+                {ehUnidadeAutonoma ? (
+                  <LinhaLaudo
+                    titulo="Área privativa"
+                    valor={formatarArea(
+                      converterNumero(
+                        avaliacao.imovel
+                          ?.areaPrivativa,
+                      ),
+                    )}
+                  />
+                ) : (
+                  <>
+                    <LinhaLaudo
+                      titulo="Área do terreno"
+                      valor={formatarArea(
+                        converterNumero(
+                          avaliacao.imovel
+                            ?.areaTerreno,
+                        ),
+                      )}
+                    />
 
-                <LinhaLaudo
-                  titulo="Área construída"
-                  valor={formatarArea(
-                    converterNumero(
-                      avaliacao.imovel
-                        ?.areaConstruida,
-                    ),
-                  )}
-                />
+                    <LinhaLaudo
+                      titulo="Área construída"
+                      valor={formatarArea(
+                        converterNumero(
+                          avaliacao.imovel
+                            ?.areaConstruida,
+                        ),
+                      )}
+                    />
 
-                <LinhaLaudo
-                  titulo="Área privativa"
-                  valor={formatarArea(
-                    converterNumero(
-                      avaliacao.imovel
-                        ?.areaPrivativa,
-                    ),
-                  )}
-                />
+                    <LinhaLaudo
+                      titulo="Área privativa"
+                      valor={formatarArea(
+                        converterNumero(
+                          avaliacao.imovel
+                            ?.areaPrivativa,
+                        ),
+                      )}
+                    />
+                  </>
+                )}
 
-                <LinhaLaudo
-                  titulo="Área adotada"
-                  valor={
-                    area.valor > 0
-                      ? `${formatarArea(
-                          area.valor,
-                        )} — ${area.descricao}`
-                      : `Não informada — ${area.descricao}`
-                  }
-                />
+                {metodoEvolutivo ? (
+                  <>
+                    <LinhaLaudo
+                      titulo="Área do terreno adotada"
+                      valor={formatarArea(
+                        converterNumero(
+                          avaliacao.calculoEvolutivo
+                            ?.areaTerrenoAdotada,
+                        ) ??
+                          converterNumero(
+                            avaliacao.imovel
+                              ?.areaTerreno,
+                          ),
+                      )}
+                    />
+
+                    <LinhaLaudo
+                      titulo="Área construída adotada"
+                      valor={formatarArea(
+                        converterNumero(
+                          avaliacao.calculoEvolutivo
+                            ?.areaConstruida,
+                        ) ??
+                          converterNumero(
+                            avaliacao.imovel
+                              ?.areaConstruida,
+                          ),
+                      )}
+                    />
+                  </>
+                ) : metodoInvolutivo ? (
+                  <LinhaLaudo
+                    titulo="Área comercializável adotada"
+                    valor={formatarArea(
+                      converterNumero(
+                        avaliacao.calculoInvolutivo
+                          ?.areaComercializavel,
+                      ),
+                    )}
+                  />
+                ) : ehLocacao ? (
+                  <LinhaLaudo
+                    titulo="Área adotada para locação"
+                    valor={
+                      areaLocativaAdotada !== null &&
+                      areaLocativaAdotada > 0
+                        ? formatarArea(
+                            areaLocativaAdotada,
+                          )
+                        : "Não informada"
+                    }
+                  />
+                ) : metodoQuantificacaoCusto ? (
+                  <LinhaLaudo
+                    titulo="Área construída adotada"
+                    valor={
+                      areaTecnica.valor > 0
+                        ? formatarArea(
+                            areaTecnica.valor,
+                          )
+                        : "Não informada"
+                    }
+                  />
+                ) : (
+                  <LinhaLaudo
+                    titulo="Área avalianda"
+                    valor={
+                      areaTecnica.valor > 0
+                        ? formatarArea(
+                            areaTecnica.valor,
+                          )
+                        : "Não informada"
+                    }
+                  />
+                )}
               </dl>
+
+              {existeDivergenciaAreaQuantificacao &&
+              avaliacao.calculoQuantificacaoCusto
+                ?.justificativaAreaAdotada ? (
+                <div className="mt-6 border border-amber-200 bg-amber-50 p-5 print:break-inside-avoid">
+                  <p className="text-xs font-black uppercase tracking-wide text-amber-800">
+                    Justificativa técnica da área adotada
+                  </p>
+
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-amber-950">
+                    {
+                      avaliacao.calculoQuantificacaoCusto
+                        .justificativaAreaAdotada
+                    }
+                  </p>
+                </div>
+              ) : null}
 
               <MemorialDescritivoLaudo
                 titulo={avaliacao.imovel?.titulo}
                 tipo={avaliacao.imovel?.tipo}
                 endereco={endereco}
-                areaTerreno={converterNumero(
-                  avaliacao.imovel?.areaTerreno,
-                )}
-                areaConstruida={converterNumero(
-                  avaliacao.imovel?.areaConstruida,
-                )}
+                areaTerreno={
+                  ehUnidadeAutonoma
+                    ? null
+                    : converterNumero(
+                        avaliacao.imovel?.areaTerreno,
+                      )
+                }
+                areaConstruida={
+                  ehUnidadeAutonoma
+                    ? null
+                    : converterNumero(
+                        avaliacao.imovel?.areaConstruida,
+                      )
+                }
                 areaPrivativa={converterNumero(
                   avaliacao.imovel?.areaPrivativa,
                 )}
+                areaAdotada={
+                  ehLocacao
+                    ? areaLocativaAdotada
+                    : metodoQuantificacaoCusto
+                      ? areaQuantificacaoCusto
+                      : null
+                }
+                justificativaAreaAdotada={
+                  ehLocacao
+                    ? avaliacao.calculoValorLocativo
+                        ?.justificativaAreaAdotada ??
+                      null
+                    : metodoQuantificacaoCusto
+                      ? avaliacao.calculoQuantificacaoCusto
+                          ?.justificativaAreaAdotada ??
+                        null
+                      : null
+                }
               />
 
               <CaracterizacaoRegiaoLaudo
@@ -1140,23 +2049,16 @@ export default async function LaudoPage({
               titulo="Objetivo e finalidade"
             >
               <p className="text-justify">
-                O presente laudo tem
-                por objetivo determinar
-                o valor de mercado do
-                imóvel avaliando,
-                considerando suas
-                características físicas,
-                sua localização, a data
-                de referência e os
-                elementos disponíveis no
-                mercado imobiliário.
+                {ehLocacao
+                  ? "O presente laudo tem por objetivo determinar o valor locativo mensal do imóvel avaliando, considerando suas características físicas, sua localização, a área adotada, a data de referência e os elementos comparáveis disponíveis no mercado de locação."
+                  : "O presente laudo tem por objetivo determinar o valor de mercado do imóvel avaliando, considerando suas características físicas, sua localização, a data de referência e os elementos disponíveis no mercado imobiliário."}
               </p>
 
               <p className="mt-4 text-justify">
                 A finalidade declarada
                 para esta avaliação é{" "}
                 <strong>
-                  {formatarEnum(
+                  {formatarFinalidade(
                     avaliacao.finalidade,
                   )}
                 </strong>
@@ -1186,31 +2088,191 @@ export default async function LaudoPage({
               <FundamentacaoNormativaLaudo />
             </SecaoLaudo>
 
-            <MetodoLaudo
-              metodo={
-                avaliacao.metodoAvaliacao
-              }
-              pesquisa={pesquisa}
-              resultado={resultado}
-              area={area}
-              valorUnitario={
-                valorUnitario
-              }
-              valorFinal={valorFinal}
-              calculoEvolutivo={
-                avaliacao.calculoEvolutivo
-              }
-              calculoInvolutivo={
-                avaliacao.calculoInvolutivo
-              }
-              pesquisaInvolutivo={
-                pesquisaInvolutivo
-              }
-            />
+            {ehLocacao ? (
+              <>
+                <SecaoLaudo
+                  numero="6"
+                  titulo="Pesquisa de mercado para locação"
+                >
+                  {pesquisaLocacao ? (
+                    <dl>
+                      <LinhaLaudo
+                        titulo="Pesquisa"
+                        valor={`${pesquisaLocacao.codigo} — ${pesquisaLocacao.titulo}`}
+                      />
+
+                      <LinhaLaudo
+                        titulo="Tipologia pesquisada"
+                        valor={formatarEnum(
+                          pesquisaLocacao.tipologia,
+                        )}
+                      />
+
+                      <LinhaLaudo
+                        titulo="Região"
+                        valor={
+                          [
+                            pesquisaLocacao.bairroRegiao,
+                            pesquisaLocacao.cidade,
+                            pesquisaLocacao.estado,
+                          ]
+                            .filter(Boolean)
+                            .join(" — ") ||
+                          "Não informada"
+                        }
+                      />
+
+                      <LinhaLaudo
+                        titulo="Elementos cadastrados"
+                        valor={
+                          pesquisaLocacao
+                            ._count.amostras
+                        }
+                      />
+
+                      <LinhaLaudo
+                        titulo="Status"
+                        valor={
+                          pesquisaLocacao.status ===
+                          "CONCLUIDA"
+                            ? "Concluída"
+                            : formatarEnum(
+                                pesquisaLocacao.status,
+                              )
+                        }
+                      />
+                    </dl>
+                  ) : (
+                    <p className="text-sm text-zinc-600">
+                      Pesquisa de mercado de locação não localizada.
+                    </p>
+                  )}
+                </SecaoLaudo>
+
+                <SecaoLaudo
+                  numero="7"
+                  titulo="Memória de cálculo do valor locativo"
+                >
+                  <dl>
+                    <LinhaLaudo
+                      titulo="Área adotada"
+                      valor={formatarArea(
+                        areaLocativaAdotada,
+                      )}
+                    />
+
+                    <LinhaLaudo
+                      titulo="Valor unitário locativo de referência"
+                      valor={formatarValorUnitarioLocativo(
+                        valorUnitarioLocativo,
+                      )}
+                    />
+
+                    <LinhaLaudo
+                      titulo="Valor locativo mensal calculado"
+                      valor={formatarMoeda(
+                        valorLocativoCalculado,
+                      )}
+                    />
+
+                    <LinhaLaudo
+                      titulo="Valor locativo mensal adotado"
+                      valor={formatarMoeda(
+                        valorLocativoAdotado,
+                      )}
+                    />
+                  </dl>
+
+                  {areaLocativaAdotada !== null &&
+                  valorUnitarioLocativo !== null ? (
+                    <div className="mt-6 border border-blue-200 bg-blue-50 p-5 print:break-inside-avoid">
+                      <p className="text-xs font-black uppercase tracking-wide text-blue-800">
+                        Memória
+                      </p>
+
+                      <p className="mt-2 text-sm leading-6 text-blue-950">
+                        {formatarArea(
+                          areaLocativaAdotada,
+                        )}{" "}
+                        ×{" "}
+                        {formatarValorUnitarioLocativo(
+                          valorUnitarioLocativo,
+                        )}{" "}
+                        ={" "}
+                        <strong>
+                          {formatarMoeda(
+                            valorLocativoCalculado,
+                          )}
+                        </strong>
+                      </p>
+                    </div>
+                  ) : null}
+
+                  {avaliacao.calculoValorLocativo
+                    ?.justificativaAreaAdotada ? (
+                    <div className="mt-6 border border-amber-200 bg-amber-50 p-5 print:break-inside-avoid">
+                      <p className="text-xs font-black uppercase tracking-wide text-amber-800">
+                        Justificativa da área adotada
+                      </p>
+
+                      <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-amber-950">
+                        {
+                          avaliacao.calculoValorLocativo
+                            .justificativaAreaAdotada
+                        }
+                      </p>
+                    </div>
+                  ) : null}
+
+                  {avaliacao.calculoValorLocativo
+                    ?.observacoes ? (
+                    <div className="mt-6 border border-zinc-300 bg-zinc-50 p-5 print:break-inside-avoid">
+                      <p className="text-xs font-black uppercase tracking-wide text-zinc-700">
+                        Observações técnicas
+                      </p>
+
+                      <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-zinc-800">
+                        {
+                          avaliacao.calculoValorLocativo
+                            .observacoes
+                        }
+                      </p>
+                    </div>
+                  ) : null}
+                </SecaoLaudo>
+              </>
+            ) : (
+              <MetodoLaudo
+                metodo={
+                  avaliacao.metodoAvaliacao
+                }
+                pesquisa={pesquisa}
+                resultado={resultado}
+                area={areaTecnica}
+                valorUnitario={
+                  valorUnitario
+                }
+                valorFinal={valorFinal}
+                calculoEvolutivo={
+                  calculoEvolutivoSerializado
+                }
+                calculoInvolutivo={
+                  calculoInvolutivoSerializado
+                }
+                pesquisaInvolutivo={
+                  pesquisaInvolutivo
+                }
+                calculoQuantificacaoCusto={
+                  calculoQuantificacaoCustoSerializado
+                }
+              />
+            )}
 
             <SecaoLaudo
               numero={
-                metodoEvolutivo
+                ehLocacao ||
+                metodoEvolutivo ||
+                metodoQuantificacaoCusto
                   ? "8"
                   : "9"
               }
@@ -1233,26 +2295,42 @@ export default async function LaudoPage({
               )}
 
               {valorFinal !== null ? (
-                <QuadroValorMercado
-                  valorFormatado={formatarMoeda(
-                    valorFinal,
-                  )}
-                  origem={
-                    resultado ||
-                    metodoEvolutivo
-                      ? "calculado"
-                      : "informado"
-                  }
-                />
+                ehLocacao ? (
+                  <div className="mt-6 border-2 border-emerald-300 bg-emerald-50 p-6 text-center print:break-inside-avoid">
+                    <p className="text-xs font-black uppercase tracking-[0.16em] text-emerald-700">
+                      Valor locativo mensal adotado
+                    </p>
+
+                    <p className="mt-2 text-3xl font-black text-emerald-950">
+                      {formatarMoeda(
+                        valorFinal,
+                      )}
+                    </p>
+
+                    <p className="mt-2 text-xs text-emerald-800">
+                      Valor mensal na data de referência da avaliação.
+                    </p>
+                  </div>
+                ) : (
+                  <QuadroValorMercado
+                    valorFormatado={formatarMoeda(
+                      valorFinal,
+                    )}
+                    origem={
+                      resultado ||
+                      metodoEvolutivo ||
+                      metodoInvolutivo ||
+                      metodoQuantificacaoCusto
+                        ? "calculado"
+                        : "informado"
+                    }
+                  />
+                )
               ) : null}
             </SecaoLaudo>
 
             <SecaoLaudo
-              numero={
-                metodoEvolutivo
-                  ? "9"
-                  : "10"
-              }
+              numero={numeroRegistroFotografico}
               titulo="Registro fotográfico"
             >
               {vistoriaPrincipal ? (
@@ -1294,11 +2372,7 @@ export default async function LaudoPage({
             </SecaoLaudo>
 
             <SecaoLaudo
-              numero={
-                metodoEvolutivo
-                  ? "10"
-                  : "11"
-              }
+              numero={numeroResponsabilidadeTecnica}
               titulo="Responsabilidade técnica"
             >
               <p className="text-justify">

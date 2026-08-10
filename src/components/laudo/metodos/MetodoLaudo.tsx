@@ -45,6 +45,20 @@ type CalculoInvolutivo =
     }
   | null;
 
+type CalculoQuantificacaoCusto =
+  | {
+      areaConstruida: ValorNumerico;
+      justificativaAreaAdotada: string | null;
+      custoUnitario: ValorNumerico;
+      custoReproducao: ValorNumerico;
+      fatorDepreciacao: ValorNumerico;
+      valorCalculado: ValorNumerico;
+      valorAdotado: ValorNumerico;
+      fonteCusto: string | null;
+      observacoes: string | null;
+    }
+  | null;
+
 type MetodoLaudoProps = {
   metodo: string | null | undefined;
 
@@ -66,6 +80,8 @@ type MetodoLaudoProps = {
 
   calculoEvolutivo:
     | {
+        areaTerrenoAdotada: ValorNumerico;
+        valorUnitarioTerreno: ValorNumerico;
         valorTerreno: ValorNumerico;
         areaConstruida: ValorNumerico;
         custoUnitario: ValorNumerico;
@@ -80,6 +96,7 @@ type MetodoLaudoProps = {
 
   calculoInvolutivo: CalculoInvolutivo;
   pesquisaInvolutivo: PesquisaInvolutivo;
+  calculoQuantificacaoCusto: CalculoQuantificacaoCusto;
 };
 
 function normalizarMetodo(
@@ -214,6 +231,7 @@ export function MetodoLaudo({
   calculoEvolutivo,
   calculoInvolutivo,
   pesquisaInvolutivo,
+  calculoQuantificacaoCusto,
 }: MetodoLaudoProps) {
   const metodoNormalizado =
     normalizarMetodo(metodo);
@@ -241,6 +259,12 @@ export function MetodoLaudo({
 
     return (
       <MetodoEvolutivoLaudo
+        areaTerreno={
+          calculoEvolutivo.areaTerrenoAdotada
+        }
+        valorUnitarioTerreno={
+          calculoEvolutivo.valorUnitarioTerreno
+        }
         valorTerreno={
           calculoEvolutivo.valorTerreno
         }
@@ -591,6 +615,218 @@ export function MetodoLaudo({
               </p>
             </div>
           ) : null}
+        </SecaoLaudo>
+      </>
+    );
+  }
+
+  if (
+    metodoNormalizado.includes(
+      "QUANTIFICACAO",
+    ) ||
+    metodoNormalizado.includes(
+      "CUSTO",
+    )
+  ) {
+    if (!calculoQuantificacaoCusto) {
+      return (
+        <SecaoLaudo
+          numero="6"
+          titulo="Método da Quantificação do Custo"
+        >
+          <p className="text-sm text-zinc-600">
+            O Método da Quantificação do Custo foi
+            selecionado, mas ainda não existe cálculo
+            salvo para esta avaliação.
+          </p>
+        </SecaoLaudo>
+      );
+    }
+
+    const areaConstruida =
+      converterNumero(
+        calculoQuantificacaoCusto.areaConstruida,
+      );
+
+    const custoUnitario =
+      converterNumero(
+        calculoQuantificacaoCusto.custoUnitario,
+      );
+
+    const custoReproducao =
+      converterNumero(
+        calculoQuantificacaoCusto.custoReproducao,
+      );
+
+    const fatorDepreciacao =
+      converterNumero(
+        calculoQuantificacaoCusto.fatorDepreciacao,
+      );
+
+    const valorCalculado =
+      converterNumero(
+        calculoQuantificacaoCusto.valorCalculado,
+      );
+
+    const valorAdotado =
+      converterNumero(
+        calculoQuantificacaoCusto.valorAdotado,
+      );
+
+    const valorFinalQuantificacao =
+      valorAdotado ??
+      valorCalculado;
+
+    return (
+      <>
+        <SecaoLaudo
+          numero="6"
+          titulo="Memória de cálculo da Quantificação do Custo"
+        >
+          <p className="text-justify">
+            O valor das benfeitorias foi determinado a
+            partir da área construída adotada, do custo
+            unitário de reprodução e do fator de
+            depreciação registrado na avaliação.
+          </p>
+
+          <dl className="mt-6">
+            <LinhaLaudo
+              titulo="Área construída"
+              valor={formatarArea(
+                areaConstruida,
+              )}
+            />
+
+            <LinhaLaudo
+              titulo="Custo unitário de reprodução"
+              valor={formatarValorUnitario(
+                custoUnitario,
+              )}
+            />
+
+            <LinhaLaudo
+              titulo="Custo de reprodução"
+              valor={formatarMoeda(
+                custoReproducao,
+              )}
+            />
+
+            <LinhaLaudo
+              titulo="Fator de depreciação"
+              valor={formatarNumero(
+                fatorDepreciacao,
+                4,
+              )}
+            />
+
+            <LinhaLaudo
+              titulo="Valor calculado"
+              valor={formatarMoeda(
+                valorCalculado,
+              )}
+            />
+          </dl>
+
+          <div className="mt-6 border border-zinc-300 bg-zinc-50 p-5 print:break-inside-avoid">
+            <p className="text-sm font-bold text-zinc-900">
+              Memória de cálculo
+            </p>
+
+            <p className="mt-3 text-sm text-zinc-700">
+              {formatarArea(
+                areaConstruida,
+              )}{" "}
+              ×{" "}
+              {formatarValorUnitario(
+                custoUnitario,
+              )}{" "}
+              ={" "}
+              <strong>
+                {formatarMoeda(
+                  custoReproducao,
+                )}
+              </strong>
+            </p>
+
+            <p className="mt-3 text-sm text-zinc-700">
+              {formatarMoeda(
+                custoReproducao,
+              )}{" "}
+              ×{" "}
+              {formatarNumero(
+                fatorDepreciacao,
+                4,
+              )}{" "}
+              ={" "}
+              <strong>
+                {formatarMoeda(
+                  valorCalculado,
+                )}
+              </strong>
+            </p>
+          </div>
+
+          {calculoQuantificacaoCusto
+            .justificativaAreaAdotada ? (
+            <div className="mt-6 border border-amber-200 bg-amber-50 p-5 print:break-inside-avoid">
+              <p className="text-xs font-black uppercase tracking-wide text-amber-800">
+                Justificativa técnica da área adotada
+              </p>
+
+              <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-amber-950">
+                {
+                  calculoQuantificacaoCusto
+                    .justificativaAreaAdotada
+                }
+              </p>
+            </div>
+          ) : null}
+
+          {calculoQuantificacaoCusto.fonteCusto ? (
+            <div className="mt-5 border border-zinc-300 p-4">
+              <p className="font-semibold text-zinc-900">
+                Fonte do custo unitário
+              </p>
+
+              <p className="mt-2 whitespace-pre-line text-justify">
+                {calculoQuantificacaoCusto.fonteCusto}
+              </p>
+            </div>
+          ) : null}
+
+          {calculoQuantificacaoCusto.observacoes ? (
+            <div className="mt-5 border border-zinc-300 p-4">
+              <p className="font-semibold text-zinc-900">
+                Observações técnicas
+              </p>
+
+              <p className="mt-2 whitespace-pre-line text-justify">
+                {calculoQuantificacaoCusto.observacoes}
+              </p>
+            </div>
+          ) : null}
+        </SecaoLaudo>
+
+        <SecaoLaudo
+          numero="7"
+          titulo="Determinação do valor pela Quantificação do Custo"
+        >
+          <dl>
+            <LinhaLaudo
+              titulo="Valor calculado"
+              valor={formatarMoeda(
+                valorCalculado,
+              )}
+            />
+
+            <LinhaLaudo
+              titulo="Valor adotado"
+              valor={formatarMoeda(
+                valorFinalQuantificacao,
+              )}
+            />
+          </dl>
         </SecaoLaudo>
       </>
     );

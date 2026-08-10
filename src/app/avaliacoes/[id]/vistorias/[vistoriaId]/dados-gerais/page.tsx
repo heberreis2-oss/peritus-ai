@@ -101,10 +101,9 @@ export default async function DadosGeraisVistoriaPage({
   } = await params;
 
   const vistoria =
-    await prisma.vistoria.findFirst({
+    await prisma.vistoria.findUnique({
       where: {
         id: vistoriaId,
-        avaliacaoId,
       },
 
       select: {
@@ -120,6 +119,7 @@ export default async function DadosGeraisVistoriaPage({
         telefoneAcompanhante: true,
         condicoesAcesso: true,
         observacoes: true,
+        avaliacaoId: true,
 
         avaliacao: {
           select: {
@@ -139,6 +139,15 @@ export default async function DadosGeraisVistoriaPage({
 
   if (!vistoria) {
     notFound();
+  }
+
+  if (
+    vistoria.avaliacaoId !==
+    avaliacaoId
+  ) {
+    throw new Error(
+      `A vistoria ${vistoriaId} pertence à avaliação ${vistoria.avaliacaoId ?? "sem avaliação"}, mas a URL informou ${avaliacaoId}.`,
+    );
   }
 
   async function atualizarDadosGerais(

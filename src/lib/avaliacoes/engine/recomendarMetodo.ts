@@ -1,6 +1,5 @@
 import {
   METODO_COMPARATIVO,
-  METODO_RENDA,
 } from "@/lib/avaliacoes/metodosPermitidos";
 
 import type {
@@ -30,22 +29,27 @@ export function recomendarMetodo({
       .toUpperCase() ?? "";
 
   /**
-   * Locação
+   * Locação / determinação do valor locativo
+   *
+   * Para estimar o aluguel mensal de mercado,
+   * o PERITUS utiliza pesquisa de imóveis
+   * comparáveis para locação, tratamento dos
+   * valores unitários e aplicação do valor
+   * unitário de referência à área adotada.
+   *
+   * O Método da Capitalização da Renda
+   * permanece disponível separadamente para
+   * situações em que se pretenda determinar
+   * o valor do bem a partir da renda que ele
+   * gera.
    */
   if (
-    finalidadeNormalizada === "LOCACAO" &&
-    [
-      "APARTAMENTO",
-      "SALA_COMERCIAL",
-      "LOJA",
-      "GALPAO",
-      "PREDIO",
-    ].includes(tipo)
+    finalidadeNormalizada === "LOCACAO"
   ) {
     return {
-      metodo: METODO_RENDA,
+      metodo: METODO_COMPARATIVO,
       justificativa:
-        "Para imóveis destinados à geração de renda, o Método da Capitalização da Renda é tecnicamente prioritário quando existirem dados confiáveis de mercado.",
+        "Para a determinação do valor locativo, o Método Comparativo Direto de Dados de Mercado é recomendado quando existirem elementos comparáveis de locação disponíveis. O valor locativo é obtido a partir da análise dos valores unitários praticados no mercado e de sua aplicação à área adotada do imóvel avaliando.",
       nivelConfianca: "alto",
     };
   }

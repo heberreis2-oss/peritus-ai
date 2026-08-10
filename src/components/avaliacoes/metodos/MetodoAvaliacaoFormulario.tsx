@@ -1,12 +1,36 @@
 "use client";
 
-import FormularioMetodoEvolutivo from "./FormularioMetodoEvolutivo";
+import FormularioMetodoEvolutivo, {
+  type CalculoEvolutivoInitialData,
+} from "./FormularioMetodoEvolutivo";
+
 import FormularioMetodoInvolutivo from "./FormularioMetodoInvolutivo";
+
+import FormularioValorLocativo from "./FormularioValorLocativo";
+
 import FormularioMetodoQuantificacaoCusto, {
   type CalculoQuantificacaoCustoInitialData,
 } from "@/components/FormularioMetodoQuantificacaoCusto";
 
+export type PesquisaEvolutivoOption = {
+  id: string;
+  codigo: string;
+  titulo: string;
+  tipologia: string | null;
+  quantidadeElementos: number;
+  valorUnitarioReferencia: number | null;
+};
+
 export type PesquisaInvolutivoOption = {
+  id: string;
+  codigo: string;
+  titulo: string;
+  tipologia: string | null;
+  quantidadeElementos: number;
+  valorUnitarioReferencia: number | null;
+};
+
+export type PesquisaLocacaoOption = {
   id: string;
   codigo: string;
   titulo: string;
@@ -28,16 +52,36 @@ export type CalculoInvolutivoInitialData = {
   observacoes: string;
 };
 
+export type CalculoValorLocativoInitialData = {
+  pesquisaMercadoId: string;
+  areaAdotada: string;
+  valorUnitarioReferencia: string;
+  valorLocativoCalculado: string;
+  valorAdotado: string;
+  justificativaAreaAdotada: string;
+  observacoes: string;
+};
+
 type MetodoAvaliacaoFormularioProps = {
   metodo: string;
   modo: "novo" | "editar";
   avaliacaoId?: string;
+  finalidade?: string;
+
+  pesquisasEvolutivo?: PesquisaEvolutivoOption[];
+  calculoEvolutivoInicial?: CalculoEvolutivoInitialData;
 
   pesquisasInvolutivo?: PesquisaInvolutivoOption[];
-
   calculoInvolutivoInicial?: CalculoInvolutivoInitialData;
 
+  pesquisasLocacao?: PesquisaLocacaoOption[];
+  calculoValorLocativoInicial?: CalculoValorLocativoInitialData;
+
   calculoQuantificacaoCustoInicial?: CalculoQuantificacaoCustoInitialData;
+
+  areaTerrenoCadastrada?: string;
+  areaConstruidaCadastrada?: string;
+  areaPrivativaCadastrada?: string;
 };
 
 function normalizarMetodo(
@@ -47,22 +91,105 @@ function normalizarMetodo(
     .trim()
     .toUpperCase()
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
+    .replace(
+      /[\u0300-\u036f]/g,
+      "",
+    );
+}
+
+function normalizarFinalidade(
+  finalidade?: string,
+) {
+  return (
+    finalidade
+      ?.trim()
+      .toUpperCase()
+      .normalize("NFD")
+      .replace(
+        /[\u0300-\u036f]/g,
+        "",
+      ) ?? ""
+  );
 }
 
 export default function MetodoAvaliacaoFormulario({
   metodo,
   modo,
   avaliacaoId,
+  finalidade,
+
+  pesquisasEvolutivo = [],
+  calculoEvolutivoInicial,
+
   pesquisasInvolutivo = [],
   calculoInvolutivoInicial,
+
+  pesquisasLocacao = [],
+  calculoValorLocativoInicial,
+
   calculoQuantificacaoCustoInicial,
+
+  areaTerrenoCadastrada,
+  areaConstruidaCadastrada,
+  areaPrivativaCadastrada,
 }: MetodoAvaliacaoFormularioProps) {
   const metodoNormalizado =
-    normalizarMetodo(metodo);
+    normalizarMetodo(
+      metodo,
+    );
+
+  const finalidadeNormalizada =
+    normalizarFinalidade(
+      finalidade,
+    );
 
   if (!metodoNormalizado) {
     return null;
+  }
+
+  if (
+    finalidadeNormalizada ===
+      "LOCACAO" &&
+    metodoNormalizado.includes(
+      "COMPARATIVO",
+    )
+  ) {
+    if (
+      modo === "editar" &&
+      avaliacaoId
+    ) {
+      return (
+        <FormularioValorLocativo
+          avaliacaoId={
+            avaliacaoId
+          }
+          pesquisas={
+            pesquisasLocacao
+          }
+          initialData={
+            calculoValorLocativoInicial
+          }
+          areaPrivativaCadastrada={
+            areaPrivativaCadastrada
+          }
+        />
+      );
+    }
+
+    return (
+      <section className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-6 shadow-sm">
+        <h3 className="text-lg font-semibold text-amber-950">
+          Avaliação do Valor Locativo
+        </h3>
+
+        <p className="mt-2 text-sm leading-6 text-amber-900">
+          Salve primeiro os dados gerais da avaliação.
+          Depois, abra a avaliação para cadastrar a
+          pesquisa de locação e calcular o valor
+          locativo mensal.
+        </p>
+      </section>
+    );
   }
 
   if (
@@ -76,7 +203,21 @@ export default function MetodoAvaliacaoFormulario({
     ) {
       return (
         <FormularioMetodoEvolutivo
-          avaliacaoId={avaliacaoId}
+          avaliacaoId={
+            avaliacaoId
+          }
+          initialData={
+            calculoEvolutivoInicial
+          }
+          pesquisas={
+            pesquisasEvolutivo
+          }
+          areaTerrenoCadastrada={
+            areaTerrenoCadastrada
+          }
+          areaConstruidaCadastrada={
+            areaConstruidaCadastrada
+          }
         />
       );
     }
@@ -88,10 +229,9 @@ export default function MetodoAvaliacaoFormulario({
         </h3>
 
         <p className="mt-2 text-sm leading-6 text-amber-900">
-          Salve primeiro os dados gerais da
-          avaliação. Depois, abra a avaliação
-          para preencher e calcular o Método
-          Evolutivo.
+          Salve primeiro os dados gerais da avaliação.
+          Depois, abra a avaliação para preencher e
+          calcular o Método Evolutivo.
         </p>
       </section>
     );
@@ -108,7 +248,9 @@ export default function MetodoAvaliacaoFormulario({
     ) {
       return (
         <FormularioMetodoInvolutivo
-          avaliacaoId={avaliacaoId}
+          avaliacaoId={
+            avaliacaoId
+          }
           pesquisas={
             pesquisasInvolutivo
           }
@@ -126,10 +268,9 @@ export default function MetodoAvaliacaoFormulario({
         </h3>
 
         <p className="mt-2 text-sm leading-6 text-amber-900">
-          Salve primeiro os dados gerais da
-          avaliação. Depois, abra a avaliação
-          para preencher e calcular o Método
-          Involutivo.
+          Salve primeiro os dados gerais da avaliação.
+          Depois, abra a avaliação para preencher e
+          calcular o Método Involutivo.
         </p>
       </section>
     );
@@ -149,9 +290,14 @@ export default function MetodoAvaliacaoFormulario({
     ) {
       return (
         <FormularioMetodoQuantificacaoCusto
-          avaliacaoId={avaliacaoId}
+          avaliacaoId={
+            avaliacaoId
+          }
           initialData={
             calculoQuantificacaoCustoInicial
+          }
+          areaConstruidaCadastrada={
+            areaConstruidaCadastrada
           }
         />
       );
@@ -164,10 +310,9 @@ export default function MetodoAvaliacaoFormulario({
         </h3>
 
         <p className="mt-2 text-sm leading-6 text-amber-900">
-          Salve primeiro os dados gerais da
-          avaliação. Depois, abra a avaliação
-          para preencher e calcular o Método
-          da Quantificação do Custo.
+          Salve primeiro os dados gerais da avaliação.
+          Depois, abra a avaliação para preencher e
+          calcular o Método da Quantificação do Custo.
         </p>
       </section>
     );
@@ -181,17 +326,5 @@ export default function MetodoAvaliacaoFormulario({
     return null;
   }
 
-  return (
-    <section className="mt-6 rounded-xl border border-blue-200 bg-blue-50 p-6 shadow-sm">
-      <h3 className="text-lg font-semibold text-blue-950">
-        Método selecionado
-      </h3>
-
-      <p className="mt-2 text-sm leading-6 text-blue-900">
-        O formulário técnico específico deste
-        método será disponibilizado na próxima
-        etapa de implementação.
-      </p>
-    </section>
-  );
+  return null;
 }

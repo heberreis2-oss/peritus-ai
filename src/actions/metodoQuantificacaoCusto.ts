@@ -97,6 +97,45 @@ function converterNumero(
     : null;
 }
 
+function converterDecimalPrisma(
+  valor:
+    | number
+    | {
+        toString(): string;
+      }
+    | null
+    | undefined,
+): number | null {
+  if (
+    valor === null ||
+    valor === undefined
+  ) {
+    return null;
+  }
+
+  const numero =
+    typeof valor === "number"
+      ? valor
+      : Number(
+          valor.toString(),
+        );
+
+  return Number.isFinite(numero)
+    ? numero
+    : null;
+}
+
+function numerosDiferentes(
+  primeiro: number,
+  segundo: number,
+) {
+  return (
+    Math.abs(
+      primeiro - segundo,
+    ) > 0.0001
+  );
+}
+
 export async function salvarMetodoQuantificacaoCusto(
   avaliacaoId: string,
   _estadoAnterior: MetodoQuantificacaoCustoActionState,
@@ -146,6 +185,12 @@ export async function salvarMetodoQuantificacaoCusto(
       "observacoes",
     ).trim();
 
+  const justificativaAreaAdotada =
+    obterTexto(
+      formData,
+      "justificativaAreaAdotada",
+    ).trim();
+
   const erros: Record<
     string,
     string[]
@@ -188,26 +233,102 @@ export async function salvarMetodoQuantificacaoCusto(
     ];
   }
 
+  /*
+   * =========================================================
+   * BUSCA A AVALIAÇÃO E A ÁREA CADASTRADA NO IMÓVEL
+   * =========================================================
+   */
+
+  const avaliacao =
+    await prisma.avaliacao.findUnique({
+      where: {
+        id: avaliacaoId,
+      },
+
+      select: {
+        id: true,
+
+        imovel: {
+          select: {
+            areaConstruida: true,
+          },
+        },
+      },
+    });
+
+  if (!avaliacao) {
+    return {
+      sucesso: false,
+
+      mensagem:
+        "A avaliação não foi encontrada.",
+    };
+  }
+
+  const areaConstruidaCadastrada =
+    converterDecimalPrisma(
+      avaliacao.imovel
+        ?.areaConstruida,
+    );
+
+  /*
+   * =========================================================
+   * VALIDAÇÃO DA DIVERGÊNCIA DA ÁREA
+   * =========================================================
+   *
+   * Se existir área cadastrada no imóvel e o perito utilizar
+   * uma área diferente no cálculo, a justificativa técnica
+   * passa a ser obrigatória.
+   */
+
+  const areaFoiAlterada =
+    areaConstruida !== null &&
+    areaConstruidaCadastrada !== null &&
+    numerosDiferentes(
+      areaConstruida,
+      areaConstruidaCadastrada,
+    );
+
+  if (
+    areaFoiAlterada &&
+    !justificativaAreaAdotada
+  ) {
+    erros.justificativaAreaAdotada = [
+      "Informe a justificativa técnica para utilizar uma área diferente da cadastrada no imóvel.",
+    ];
+  }
+
   if (
     Object.keys(erros).length >
     0
   ) {
     return {
       sucesso: false,
+
       mensagem:
         "Verifique os campos informados.",
+
       erros,
     };
   }
+
+  /*
+   * =========================================================
+   * CÁLCULO
+   * =========================================================
+   */
 
   const resultado =
     calcularMetodoQuantificacaoCusto({
       areaConstruida:
         areaConstruida!,
+
       custoUnitario:
         custoUnitario!,
+
       fatorDepreciacao:
         fatorDepreciacao!,
+
       valorAdotado,
     });
 
@@ -227,25 +348,25 @@ export async function salvarMetodoQuantificacaoCusto(
     };
   }
 
-  const avaliacao =
-    await prisma.avaliacao.findUnique({
-      where: {
-        id: avaliacaoId,
-      },
+  /*
+   * =========================================================
+   * JUSTIFICATIVA A SER SALVA
+   * =========================================================
+   *
+   * Se a área adotada for igual à cadastrada, não existe
+   * divergência e a justificativa é removida.
+   */
 
-      select: {
-        id: true,
-      },
-    });
+  const justificativaParaSalvar =
+    areaFoiAlterada
+      ? justificativaAreaAdotada
+      : null;
 
-  if (!avaliacao) {
-    return {
-      sucesso: false,
-
-      mensagem:
-        "A avaliação não foi encontrada.",
-    };
-  }
+  /*
+   * =========================================================
+   * PERSISTÊNCIA
+   * =========================================================
+   */
 
   try {
     await prisma.$transaction([
@@ -259,6 +380,9 @@ export async function salvarMetodoQuantificacaoCusto(
 
           areaConstruida:
             resultado.areaConstruida,
+
+          justificativaAreaAdotada:
+            justificativaParaSalvar,
 
           custoUnitario:
             resultado.custoUnitario,
@@ -285,6 +409,9 @@ export async function salvarMetodoQuantificacaoCusto(
         update: {
           areaConstruida:
             resultado.areaConstruida,
+
+          justificativaAreaAdotada:
+            justificativaParaSalvar,
 
           custoUnitario:
             resultado.custoUnitario,
@@ -337,6 +464,12 @@ export async function salvarMetodoQuantificacaoCusto(
     };
   }
 
+  /*
+   * =========================================================
+   * REVALIDAÇÃO
+   * =========================================================
+   */
+
   revalidatePath(
     `/avaliacoes/${avaliacaoId}`,
   );
@@ -357,6 +490,8 @@ export async function salvarMetodoQuantificacaoCusto(
     sucesso: true,
 
     mensagem:
-      "Método da Quantificação do Custo calculado e salvo com sucesso.",
+      areaFoiAlterada
+        ? "Método da Quantificação do Custo calculado e salvo com a justificativa técnica da área adotada."
+        : "Método da Quantificação do Custo calculado e salvo com sucesso.",
   };
 }
