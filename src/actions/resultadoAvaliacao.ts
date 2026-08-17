@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { prisma } from "@/lib/prisma";
+import { obterUsuarioSessao } from "@/lib/auth";
 import { concluirAvaliacao } from "@/lib/calculos/conclusaoAvaliacao";
 
 type ValorDecimal = {
@@ -85,9 +86,23 @@ function obterAreaAvalianda(imovel: {
   );
 }
 
+async function exigirUsuarioAutenticado() {
+  const usuario =
+    await obterUsuarioSessao();
+
+  if (!usuario) {
+    throw new Error(
+      "Usuário não autenticado.",
+    );
+  }
+
+  return usuario;
+}
+
 export async function salvarResultadoAvaliacao(
   avaliacaoId: string,
 ): Promise<SalvarResultadoActionState> {
+  await exigirUsuarioAutenticado();
   if (!avaliacaoId) {
     return {
       sucesso: false,

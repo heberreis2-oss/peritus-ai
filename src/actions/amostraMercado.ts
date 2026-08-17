@@ -1,6 +1,10 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { obterUsuarioSessao } from "@/lib/auth";
+import {
+  invalidarConclusaoPesquisaMercado,
+} from "@/lib/avaliacoes/integridadePesquisa";
 
 import {
   amostraMercadoSchema,
@@ -70,6 +74,12 @@ function obterValoresFormulario(
         "fonte",
       ),
 
+    dataColeta:
+      obterTexto(
+        formData,
+        "dataColeta",
+      ),
+
     endereco:
       obterTexto(
         formData,
@@ -98,6 +108,30 @@ function obterValoresFormulario(
       obterTexto(
         formData,
         "tipoImovel",
+      ),
+
+    quartos:
+      obterTexto(
+        formData,
+        "quartos",
+      ),
+
+    suites:
+      obterTexto(
+        formData,
+        "suites",
+      ),
+
+    banheiros:
+      obterTexto(
+        formData,
+        "banheiros",
+      ),
+
+    vagas:
+      obterTexto(
+        formData,
+        "vagas",
       ),
 
     area:
@@ -214,6 +248,20 @@ function normalizarTexto(
     );
 }
 
+function converterData(
+  valor:
+    | string
+    | undefined,
+) {
+  if (!valor) {
+    return null;
+  }
+
+  return new Date(
+    `${valor}T12:00:00`,
+  );
+}
+
 function ehMetodoInvolutivo(
   metodo:
     | string
@@ -305,6 +353,11 @@ function montarDadosAmostra(
     fonte:
       dados.fonte ?? null,
 
+    dataColeta:
+      converterData(
+        dados.dataColeta,
+      ),
+
     endereco:
       dados.endereco ??
       null,
@@ -324,6 +377,18 @@ function montarDadosAmostra(
     tipoImovel:
       dados.tipoImovel ??
       null,
+
+    quartos:
+      dados.quartos ?? null,
+
+    suites:
+      dados.suites ?? null,
+
+    banheiros:
+      dados.banheiros ?? null,
+
+    vagas:
+      dados.vagas ?? null,
 
     area:
       area ?? null,
@@ -352,6 +417,53 @@ function montarDadosAmostra(
       dados.observacoes ??
       null,
   };
+}
+
+async function calcularValorHomogeneizadoComFatores(
+  amostraId: string,
+  valorMetroQuadrado:
+    | number
+    | null,
+  fatorOferta:
+    | number
+    | null,
+) {
+  if (
+    valorMetroQuadrado === null
+  ) {
+    return null;
+  }
+
+  const fatores =
+    await prisma
+      .fatorHomogeneizacao
+      .findMany({
+        where: {
+          amostraId,
+        },
+
+        select: {
+          valor: true,
+        },
+      });
+
+  const produtoFatores =
+    fatores.reduce(
+      (
+        acumulado,
+        fator,
+      ) =>
+        acumulado *
+        Number(fator.valor),
+      1,
+    );
+
+  return arredondar(
+    valorMetroQuadrado *
+      (fatorOferta ?? 1) *
+      produtoFatores,
+    2,
+  );
 }
 
 /*
@@ -597,6 +709,14 @@ function revalidarPaginasAmostra(
   );
 
   revalidatePath(
+    `/avaliacoes/${avaliacaoId}`,
+  );
+
+  revalidatePath(
+    `/avaliacoes/${avaliacaoId}/resultado`,
+  );
+
+  revalidatePath(
     "/pesquisa-mercado",
   );
 
@@ -607,11 +727,25 @@ function revalidarPaginasAmostra(
   return pesquisaUrl;
 }
 
+async function exigirUsuarioAutenticado() {
+  const usuario =
+    await obterUsuarioSessao();
+
+  if (!usuario) {
+    throw new Error(
+      "Usuário não autenticado.",
+    );
+  }
+
+  return usuario;
+}
+
 export async function criarAmostraMercado(
   _estadoAnterior:
     AmostraMercadoActionState,
   formData: FormData,
 ): Promise<AmostraMercadoActionState> {
+  await exigirUsuarioAutenticado();
   const valores =
     obterValoresFormulario(
       formData,
@@ -778,6 +912,11 @@ export async function criarAmostraMercado(
     };
   }
 
+  await invalidarConclusaoPesquisaMercado(
+    dados.pesquisaId,
+    dados.avaliacaoId,
+  );
+
   const pesquisaUrl =
     revalidarPaginasAmostra(
       dados.avaliacaoId,
@@ -795,6 +934,7 @@ export async function atualizarAmostraMercado(
     AmostraMercadoActionState,
   formData: FormData,
 ): Promise<AmostraMercadoActionState> {
+  await exigirUsuarioAutenticado();
   const valores =
     obterValoresFormulario(
       formData,
@@ -947,16 +1087,38 @@ export async function atualizarAmostraMercado(
   }
 
   try {
+    const dadosAmostra =
+      montarDadosAmostra(
+        dados,
+      );
+
+    const valorHomogeneizado =
+      await calcularValorHomogeneizadoComFatores(
+        amostra.id,
+        dadosAmostra.valorMetroQuadrado ===
+          null
+          ? null
+          : Number(
+              dadosAmostra.valorMetroQuadrado,
+            ),
+        dadosAmostra.fatorOferta ===
+          null
+          ? null
+          : Number(
+              dadosAmostra.fatorOferta,
+            ),
+      );
+
     await prisma.amostraMercado.update({
       where: {
         id:
           amostra.id,
       },
 
-      data:
-        montarDadosAmostra(
-          dados,
-        ),
+      data: {
+        ...dadosAmostra,
+        valorHomogeneizado,
+      },
     });
   } catch (error) {
     console.error(
@@ -973,6 +1135,11 @@ export async function atualizarAmostraMercado(
       valores,
     };
   }
+
+  await invalidarConclusaoPesquisaMercado(
+    dados.pesquisaId,
+    dados.avaliacaoId,
+  );
 
   const pesquisaUrl =
     revalidarPaginasAmostra(
@@ -993,6 +1160,7 @@ export async function atualizarAmostraMercado(
 export async function excluirAmostraMercado(
   formData: FormData,
 ) {
+  await exigirUsuarioAutenticado();
   const amostraId =
     obterTexto(
       formData,
@@ -1057,6 +1225,11 @@ export async function excluirAmostraMercado(
     return;
   }
 
+  await invalidarConclusaoPesquisaMercado(
+    pesquisaId,
+    avaliacaoId,
+  );
+
   const pesquisaUrl =
     revalidarPaginasAmostra(
       avaliacaoId,
@@ -1073,48 +1246,85 @@ export async function obterAmostraMercado(
   pesquisaId: string,
   avaliacaoId: string,
 ) {
-  return prisma.amostraMercado.findFirst({
-    where: {
-      id:
-        amostraId,
+  await exigirUsuarioAutenticado();
+  const idAmostra =
+    amostraId.trim();
 
-      pesquisaId,
+  const idPesquisa =
+    pesquisaId.trim();
 
-      pesquisa: {
-        avaliacaoId,
+  const idAvaliacao =
+    avaliacaoId.trim();
+
+  if (
+    !idAmostra ||
+    !idPesquisa ||
+    !idAvaliacao
+  ) {
+    return null;
+  }
+
+  const amostra =
+    await prisma.amostraMercado.findUnique({
+      where: {
+        id: idAmostra,
       },
-    },
 
-    include: {
-      pesquisa: {
-        select: {
-          id: true,
-          titulo: true,
-          codigo: true,
-          avaliacaoId: true,
+      include: {
+        pesquisa: {
+          select: {
+            id: true,
+            titulo: true,
+            codigo: true,
+            avaliacaoId: true,
 
-          avaliacao: {
-            select: {
-              id: true,
-              codigo: true,
-              titulo: true,
-              metodoAvaliacao:
-                true,
+            avaliacao: {
+              select: {
+                id: true,
+                codigo: true,
+                titulo: true,
+                metodoAvaliacao:
+                  true,
+              },
             },
           },
         },
-      },
 
-      fatoresHomogeneizacao: {
-        orderBy: [
-          {
-            ordem: "asc",
-          },
-          {
-            nome: "asc",
-          },
-        ],
+        fatoresHomogeneizacao: {
+          orderBy: [
+            {
+              ordem: "asc",
+            },
+            {
+              nome: "asc",
+            },
+          ],
+        },
       },
-    },
-  });
+    });
+
+  if (!amostra) {
+    return null;
+  }
+
+  /*
+   * Confere explicitamente se a
+   * amostra pertence à pesquisa e
+   * à avaliação informadas pela rota.
+   *
+   * Assim mantemos a proteção contra
+   * acesso cruzado sem depender do
+   * filtro relacional do findFirst.
+   */
+  if (
+    amostra.pesquisaId !==
+      idPesquisa ||
+    amostra.pesquisa
+      .avaliacaoId !==
+      idAvaliacao
+  ) {
+    return null;
+  }
+
+  return amostra;
 }

@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { obterUsuarioSessao } from "@/lib/auth";
 import {
   calcularMetodoQuantificacaoCusto,
 } from "@/lib/calculos/metodoQuantificacaoCusto";
@@ -136,11 +137,25 @@ function numerosDiferentes(
   );
 }
 
+async function exigirUsuarioAutenticado() {
+  const usuario =
+    await obterUsuarioSessao();
+
+  if (!usuario) {
+    throw new Error(
+      "Usuário não autenticado.",
+    );
+  }
+
+  return usuario;
+}
+
 export async function salvarMetodoQuantificacaoCusto(
   avaliacaoId: string,
   _estadoAnterior: MetodoQuantificacaoCustoActionState,
   formData: FormData,
 ): Promise<MetodoQuantificacaoCustoActionState> {
+  await exigirUsuarioAutenticado();
   const areaConstruida =
     converterNumero(
       obterTexto(

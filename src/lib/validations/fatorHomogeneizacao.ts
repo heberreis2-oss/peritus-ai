@@ -12,18 +12,6 @@ function textoObrigatorio(
     );
 }
 
-function textoOpcional() {
-  return z
-    .string()
-    .trim()
-    .transform((valor) =>
-      valor === ""
-        ? undefined
-        : valor,
-    )
-    .optional();
-}
-
 function numeroBrasileiroObrigatorio(
   nomeCampo: string,
 ) {
@@ -127,11 +115,18 @@ const codigoSchema = textoObrigatorio(
         "",
       )
       .toUpperCase()
-      .replace(/[^A-Z0-9]+/g, "_")
-      .replace(/^_+|_+$/g, ""),
+      .replace(
+        /[^A-Z0-9]+/g,
+        "_",
+      )
+      .replace(
+        /^_+|_+$/g,
+        "",
+      ),
   )
   .refine(
-    (valor) => valor.length > 0,
+    (valor) =>
+      valor.length > 0,
     "Informe um código válido.",
   );
 
@@ -165,7 +160,16 @@ export const fatorHomogeneizacaoSchema =
         "A ordem",
       ).default(0),
 
-    observacoes: textoOpcional(),
+    /*
+     * Todo fator adicional altera a
+     * homogeneização da amostra.
+     * Por isso, sua adoção deve ficar
+     * tecnicamente justificada.
+     */
+    observacoes:
+      textoObrigatorio(
+        "A justificativa técnica",
+      ),
   });
 
 export type FatorHomogeneizacaoInput =

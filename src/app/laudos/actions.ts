@@ -1,11 +1,26 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { obterUsuarioSessao } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
+
+async function exigirUsuarioAutenticado() {
+  const usuario =
+    await obterUsuarioSessao();
+
+  if (!usuario) {
+    throw new Error(
+      "Usuário não autenticado.",
+    );
+  }
+
+  return usuario;
+}
 
 export async function excluirLaudo(
   laudoId: string,
 ): Promise<void> {
+  await exigirUsuarioAutenticado();
   const id = laudoId.trim();
 
   if (!id) {
@@ -73,6 +88,7 @@ export async function excluirLaudo(
 export async function emitirLaudoOficial(
   laudoId: string,
 ): Promise<void> {
+  await exigirUsuarioAutenticado();
   const id = laudoId.trim();
 
   if (!id) {
@@ -112,22 +128,29 @@ export async function emitirLaudoOficial(
     );
   }
 
-  if (
-    laudo.status !== "CONCLUIDO" ||
-    !laudo.dataEmissao
-  ) {
-    await prisma.laudo.update({
+  const dataEmissao =
+    laudo.dataEmissao ?? new Date();
+
+  await prisma.$transaction([
+    prisma.laudo.update({
       where: {
         id,
       },
       data: {
         status: "CONCLUIDO",
-        dataEmissao:
-          laudo.dataEmissao ??
-          new Date(),
+        dataEmissao,
       },
-    });
-  }
+    }),
+
+    prisma.avaliacao.update({
+      where: {
+        id: laudo.avaliacaoId,
+      },
+      data: {
+        status: "CONCLUIDA",
+      },
+    }),
+  ]);
 
   revalidatePath("/laudos");
   revalidatePath(`/laudos/${id}`);

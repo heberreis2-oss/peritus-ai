@@ -32,10 +32,38 @@ function formatarNumero(
       ? valor
       : valor.toNumber();
 
-  return new Intl.NumberFormat("pt-BR", {
-    minimumFractionDigits: casasDecimais,
-    maximumFractionDigits: casasDecimais,
-  }).format(numero);
+  return new Intl.NumberFormat(
+    "pt-BR",
+    {
+      minimumFractionDigits:
+        casasDecimais,
+      maximumFractionDigits:
+        casasDecimais,
+    },
+  ).format(numero);
+}
+
+function formatarDataInput(
+  valor: Date | null,
+) {
+  if (!valor) {
+    return "";
+  }
+
+  const ano =
+    valor.getFullYear();
+
+  const mes =
+    String(
+      valor.getMonth() + 1,
+    ).padStart(2, "0");
+
+  const dia =
+    String(
+      valor.getDate(),
+    ).padStart(2, "0");
+
+  return `${ano}-${mes}-${dia}`;
 }
 
 export default async function EditarAmostraPage({
@@ -47,12 +75,41 @@ export default async function EditarAmostraPage({
     amostraId,
   } = await params;
 
+  console.log(
+    "=== EDITAR AMOSTRA ===",
+  );
+
+  console.log({
+    avaliacaoId,
+    pesquisaId,
+    amostraId,
+  });
+
   const amostra =
     await obterAmostraMercado(
       amostraId,
       pesquisaId,
       avaliacaoId,
     );
+
+  console.log(
+    "=== RESULTADO AMOSTRA ===",
+  );
+
+  console.log({
+    encontrouAmostra:
+      Boolean(amostra),
+
+    amostraIdBanco:
+      amostra?.id ?? null,
+
+    pesquisaIdBanco:
+      amostra?.pesquisaId ?? null,
+
+    avaliacaoIdBanco:
+      amostra?.pesquisa
+        .avaliacaoId ?? null,
+  });
 
   if (!amostra) {
     notFound();
@@ -67,16 +124,23 @@ export default async function EditarAmostraPage({
       ?.codigo ?? "Avaliação";
 
   const fatores =
-    amostra.fatoresHomogeneizacao.map(
-      (fator) => ({
-        id: fator.id,
-        codigo: fator.codigo,
-        nome: fator.nome,
-        valor: fator.valor.toString(),
-        ordem: fator.ordem,
-        observacoes: fator.observacoes,
-      }),
-    );
+    amostra
+      .fatoresHomogeneizacao
+      .map(
+        (fator) => ({
+          id: fator.id,
+          codigo:
+            fator.codigo,
+          nome:
+            fator.nome,
+          valor:
+            fator.valor.toString(),
+          ordem:
+            fator.ordem,
+          observacoes:
+            fator.observacoes,
+        }),
+      );
 
   return (
     <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
@@ -109,45 +173,101 @@ export default async function EditarAmostraPage({
         amostraId={amostraId}
         modo="editar"
         valoresIniciais={{
-          fonte: amostra.fonte ?? "",
+          fonte:
+            amostra.fonte ?? "",
+
+          dataColeta:
+            formatarDataInput(
+              amostra.dataColeta,
+            ),
+
           endereco:
             amostra.endereco ?? "",
-          bairro: amostra.bairro ?? "",
-          cidade: amostra.cidade ?? "",
-          estado: amostra.estado ?? "",
+
+          bairro:
+            amostra.bairro ?? "",
+
+          cidade:
+            amostra.cidade ?? "",
+
+          estado:
+            amostra.estado ?? "",
+
           tipoImovel:
-            amostra.tipoImovel ?? "",
+            amostra.tipoImovel ??
+            "",
 
-          area: formatarNumero(
-            amostra.area,
-          ),
+          quartos:
+            amostra.quartos ===
+            null
+              ? ""
+              : String(
+                  amostra.quartos,
+                ),
 
-          valorOferta: formatarNumero(
-            amostra.valorOferta,
-          ),
+          suites:
+            amostra.suites ===
+            null
+              ? ""
+              : String(
+                  amostra.suites,
+                ),
+
+          banheiros:
+            amostra.banheiros ===
+            null
+              ? ""
+              : String(
+                  amostra.banheiros,
+                ),
+
+          vagas:
+            amostra.vagas ===
+            null
+              ? ""
+              : String(
+                  amostra.vagas,
+                ),
+
+          area:
+            formatarNumero(
+              amostra.area,
+            ),
+
+          valorOferta:
+            formatarNumero(
+              amostra.valorOferta,
+            ),
 
           valorMetroQuadrado:
             formatarNumero(
-              amostra.valorMetroQuadrado,
+              amostra
+                .valorMetroQuadrado,
             ),
 
-          fatorOferta: formatarNumero(
-            amostra.fatorOferta,
-            4,
-          ),
+          fatorOferta:
+            formatarNumero(
+              amostra.fatorOferta,
+              4,
+            ),
 
           valorHomogeneizado:
             formatarNumero(
-              amostra.valorHomogeneizado,
+              amostra
+                .valorHomogeneizado,
             ),
 
-          link: amostra.link ?? "",
+          link:
+            amostra.link ?? "",
 
           telefoneContato:
-            amostra.telefoneContato ?? "",
+            amostra
+              .telefoneContato ??
+            "",
 
           observacoes:
-            amostra.observacoes ?? "",
+            amostra.observacoes ??
+            "",
         }}
       />
 
@@ -155,6 +275,9 @@ export default async function EditarAmostraPage({
         avaliacaoId={avaliacaoId}
         pesquisaId={pesquisaId}
         amostraId={amostraId}
+        tipoImovel={
+          amostra.tipoImovel
+        }
         fatores={fatores}
       />
     </main>

@@ -148,6 +148,7 @@ export default async function EditarAvaliacaoPage({
     clientes,
     imoveis,
     pesquisasMercado,
+    profissionais,
   ] =
     await Promise.all([
       prisma.cliente.findMany({
@@ -273,6 +274,20 @@ export default async function EditarAvaliacaoPage({
                 true,
             },
           },
+        },
+      }),
+
+      prisma.profissional.findMany({
+        orderBy: {
+          nome: "asc",
+        },
+
+        select: {
+          id: true,
+          nome: true,
+          titulo: true,
+          creci: true,
+          cnai: true,
         },
       }),
     ]);
@@ -744,6 +759,10 @@ export default async function EditarAvaliacaoPage({
 
         imoveis={
           imoveisSerializados
+        }
+
+        profissionais={
+          profissionais
         }
 
         modo="editar"

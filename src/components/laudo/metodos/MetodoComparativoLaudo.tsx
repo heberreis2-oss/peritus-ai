@@ -34,6 +34,11 @@ type ResultadoComparativo = {
   coeficienteVariacao: number | null;
   houveSaneamento: boolean;
   valorCalculado: number | null;
+  analise: {
+    amostrasExcluidas: Array<{
+      id: string;
+    }>;
+  };
   determinacao: {
     memoriaCalculo: {
       formula: string;
@@ -179,6 +184,13 @@ export function MetodoComparativoLaudo({
   numeroTratamento = "7",
   numeroDeterminacao = "8",
 }: MetodoComparativoLaudoProps) {
+  const idsAmostrasExcluidas =
+    new Set(
+      resultado?.analise.amostrasExcluidas.map(
+        (amostra) => amostra.id,
+      ) ?? [],
+    );
+
   return (
     <>
 <SecaoLaudo
@@ -277,6 +289,10 @@ export function MetodoComparativoLaudo({
               amostra.valorHomogeneizado,
             ),
             fonte: amostra.fonte,
+            situacao:
+              idsAmostrasExcluidas.has(amostra.id)
+                ? "EXCLUIDA_CHAUVENET"
+                : "ACEITA",
           }),
         )}
       />

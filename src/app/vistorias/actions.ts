@@ -2,6 +2,7 @@
 
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { obterUsuarioSessao } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -150,10 +151,24 @@ function obterMensagemErroPrisma(error: unknown) {
   return "Não foi possível salvar a vistoria. Tente novamente.";
 }
 
+async function exigirUsuarioAutenticado() {
+  const usuario =
+    await obterUsuarioSessao();
+
+  if (!usuario) {
+    throw new Error(
+      "Usuário não autenticado.",
+    );
+  }
+
+  return usuario;
+}
+
 export async function criarVistoria(
   _previousState: VistoriaFormState,
   formData: FormData,
 ): Promise<VistoriaFormState> {
+  await exigirUsuarioAutenticado();
   const values = extrairVistoriaFormValues(formData);
   const validacao = validarVistoriaFormValues(values);
 
@@ -297,6 +312,7 @@ export async function atualizarVistoria(
   _previousState: VistoriaFormState,
   formData: FormData,
 ): Promise<VistoriaFormState> {
+  await exigirUsuarioAutenticado();
   const values = extrairVistoriaFormValues(formData);
   const validacao = validarVistoriaFormValues(values);
 
@@ -453,6 +469,7 @@ export async function atualizarVistoria(
 export async function excluirVistoria(
   vistoriaId: string,
 ) {
+  await exigirUsuarioAutenticado();
   if (!vistoriaId) {
     redirect("/vistorias");
   }

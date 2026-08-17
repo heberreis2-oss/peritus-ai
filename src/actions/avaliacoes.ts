@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { obterUsuarioSessao } from "@/lib/auth";
 import {
   avaliacaoSchema,
   type AvaliacaoFormData,
@@ -20,6 +21,14 @@ export type AvaliacaoActionState = {
 export type ExcluirAvaliacaoActionState = {
   sucesso: boolean;
   mensagem: string;
+};
+
+type ProfissionalSelecionado = {
+  id: string;
+  nome: string;
+  titulo: string | null;
+  creci: string | null;
+  cnai: string | null;
 };
 
 function obterTexto(
@@ -55,6 +64,11 @@ function obterDadosFormulario(
     finalidade: obterTexto(
       formData,
       "finalidade",
+    ),
+
+    naturezaTrabalho: obterTexto(
+      formData,
+      "naturezaTrabalho",
     ),
 
     dataVistoria: obterTexto(
@@ -121,7 +135,9 @@ function converterData(
     return null;
   }
 
-  return new Date(`${valor}T12:00:00`);
+  return new Date(
+    `${valor}T12:00:00`,
+  );
 }
 
 function converterDecimal(
@@ -160,9 +176,92 @@ function gerarCodigoAvaliacao() {
   return `AVL-${ano}${mes}${dia}-${identificador}`;
 }
 
+function montarRegistroProfissional(
+  profissional: ProfissionalSelecionado,
+) {
+  return [
+    profissional.creci
+      ? `CRECI ${profissional.creci}`
+      : null,
+
+    profissional.cnai
+      ? `CNAI ${profissional.cnai}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" | ");
+}
+
+async function buscarProfissional(
+  profissionalId: string,
+): Promise<
+  | {
+      profissional: ProfissionalSelecionado;
+      erro: null;
+    }
+  | {
+      profissional: null;
+      erro: AvaliacaoActionState;
+    }
+> {
+  if (!profissionalId) {
+    return {
+      profissional: null,
+      erro: {
+        sucesso: false,
+        mensagem:
+          "Selecione o responsável técnico da avaliação.",
+        erros: {
+          responsavelTecnico: [
+            "Selecione um profissional cadastrado.",
+          ],
+        },
+      },
+    };
+  }
+
+  const profissional =
+    await prisma.profissional.findUnique({
+      where: {
+        id: profissionalId,
+      },
+
+      select: {
+        id: true,
+        nome: true,
+        titulo: true,
+        creci: true,
+        cnai: true,
+      },
+    });
+
+  if (!profissional) {
+    return {
+      profissional: null,
+      erro: {
+        sucesso: false,
+        mensagem:
+          "O profissional selecionado não foi encontrado.",
+        erros: {
+          responsavelTecnico: [
+            "Selecione um profissional válido.",
+          ],
+        },
+      },
+    };
+  }
+
+  return {
+    profissional,
+    erro: null,
+  };
+}
+
 async function validarCliente(
   clienteId?: string,
-): Promise<AvaliacaoActionState | null> {
+): Promise<
+  AvaliacaoActionState | null
+> {
   if (!clienteId) {
     return null;
   }
@@ -172,6 +271,7 @@ async function validarCliente(
       where: {
         id: clienteId,
       },
+
       select: {
         id: true,
       },
@@ -195,7 +295,9 @@ async function validarCliente(
 
 async function validarImovel(
   imovelId?: string,
-): Promise<AvaliacaoActionState | null> {
+): Promise<
+  AvaliacaoActionState | null
+> {
   if (!imovelId) {
     return null;
   }
@@ -205,6 +307,7 @@ async function validarImovel(
       where: {
         id: imovelId,
       },
+
       select: {
         id: true,
       },
@@ -226,15 +329,15 @@ async function validarImovel(
   };
 }
 
-function montarDadosAvaliacao(
+function montarDadosAvaliacaoBase(
   dados: AvaliacaoFormData,
+  profissional: ProfissionalSelecionado,
 ) {
   return {
-    clienteId: dados.clienteId ?? null,
-    imovelId: dados.imovelId ?? null,
-
     titulo: dados.titulo,
     finalidade: dados.finalidade,
+    naturezaTrabalho:
+      dados.naturezaTrabalho,
 
     dataVistoria: converterData(
       dados.dataVistoria,
@@ -262,10 +365,12 @@ function montarDadosAvaliacao(
       dados.grauPrecisao ?? null,
 
     responsavelTecnico:
-      dados.responsavelTecnico ?? null,
+      profissional.nome,
 
     registroProfissional:
-      dados.registroProfissional ?? null,
+      montarRegistroProfissional(
+        profissional,
+      ) || null,
 
     observacoes:
       dados.observacoes ?? null,
@@ -274,13 +379,92 @@ function montarDadosAvaliacao(
   };
 }
 
+function montarRelacoesCriacao(
+  dados: AvaliacaoFormData,
+  profissional: ProfissionalSelecionado,
+) {
+  return {
+    cliente: dados.clienteId
+      ? {
+          connect: {
+            id: dados.clienteId,
+          },
+        }
+      : undefined,
+
+    imovel: dados.imovelId
+      ? {
+          connect: {
+            id: dados.imovelId,
+          },
+        }
+      : undefined,
+
+    profissional: {
+      connect: {
+        id: profissional.id,
+      },
+    },
+  };
+}
+
+function montarRelacoesAtualizacao(
+  dados: AvaliacaoFormData,
+  profissional: ProfissionalSelecionado,
+) {
+  return {
+    cliente: dados.clienteId
+      ? {
+          connect: {
+            id: dados.clienteId,
+          },
+        }
+      : {
+          disconnect: true,
+        },
+
+    imovel: dados.imovelId
+      ? {
+          connect: {
+            id: dados.imovelId,
+          },
+        }
+      : {
+          disconnect: true,
+        },
+
+    profissional: {
+      connect: {
+        id: profissional.id,
+      },
+    },
+  };
+}
+
+async function exigirUsuarioAutenticado() {
+  const usuario =
+    await obterUsuarioSessao();
+
+  if (!usuario) {
+    throw new Error(
+      "Usuário não autenticado.",
+    );
+  }
+
+  return usuario;
+}
+
 export async function criarAvaliacao(
   _estadoAnterior: AvaliacaoActionState,
   formData: FormData,
 ): Promise<AvaliacaoActionState> {
+  await exigirUsuarioAutenticado();
+
   const resultado =
     avaliacaoSchema.safeParse(
-      obterDadosFormulario(formData),
+      obterDadosFormulario(
+        formData,
+      ),
     );
 
   if (!resultado.success) {
@@ -289,11 +473,19 @@ export async function criarAvaliacao(
       mensagem:
         "Existem campos inválidos. Verifique os dados informados.",
       erros:
-        resultado.error.flatten().fieldErrors,
+        resultado.error.flatten()
+          .fieldErrors,
     };
   }
 
-  const dados = resultado.data;
+  const dados =
+    resultado.data;
+
+  const profissionalId =
+    obterTexto(
+      formData,
+      "profissionalId",
+    );
 
   let avaliacaoCriadaId: string;
 
@@ -316,14 +508,31 @@ export async function criarAvaliacao(
       return erroImovel;
     }
 
+    const resultadoProfissional =
+      await buscarProfissional(
+        profissionalId,
+      );
+
+    if (
+      resultadoProfissional.erro
+    ) {
+      return resultadoProfissional.erro;
+    }
+
     const avaliacaoCriada =
       await prisma.avaliacao.create({
         data: {
           codigo:
             gerarCodigoAvaliacao(),
 
-          ...montarDadosAvaliacao(
+          ...montarDadosAvaliacaoBase(
             dados,
+            resultadoProfissional.profissional,
+          ),
+
+          ...montarRelacoesCriacao(
+            dados,
+            resultadoProfissional.profissional,
           ),
         },
 
@@ -360,6 +569,8 @@ export async function atualizarAvaliacao(
   _estadoAnterior: AvaliacaoActionState,
   formData: FormData,
 ): Promise<AvaliacaoActionState> {
+  await exigirUsuarioAutenticado();
+
   if (!id) {
     return {
       sucesso: false,
@@ -370,7 +581,9 @@ export async function atualizarAvaliacao(
 
   const resultado =
     avaliacaoSchema.safeParse(
-      obterDadosFormulario(formData),
+      obterDadosFormulario(
+        formData,
+      ),
     );
 
   if (!resultado.success) {
@@ -379,11 +592,19 @@ export async function atualizarAvaliacao(
       mensagem:
         "Existem campos inválidos. Verifique os dados informados.",
       erros:
-        resultado.error.flatten().fieldErrors,
+        resultado.error.flatten()
+          .fieldErrors,
     };
   }
 
-  const dados = resultado.data;
+  const dados =
+    resultado.data;
+
+  const profissionalId =
+    obterTexto(
+      formData,
+      "profissionalId",
+    );
 
   try {
     const avaliacaoExiste =
@@ -391,6 +612,7 @@ export async function atualizarAvaliacao(
         where: {
           id,
         },
+
         select: {
           id: true,
         },
@@ -422,14 +644,33 @@ export async function atualizarAvaliacao(
       return erroImovel;
     }
 
+    const resultadoProfissional =
+      await buscarProfissional(
+        profissionalId,
+      );
+
+    if (
+      resultadoProfissional.erro
+    ) {
+      return resultadoProfissional.erro;
+    }
+
     await prisma.avaliacao.update({
       where: {
         id,
       },
 
-      data: montarDadosAvaliacao(
-        dados,
-      ),
+      data: {
+        ...montarDadosAvaliacaoBase(
+          dados,
+          resultadoProfissional.profissional,
+        ),
+
+        ...montarRelacoesAtualizacao(
+          dados,
+          resultadoProfissional.profissional,
+        ),
+      },
     });
   } catch (erro) {
     console.error(
@@ -456,12 +697,16 @@ export async function atualizarAvaliacao(
     `/avaliacoes/${id}/laudo`,
   );
 
-  redirect(`/avaliacoes/${id}`);
+  redirect(
+    `/avaliacoes/${id}`,
+  );
 }
 
 export async function excluirAvaliacao(
   id: string,
 ): Promise<ExcluirAvaliacaoActionState> {
+  await exigirUsuarioAutenticado();
+
   if (!id) {
     return {
       sucesso: false,
@@ -476,6 +721,7 @@ export async function excluirAvaliacao(
         where: {
           id,
         },
+
         select: {
           id: true,
         },
@@ -496,7 +742,9 @@ export async function excluirAvaliacao(
     });
 
     revalidatePath("/");
-    revalidatePath("/avaliacoes");
+    revalidatePath(
+      "/avaliacoes",
+    );
 
     return {
       sucesso: true,

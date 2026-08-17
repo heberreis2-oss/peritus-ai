@@ -2,6 +2,7 @@
 
 import { calcularMetodoEvolutivo } from "@/lib/calculos/metodoEvolutivo";
 import { prisma } from "@/lib/prisma";
+import { obterUsuarioSessao } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -173,12 +174,26 @@ function numerosDiferentes(
   );
 }
 
+async function exigirUsuarioAutenticado() {
+  const usuario =
+    await obterUsuarioSessao();
+
+  if (!usuario) {
+    throw new Error(
+      "Usuário não autenticado.",
+    );
+  }
+
+  return usuario;
+}
+
 export async function salvarMetodoEvolutivo(
   avaliacaoId: string,
   _estadoAnterior:
     MetodoEvolutivoActionState,
   formData: FormData,
 ): Promise<MetodoEvolutivoActionState> {
+  await exigirUsuarioAutenticado();
   const id =
     avaliacaoId.trim();
 

@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { obterUsuarioSessao } from "@/lib/auth";
 import { ambienteSchema } from "@/lib/validations/ambiente";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -28,12 +29,26 @@ function criarUrlAmbientes(
   return `/avaliacoes/${avaliacaoId}/vistorias/${vistoriaId}/ambientes`;
 }
 
+async function exigirUsuarioAutenticado() {
+  const usuario =
+    await obterUsuarioSessao();
+
+  if (!usuario) {
+    throw new Error(
+      "Usuário não autenticado.",
+    );
+  }
+
+  return usuario;
+}
+
 export async function criarAmbiente(
   avaliacaoId: string,
   vistoriaId: string,
   _estadoAnterior: AmbienteActionState,
   formData: FormData,
 ): Promise<AmbienteActionState> {
+  await exigirUsuarioAutenticado();
   const dadosFormulario =
     extrairDadosFormulario(formData);
 
@@ -124,6 +139,7 @@ export async function atualizarAmbiente(
   _estadoAnterior: AmbienteActionState,
   formData: FormData,
 ): Promise<AmbienteActionState> {
+  await exigirUsuarioAutenticado();
   const dadosFormulario = {
     nome: String(formData.get("nome") ?? ""),
     tipo: String(formData.get("tipo") ?? ""),
@@ -226,6 +242,7 @@ export async function excluirAmbiente(
   ambienteId: string,
   _estadoAnterior: AmbienteActionState,
 ): Promise<AmbienteActionState> {
+  await exigirUsuarioAutenticado();
   const ambiente =
     await prisma.ambienteVistoria.findFirst({
       where: {
@@ -338,6 +355,7 @@ export async function reordenarAmbiente(
   direcao: DirecaoReordenacao,
   _estadoAnterior: AmbienteActionState,
 ): Promise<AmbienteActionState> {
+  await exigirUsuarioAutenticado();
   const vistoria = await prisma.vistoria.findFirst({
     where: {
       id: vistoriaId,

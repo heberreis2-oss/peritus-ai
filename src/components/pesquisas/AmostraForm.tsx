@@ -16,11 +16,16 @@ import { useFormStatus } from "react-dom";
 
 export type AmostraFormValores = {
   fonte?: string;
+  dataColeta?: string;
   endereco?: string;
   bairro?: string;
   cidade?: string;
   estado?: string;
   tipoImovel?: string;
+  quartos?: string;
+  suites?: string;
+  banheiros?: string;
+  vagas?: string;
   area?: string;
   valorOferta?: string;
   valorMetroQuadrado?: string;
@@ -52,6 +57,10 @@ const tiposImovel = [
   {
     value: "CASA",
     label: "Casa",
+  },
+  {
+    value: "SOBRADO",
+    label: "Sobrado",
   },
   {
     value: "TERRENO",
@@ -366,6 +375,33 @@ export default function AmostraForm({
 
           <div>
             <label
+              htmlFor="dataColeta"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Data da coleta
+            </label>
+
+            <input
+              id="dataColeta"
+              name="dataColeta"
+              type="date"
+              defaultValue={
+                estado.valores?.dataColeta ??
+                valoresIniciais.dataColeta ??
+                ""
+              }
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            />
+
+            <MensagemErro
+              mensagens={
+                estado.erros?.dataColeta
+              }
+            />
+          </div>
+
+          <div>
+            <label
               htmlFor="tipoImovel"
               className="block text-sm font-medium text-slate-700"
             >
@@ -606,6 +642,128 @@ export default function AmostraForm({
       <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">
+            Características do comparável
+          </h2>
+
+          <p className="mt-1 text-sm text-slate-500">
+            Registre somente características efetivamente verificadas na fonte da amostra.
+          </p>
+        </div>
+
+        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <label
+              htmlFor="quartos"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Quartos
+            </label>
+
+            <input
+              id="quartos"
+              name="quartos"
+              type="number"
+              min={0}
+              step={1}
+              defaultValue={
+                estado.valores?.quartos ??
+                valoresIniciais.quartos ??
+                ""
+              }
+              placeholder="0"
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            />
+
+            <MensagemErro mensagens={estado.erros?.quartos} />
+          </div>
+
+          <div>
+            <label
+              htmlFor="suites"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Suítes
+            </label>
+
+            <input
+              id="suites"
+              name="suites"
+              type="number"
+              min={0}
+              step={1}
+              defaultValue={
+                estado.valores?.suites ??
+                valoresIniciais.suites ??
+                ""
+              }
+              placeholder="0"
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            />
+
+            <MensagemErro mensagens={estado.erros?.suites} />
+          </div>
+
+          <div>
+            <label
+              htmlFor="banheiros"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Banheiros
+            </label>
+
+            <input
+              id="banheiros"
+              name="banheiros"
+              type="number"
+              min={0}
+              step={1}
+              defaultValue={
+                estado.valores?.banheiros ??
+                valoresIniciais.banheiros ??
+                ""
+              }
+              placeholder="0"
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            />
+
+            <MensagemErro mensagens={estado.erros?.banheiros} />
+          </div>
+
+          <div>
+            <label
+              htmlFor="vagas"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Vagas
+            </label>
+
+            <input
+              id="vagas"
+              name="vagas"
+              type="number"
+              min={0}
+              step={1}
+              defaultValue={
+                estado.valores?.vagas ??
+                valoresIniciais.vagas ??
+                ""
+              }
+              placeholder="0"
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            />
+
+            <MensagemErro mensagens={estado.erros?.vagas} />
+          </div>
+        </div>
+
+        <p className="mt-4 text-xs leading-5 text-slate-500">
+          Se algum campo não se aplicar à tipologia pesquisada ou não estiver disponível na fonte, deixe-o em branco.
+        </p>
+      </section>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">
             Dados de mercado
           </h2>
 
@@ -772,10 +930,12 @@ export default function AmostraForm({
           O valor por metro quadrado
           é calculado automaticamente
           com base no valor da oferta
-          e na área. O valor
-          homogeneizado é calculado
-          usando o valor por m² e o
-          fator de oferta.
+          e na área. A prévia exibida
+          nesta tela considera o fator
+          de oferta. Os fatores
+          adicionais cadastrados na
+          amostra também compõem o
+          valor homogeneizado final.
         </p>
       </section>
 

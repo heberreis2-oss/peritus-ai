@@ -1,6 +1,10 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { obterUsuarioSessao } from "@/lib/auth";
+import {
+  invalidarConclusaoPesquisaMercado,
+} from "@/lib/avaliacoes/integridadePesquisa";
 import {
   fatorHomogeneizacaoSchema,
   type FatorHomogeneizacaoInput,
@@ -100,6 +104,10 @@ function revalidarPaginasFator(
 
   revalidatePath(
     `/avaliacoes/${avaliacaoId}/pesquisas`,
+  );
+
+  revalidatePath(
+    `/avaliacoes/${avaliacaoId}/resultado`,
   );
 
   revalidatePath(pesquisaUrl);
@@ -243,11 +251,25 @@ async function recalcularValorHomogeneizado(
   });
 }
 
+async function exigirUsuarioAutenticado() {
+  const usuario =
+    await obterUsuarioSessao();
+
+  if (!usuario) {
+    throw new Error(
+      "Usuário não autenticado.",
+    );
+  }
+
+  return usuario;
+}
+
 export async function criarFatorHomogeneizacao(
   _estadoAnterior:
     FatorHomogeneizacaoActionState,
   formData: FormData,
 ): Promise<FatorHomogeneizacaoActionState> {
+  await exigirUsuarioAutenticado();
   const valores =
     obterValoresFormulario(
       formData,
@@ -369,6 +391,16 @@ export async function criarFatorHomogeneizacao(
     };
   }
 
+  await invalidarConclusaoPesquisaMercado(
+    dados.pesquisaId,
+    dados.avaliacaoId,
+  );
+
+  await invalidarConclusaoPesquisaMercado(
+    dados.pesquisaId,
+    dados.avaliacaoId,
+  );
+
   revalidarPaginasFator(
     dados.avaliacaoId,
     dados.pesquisaId,
@@ -388,6 +420,7 @@ export async function atualizarFatorHomogeneizacao(
     FatorHomogeneizacaoActionState,
   formData: FormData,
 ): Promise<FatorHomogeneizacaoActionState> {
+  await exigirUsuarioAutenticado();
   const valores =
     obterValoresFormulario(
       formData,
@@ -557,6 +590,7 @@ export async function atualizarFatorHomogeneizacao(
 export async function excluirFatorHomogeneizacao(
   formData: FormData,
 ): Promise<void> {
+  await exigirUsuarioAutenticado();
   const fatorId =
     obterTexto(
       formData,
@@ -639,6 +673,11 @@ export async function excluirFatorHomogeneizacao(
     return;
   }
 
+  await invalidarConclusaoPesquisaMercado(
+    pesquisaId,
+    avaliacaoId,
+  );
+
   revalidarPaginasFator(
     avaliacaoId,
     pesquisaId,
@@ -650,6 +689,7 @@ export async function listarFatoresHomogeneizacao(
   pesquisaId: string,
   avaliacaoId: string,
 ) {
+  await exigirUsuarioAutenticado();
   const amostra =
     await prisma.amostraMercado.findFirst({
       where: {
@@ -697,6 +737,7 @@ export async function obterFatorHomogeneizacao(
   pesquisaId: string,
   avaliacaoId: string,
 ) {
+  await exigirUsuarioAutenticado();
   return prisma
     .fatorHomogeneizacao
     .findFirst({

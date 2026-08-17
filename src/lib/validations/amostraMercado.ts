@@ -3,6 +3,7 @@ import { z } from "zod";
 const tiposImovel = [
   "APARTAMENTO",
   "CASA",
+  "SOBRADO",
   "TERRENO",
   "SALA_COMERCIAL",
   "LOJA",
@@ -17,8 +18,36 @@ function textoOpcional() {
     .string()
     .trim()
     .transform((valor) => {
-      return valor === "" ? undefined : valor;
+      return valor === ""
+        ? undefined
+        : valor;
     })
+    .optional();
+}
+
+function dataOpcional(
+  nomeCampo: string,
+) {
+  return z
+    .string()
+    .trim()
+    .transform((valor) => {
+      return valor === ""
+        ? undefined
+        : valor;
+    })
+    .refine(
+      (valor) => {
+        if (!valor) {
+          return true;
+        }
+
+        return /^\d{4}-\d{2}-\d{2}$/.test(
+          valor,
+        );
+      },
+      `${nomeCampo} deve ser uma data válida.`,
+    )
     .optional();
 }
 
@@ -43,25 +72,75 @@ function numeroOpcional(
         return valor;
       }
 
-      const texto = valor.trim();
+      const texto =
+        valor.trim();
 
       if (texto === "") {
         return undefined;
       }
 
-      const normalizado = texto
-        .replace(/\s/g, "")
-        .replace(/\./g, "")
-        .replace(",", ".");
+      const normalizado =
+        texto
+          .replace(/\s/g, "")
+          .replace(/\./g, "")
+          .replace(",", ".");
 
-      return Number(normalizado);
+      return Number(
+        normalizado,
+      );
     },
     z
       .number({
-        message: `${nomeCampo} deve ser um número válido.`,
+        message:
+          `${nomeCampo} deve ser um número válido.`,
       })
       .finite(
         `${nomeCampo} deve ser um número válido.`,
+      )
+      .nonnegative(
+        `${nomeCampo} não pode ser negativo.`,
+      )
+      .optional(),
+  );
+}
+
+function numeroInteiroOpcional(
+  nomeCampo: string,
+) {
+  return z.preprocess(
+    (valor) => {
+      if (
+        valor === undefined ||
+        valor === null ||
+        valor === ""
+      ) {
+        return undefined;
+      }
+
+      if (typeof valor === "number") {
+        return valor;
+      }
+
+      if (typeof valor !== "string") {
+        return valor;
+      }
+
+      const texto =
+        valor.trim();
+
+      if (!texto) {
+        return undefined;
+      }
+
+      return Number(texto);
+    },
+    z
+      .number({
+        message:
+          `${nomeCampo} deve ser um número válido.`,
+      })
+      .int(
+        `${nomeCampo} deve ser um número inteiro.`,
       )
       .nonnegative(
         `${nomeCampo} não pode ser negativo.`,
@@ -88,13 +167,22 @@ export const amostraMercadoSchema =
         "A avaliação é obrigatória.",
       ),
 
-    fonte: textoOpcional(),
+    fonte:
+      textoOpcional(),
 
-    endereco: textoOpcional(),
+    dataColeta:
+      dataOpcional(
+        "A data da coleta",
+      ),
 
-    bairro: textoOpcional(),
+    endereco:
+      textoOpcional(),
 
-    cidade: textoOpcional(),
+    bairro:
+      textoOpcional(),
+
+    cidade:
+      textoOpcional(),
 
     estado: z
       .string()
@@ -117,30 +205,58 @@ export const amostraMercadoSchema =
 
     tipoImovel: z
       .union([
-        z.enum(tiposImovel),
+        z.enum(
+          tiposImovel,
+        ),
         z.literal(""),
       ])
-      .transform((valor) => {
-        return valor === ""
-          ? undefined
-          : valor;
-      })
+      .transform(
+        (valor) =>
+          valor === ""
+            ? undefined
+            : valor,
+      )
       .optional(),
 
-    area: numeroOpcional("A área"),
+    quartos:
+      numeroInteiroOpcional(
+        "A quantidade de quartos",
+      ),
 
-    valorOferta: numeroOpcional(
-      "O valor da oferta",
-    ),
+    suites:
+      numeroInteiroOpcional(
+        "A quantidade de suítes",
+      ),
+
+    banheiros:
+      numeroInteiroOpcional(
+        "A quantidade de banheiros",
+      ),
+
+    vagas:
+      numeroInteiroOpcional(
+        "A quantidade de vagas",
+      ),
+
+    area:
+      numeroOpcional(
+        "A área",
+      ),
+
+    valorOferta:
+      numeroOpcional(
+        "O valor da oferta",
+      ),
 
     valorMetroQuadrado:
       numeroOpcional(
         "O valor por metro quadrado",
       ),
 
-    fatorOferta: numeroOpcional(
-      "O fator de oferta",
-    ),
+    fatorOferta:
+      numeroOpcional(
+        "O fator de oferta",
+      ),
 
     valorHomogeneizado:
       numeroOpcional(
@@ -150,11 +266,12 @@ export const amostraMercadoSchema =
     link: z
       .string()
       .trim()
-      .transform((valor) => {
-        return valor === ""
-          ? undefined
-          : valor;
-      })
+      .transform(
+        (valor) =>
+          valor === ""
+            ? undefined
+            : valor,
+      )
       .refine(
         (valor) => {
           if (!valor) {
@@ -172,9 +289,11 @@ export const amostraMercadoSchema =
       )
       .optional(),
 
-    telefoneContato: textoOpcional(),
+    telefoneContato:
+      textoOpcional(),
 
-    observacoes: textoOpcional(),
+    observacoes:
+      textoOpcional(),
   });
 
 export type AmostraMercadoInput =
@@ -190,6 +309,10 @@ export const tiposImovelOptions = [
   {
     value: "CASA",
     label: "Casa",
+  },
+  {
+    value: "SOBRADO",
+    label: "Sobrado",
   },
   {
     value: "TERRENO",

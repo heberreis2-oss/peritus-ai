@@ -7,6 +7,10 @@ type AvaliacaoDetalhesPageProps = {
   params: Promise<{
     id: string;
   }>;
+
+  searchParams: Promise<{
+    dadosJudiciais?: string;
+  }>;
 };
 
 type EtapaStatus =
@@ -23,6 +27,11 @@ type Etapa = {
   href: string;
   acao: string;
   detalhes?: string;
+};
+
+const naturezaTrabalhoLabels: Record<string, string> = {
+  EXTRAJUDICIAL: "Extrajudicial / Particular",
+  JUDICIAL: "Judicial",
 };
 
 const finalidadeLabels: Record<string, string> = {
@@ -309,8 +318,13 @@ export const dynamic = "force-dynamic";
 
 export default async function AvaliacaoDetalhesPage({
   params,
+  searchParams,
 }: AvaliacaoDetalhesPageProps) {
   const { id } = await params;
+
+  const {
+    dadosJudiciais,
+  } = await searchParams;
 
   const avaliacao =
     await prisma.avaliacao.findUnique({
@@ -428,12 +442,8 @@ export default async function AvaliacaoDetalhesPage({
     notFound();
   }
 
-  const status =
-    statusConfig[avaliacao.status] ?? {
-      label: avaliacao.status,
-      className:
-        "border-slate-200 bg-slate-100 text-slate-700",
-    };
+  const ehJudicial =
+    avaliacao.naturezaTrabalho === "JUDICIAL";
 
   const enderecoImovel =
     avaliacao.imovel
@@ -779,6 +789,35 @@ export default async function AvaliacaoDetalhesPage({
   const avaliacaoFinalizada =
     etapasConcluidas === etapas.length;
 
+  /*
+   * O status exibido no Centro da Avaliação
+   * deve refletir o estado real do fluxo.
+   *
+   * Antes, a tela usava duas fontes diferentes:
+   * - avaliacao.status para o badge superior;
+   * - etapasConcluidas para "Avaliação concluída".
+   *
+   * Isso permitia exibir simultaneamente
+   * "Em andamento" e "Avaliação concluída".
+   *
+   * CANCELADA continua tendo prioridade.
+   */
+  const statusEfetivoChave =
+    avaliacao.status === "CANCELADA"
+      ? "CANCELADA"
+      : avaliacaoFinalizada
+        ? "CONCLUIDA"
+        : avaliacao.status === "CONCLUIDA"
+          ? "EM_ANDAMENTO"
+          : avaliacao.status;
+
+  const status =
+    statusConfig[statusEfetivoChave] ?? {
+      label: statusEfetivoChave,
+      className:
+        "border-slate-200 bg-slate-100 text-slate-700",
+    };
+
   const etapaAtualTexto =
     avaliacaoFinalizada
       ? "Todas as etapas foram concluídas."
@@ -795,6 +834,11 @@ export default async function AvaliacaoDetalhesPage({
       activeItem="Avaliações"
     >
       <div className="space-y-6">
+        {dadosJudiciais === "salvos" ? (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-semibold text-emerald-800">
+            Dados judiciais preenchidos com sucesso.
+          </div>
+        ) : null}
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="border-b border-slate-200 bg-slate-50 px-6 py-6">
             <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
@@ -808,6 +852,19 @@ export default async function AvaliacaoDetalhesPage({
                     className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${status.className}`}
                   >
                     {status.label}
+                  </span>
+
+                  <span
+                    className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${
+                      ehJudicial
+                        ? "border-violet-200 bg-violet-50 text-violet-700"
+                        : "border-slate-200 bg-white text-slate-600"
+                    }`}
+                  >
+                    {naturezaTrabalhoLabels[
+                      avaliacao.naturezaTrabalho
+                    ] ??
+                      avaliacao.naturezaTrabalho}
                   </span>
                 </div>
 
@@ -839,6 +896,15 @@ export default async function AvaliacaoDetalhesPage({
                   Editar avaliação
                 </Link>
 
+                {ehJudicial ? (
+                  <Link
+                    href={`/avaliacoes/${avaliacao.id}/dados-judiciais`}
+                    className="inline-flex items-center justify-center rounded-lg border border-violet-200 bg-violet-50 px-5 py-2.5 text-sm font-semibold text-violet-700 transition hover:bg-violet-100"
+                  >
+                    Dados Judiciais
+                  </Link>
+                ) : null}
+
                 {avaliacaoFinalizada ? (
                   <span className="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white">
                     Avaliação concluída ✓
@@ -855,7 +921,7 @@ export default async function AvaliacaoDetalhesPage({
             </div>
           </div>
 
-          <div className="grid gap-px bg-slate-200 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-px bg-slate-200 sm:grid-cols-2 lg:grid-cols-5">
             <div className="bg-white p-5">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Valor avaliado
@@ -865,6 +931,25 @@ export default async function AvaliacaoDetalhesPage({
                 {formatarMoeda(
                   avaliacao.valorAvaliado,
                 )}
+              </p>
+            </div>
+
+            <div className="bg-white p-5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Natureza
+              </p>
+
+              <p
+                className={`mt-2 text-lg font-bold ${
+                  ehJudicial
+                    ? "text-violet-700"
+                    : "text-slate-900"
+                }`}
+              >
+                {naturezaTrabalhoLabels[
+                  avaliacao.naturezaTrabalho
+                ] ??
+                  avaliacao.naturezaTrabalho}
               </p>
             </div>
 

@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { obterUsuarioSessao } from "@/lib/auth";
 import {
   pesquisaMercadoSchema,
   type PesquisaMercadoFormData,
@@ -284,10 +285,24 @@ function revalidarRotasPesquisa(
   }
 }
 
+async function exigirUsuarioAutenticado() {
+  const usuario =
+    await obterUsuarioSessao();
+
+  if (!usuario) {
+    throw new Error(
+      "Usuário não autenticado.",
+    );
+  }
+
+  return usuario;
+}
+
 export async function criarPesquisaMercado(
   _estadoAnterior: PesquisaMercadoActionState,
   formData: FormData,
 ): Promise<PesquisaMercadoActionState> {
+  await exigirUsuarioAutenticado();
   const resultado =
     pesquisaMercadoSchema.safeParse(
       obterDadosFormulario(formData),
@@ -391,6 +406,7 @@ export async function atualizarPesquisaMercado(
   _estadoAnterior: PesquisaMercadoActionState,
   formData: FormData,
 ): Promise<PesquisaMercadoActionState> {
+  await exigirUsuarioAutenticado();
   if (!id) {
     return {
       sucesso: false,
@@ -518,6 +534,7 @@ export async function atualizarPesquisaMercado(
 export async function marcarPesquisaComoPrincipal(
   pesquisaId: string,
 ): Promise<PesquisaPrincipalActionState> {
+  await exigirUsuarioAutenticado();
   if (!pesquisaId) {
     return {
       sucesso: false,
@@ -612,6 +629,7 @@ export async function marcarPesquisaComoPrincipal(
 export async function obterPesquisaMercado(
   id: string,
 ) {
+  await exigirUsuarioAutenticado();
   return prisma.pesquisaMercado.findUnique({
     where: {
       id,
@@ -622,6 +640,7 @@ export async function obterPesquisaMercado(
 export async function obterPesquisaPrincipal(
   avaliacaoId: string,
 ) {
+  await exigirUsuarioAutenticado();
   if (!avaliacaoId) {
     return null;
   }
@@ -633,7 +652,15 @@ export async function obterPesquisaPrincipal(
         principal: true,
       },
       include: {
-        amostras: true,
+        amostras: {
+          include: {
+            fatoresHomogeneizacao: {
+              orderBy: {
+                ordem: "asc",
+              },
+            },
+          },
+        },
       },
       orderBy: {
         atualizadoEm: "desc",
@@ -652,7 +679,15 @@ export async function obterPesquisaPrincipal(
       },
     },
     include: {
-      amostras: true,
+      amostras: {
+        include: {
+          fatoresHomogeneizacao: {
+            orderBy: {
+              ordem: "asc",
+            },
+          },
+        },
+      },
     },
     orderBy: {
       atualizadoEm: "desc",

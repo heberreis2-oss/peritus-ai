@@ -23,6 +23,10 @@ const menuPrincipal: MenuItem[] = [
     href: "/imoveis",
   },
   {
+    label: "Profissionais",
+    href: "/profissionais",
+  },
+  {
     label: "Financeiro",
     href: "/financeiro",
   },
@@ -77,13 +81,11 @@ export default function Sidebar({
   activeItem = "Dashboard",
 }: SidebarProps) {
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-[#0f1f3d] text-white md:flex">
-      <div className="border-b border-white/10 px-6 py-6">
-        <Link href="/">
-          <h1 className="text-xl font-bold tracking-wide">
-            PERITUS AI
-          </h1>
-        </Link>
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col bg-[#0f1f3d] md:flex">
+      <div className="border-b border-white/10 px-6 py-5">
+        <h1 className="text-xl font-bold tracking-wide text-white">
+          PERITUS AI
+        </h1>
 
         <p className="mt-1 text-xs text-blue-200/70">
           Avaliação e Perícia Imobiliária

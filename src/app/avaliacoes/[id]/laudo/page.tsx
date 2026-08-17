@@ -17,6 +17,10 @@ import { QuadroValorMercado } from "@/components/laudo/QuadroValorMercado";
 import { RegistroFotografico } from "@/components/laudo/RegistroFotografico";
 import { SecaoLaudo } from "@/components/laudo/SecaoLaudo";
 import { SeloCofeciCreci } from "@/components/laudo/SeloCofeciCreci";
+import {
+analisarPesquisaMercado,
+sanearAmostrasChauvenet,
+} from "@/lib/avaliacoes/comparativo";
 import { concluirAvaliacao } from "@/lib/calculos/conclusaoAvaliacao";
 import { prisma } from "@/lib/prisma";
 
@@ -667,6 +671,40 @@ export default async function LaudoPage({
             bairroRegiao: true,
             status: true,
 
+            amostras: {
+              orderBy: {
+                criadoEm: "asc",
+              },
+              select: {
+                id: true,
+                fonte: true,
+                dataColeta: true,
+                endereco: true,
+                bairro: true,
+                cidade: true,
+                estado: true,
+                tipoImovel: true,
+                area: true,
+                valorOferta: true,
+                valorMetroQuadrado: true,
+                fatorOferta: true,
+                valorHomogeneizado: true,
+                fatoresHomogeneizacao: {
+                  orderBy: {
+                    ordem: "asc",
+                  },
+                  select: {
+                    id: true,
+                    codigo: true,
+                    nome: true,
+                    valor: true,
+                    ordem: true,
+                    observacoes: true,
+                  },
+                },
+              },
+            },
+
             _count: {
               select: {
                 amostras: true,
@@ -675,6 +713,46 @@ export default async function LaudoPage({
           },
         })
       : null;
+
+  const analisePesquisaLocacao =
+    pesquisaLocacao
+      ? analisarPesquisaMercado(
+          pesquisaLocacao.amostras.map(
+            (amostra) => ({
+              id: amostra.id,
+              valorHomogeneizado:
+                amostra.valorHomogeneizado,
+            }),
+          ),
+        )
+      : null;
+
+  const saneamentoPesquisaLocacao =
+    pesquisaLocacao
+      ? sanearAmostrasChauvenet(
+          pesquisaLocacao.amostras
+            .map((amostra) => ({
+              id: amostra.id,
+              valor:
+                converterNumero(
+                  amostra.valorHomogeneizado,
+                ) ?? Number.NaN,
+            }))
+            .filter((amostra) =>
+              Number.isFinite(
+                amostra.valor,
+              ),
+            ),
+        )
+      : null;
+
+  const idsAmostrasExcluidasLocacao =
+    new Set(
+      saneamentoPesquisaLocacao
+        ?.amostrasExcluidas.map(
+          (amostra) => amostra.id,
+        ) ?? [],
+    );
 
   const pesquisaInvolutivo =
     metodoInvolutivo &&
@@ -770,27 +848,63 @@ export default async function LaudoPage({
         ?.areaAdotada,
     );
 
-  const valorUnitarioLocativo =
+  const valorUnitarioLocativoSalvo =
     converterNumero(
       avaliacao.calculoValorLocativo
         ?.valorUnitarioReferencia,
     );
 
-  const valorLocativoCalculado =
+  const valorUnitarioLocativo =
+    analisePesquisaLocacao?.valorUnitarioAdotado ??
+    valorUnitarioLocativoSalvo;
+
+  const valorLocativoCalculadoSalvo =
     converterNumero(
       avaliacao.calculoValorLocativo
         ?.valorLocativoCalculado,
     );
 
-  const valorLocativoAdotado =
+  const valorLocativoCalculado =
+    areaLocativaAdotada !== null &&
+    areaLocativaAdotada > 0 &&
+    valorUnitarioLocativo !== null &&
+    valorUnitarioLocativo > 0
+      ? Math.round(
+          areaLocativaAdotada *
+            valorUnitarioLocativo *
+            100,
+        ) / 100
+      : valorLocativoCalculadoSalvo;
+
+  const valorLocativoAdotadoSalvo =
     converterNumero(
       avaliacao.calculoValorLocativo
         ?.valorAdotado,
-    ) ??
-    valorLocativoCalculado ??
-    converterNumero(
-      avaliacao.valorAvaliado,
     );
+
+  const valorLocativoAdotado =
+    analisePesquisaLocacao &&
+    valorLocativoCalculado !== null
+      ? converterNumero(
+          avaliacao.valorAvaliado,
+        ) ??
+        valorLocativoCalculado
+      : valorLocativoAdotadoSalvo ??
+        valorLocativoCalculado ??
+        converterNumero(
+          avaliacao.valorAvaliado,
+        );
+
+  const observacoesLocacaoLaudo =
+    pesquisaLocacao &&
+    analisePesquisaLocacao &&
+    valorUnitarioLocativo !== null
+      ? `Valor locativo determinado pelo Método Comparativo Direto de Dados de Mercado, com base na pesquisa ${pesquisaLocacao.codigo} — ${pesquisaLocacao.titulo}, composta por ${analisePesquisaLocacao.quantidadeFinal} elemento(s) válido(s), adotando-se o valor unitário de referência de ${formatarValorUnitarioLocativo(
+          valorUnitarioLocativo,
+        )}.`
+      : avaliacao.calculoValorLocativo
+          ?.observacoes ??
+        null;
 
   const valorFinalEvolutivo =
     converterNumero(
@@ -878,10 +992,11 @@ export default async function LaudoPage({
             converterNumero(
               avaliacao.valorAvaliado,
             )
-          : resultado?.valorFinal ??
-            converterNumero(
+          : converterNumero(
               avaliacao.valorAvaliado,
-            );
+            ) ??
+            resultado?.valorFinal ??
+            null;
 
   const valorUnitario =
     ehLocacao
@@ -935,14 +1050,22 @@ export default async function LaudoPage({
                   valorFinal,
                 )}.`
             : null
-          : resultado
-              ?.conclusaoTextual
-              ?.trim() ||
-            gerarConclusaoAlternativa({
-              valorFinal,
-              valorUnitario,
-              areaAvalianda: area.valor,
-            });
+          : resultado &&
+              valorFinal !== null &&
+              valorUnitario !== null &&
+              area.valor > 0
+            ? `Considerando o tratamento técnico da pesquisa de mercado, o valor unitário adotado de ${formatarValorUnitario(
+                valorUnitario,
+              )} e a área avalianda de ${formatarArea(
+                area.valor,
+              )}, conclui-se que o valor de mercado do imóvel avaliando, na data de referência, corresponde a ${formatarMoeda(
+                valorFinal,
+              )}.`
+            : gerarConclusaoAlternativa({
+                valorFinal,
+                valorUnitario,
+                areaAvalianda: area.valor,
+              });
 
   const vistoriaPrincipal =
     avaliacao.vistorias[0] ?? null;
@@ -2095,53 +2218,248 @@ export default async function LaudoPage({
                   titulo="Pesquisa de mercado para locação"
                 >
                   {pesquisaLocacao ? (
-                    <dl>
-                      <LinhaLaudo
-                        titulo="Pesquisa"
-                        valor={`${pesquisaLocacao.codigo} — ${pesquisaLocacao.titulo}`}
-                      />
+                    <div className="space-y-7">
+                      <dl>
+                        <LinhaLaudo
+                          titulo="Pesquisa"
+                          valor={`${pesquisaLocacao.codigo} — ${pesquisaLocacao.titulo}`}
+                        />
 
-                      <LinhaLaudo
-                        titulo="Tipologia pesquisada"
-                        valor={formatarEnum(
-                          pesquisaLocacao.tipologia,
-                        )}
-                      />
+                        <LinhaLaudo
+                          titulo="Tipologia pesquisada"
+                          valor={formatarEnum(
+                            pesquisaLocacao.tipologia,
+                          )}
+                        />
 
-                      <LinhaLaudo
-                        titulo="Região"
-                        valor={
-                          [
-                            pesquisaLocacao.bairroRegiao,
-                            pesquisaLocacao.cidade,
-                            pesquisaLocacao.estado,
-                          ]
-                            .filter(Boolean)
-                            .join(" — ") ||
-                          "Não informada"
-                        }
-                      />
+                        <LinhaLaudo
+                          titulo="Região"
+                          valor={
+                            [
+                              pesquisaLocacao.bairroRegiao,
+                              pesquisaLocacao.cidade,
+                              pesquisaLocacao.estado,
+                            ]
+                              .filter(Boolean)
+                              .join(" — ") ||
+                            "Não informada"
+                          }
+                        />
 
-                      <LinhaLaudo
-                        titulo="Elementos cadastrados"
-                        valor={
-                          pesquisaLocacao
-                            ._count.amostras
-                        }
-                      />
+                        <LinhaLaudo
+                          titulo="Elementos cadastrados"
+                          valor={pesquisaLocacao._count.amostras}
+                        />
 
-                      <LinhaLaudo
-                        titulo="Status"
-                        valor={
-                          pesquisaLocacao.status ===
-                          "CONCLUIDA"
-                            ? "Concluída"
-                            : formatarEnum(
-                                pesquisaLocacao.status,
-                              )
-                        }
-                      />
-                    </dl>
+                        <LinhaLaudo
+                          titulo="Status"
+                          valor={
+                            pesquisaLocacao.status === "CONCLUIDA"
+                              ? "Concluída"
+                              : formatarEnum(pesquisaLocacao.status)
+                          }
+                        />
+                      </dl>
+
+                      {pesquisaLocacao.amostras.length > 0 ? (
+                        <div className="print:break-inside-avoid">
+                          <p className="mb-3 text-xs font-black uppercase tracking-wide text-zinc-700">
+                            Elementos comparativos e homogeneização
+                          </p>
+
+                          <div className="overflow-x-auto print:overflow-visible">
+                            <table className="w-full table-fixed border-collapse text-[10px] leading-4">
+                              <thead>
+                                <tr className="bg-zinc-100 text-left text-zinc-700">
+                                  <th className="w-[4%] border border-zinc-300 p-1.5">#</th>
+                                  <th className="w-[25%] border border-zinc-300 p-1.5">Fonte / localização</th>
+                                  <th className="w-[9%] border border-zinc-300 p-1.5 text-right">Área</th>
+                                  <th className="w-[12%] border border-zinc-300 p-1.5 text-right">Oferta</th>
+                                  <th className="w-[11%] border border-zinc-300 p-1.5 text-right">R$/m²</th>
+                                  <th className="w-[9%] border border-zinc-300 p-1.5 text-right">F. oferta</th>
+                                  <th className="w-[18%] border border-zinc-300 p-1.5">Fatores adicionais</th>
+                                  <th className="w-[12%] border border-zinc-300 p-1.5 text-right">Homogeneizado</th>
+                                </tr>
+                              </thead>
+
+                              <tbody>
+                                {pesquisaLocacao.amostras.map(
+                                  (amostra, indice) => {
+                                    const fatoresAdicionais =
+                                      amostra.fatoresHomogeneizacao
+                                        .map(
+                                          (fator) =>
+                                            `${fator.nome || fator.codigo}: ${formatarNumero(
+                                              converterNumero(fator.valor),
+                                              4,
+                                            )}`,
+                                        )
+                                        .join("; ");
+
+                                    const localizacao = [
+                                      amostra.endereco,
+                                      amostra.bairro,
+                                      amostra.cidade,
+                                      amostra.estado,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(" — ");
+
+                                    const excluidaPorChauvenet =
+                                      idsAmostrasExcluidasLocacao.has(
+                                        amostra.id,
+                                      );
+
+                                    return (
+                                      <tr
+                                        key={amostra.id}
+                                        className={`align-top print:break-inside-avoid ${
+                                          excluidaPorChauvenet
+                                            ? "bg-red-50/70"
+                                            : ""
+                                        }`}
+                                      >
+                                        <td className="border border-zinc-300 p-1.5 font-semibold">
+                                          {indice + 1}
+                                        </td>
+
+                                        <td className="border border-zinc-300 p-1.5">
+                                          <div className="break-words font-semibold text-zinc-900">
+                                            {amostra.fonte || "Fonte não informada"}
+                                          </div>
+
+                                          <div className="mt-1">
+                                            {excluidaPorChauvenet ? (
+                                              <span className="inline-flex rounded border border-red-300 bg-red-100 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wide text-red-800">
+                                                Excluída — Chauvenet
+                                              </span>
+                                            ) : (
+                                              <span className="inline-flex rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-emerald-800">
+                                                Aceita
+                                              </span>
+                                            )}
+                                          </div>
+
+                                          <div className="mt-1 break-words text-zinc-600">
+                                            {localizacao || "Localização não informada"}
+                                          </div>
+                                          <div className="mt-1 text-[9px] text-zinc-500">
+                                            Coleta: {formatarData(amostra.dataColeta)}
+                                          </div>
+                                        </td>
+
+                                        <td className="border border-zinc-300 p-1.5 text-right">
+                                          {formatarArea(converterNumero(amostra.area))}
+                                        </td>
+                                        <td className="border border-zinc-300 p-1.5 text-right">
+                                          {formatarMoeda(converterNumero(amostra.valorOferta))}
+                                        </td>
+                                        <td className="border border-zinc-300 p-1.5 text-right">
+                                          {formatarValorUnitarioLocativo(
+                                            converterNumero(amostra.valorMetroQuadrado),
+                                          )}
+                                        </td>
+                                        <td className="border border-zinc-300 p-1.5 text-right">
+                                          {formatarNumero(
+                                            converterNumero(amostra.fatorOferta),
+                                            4,
+                                          )}
+                                        </td>
+                                        <td className="break-words border border-zinc-300 p-1.5">
+                                          {fatoresAdicionais || "Nenhum"}
+                                        </td>
+                                        <td className="border border-zinc-300 p-1.5 text-right font-bold">
+                                          {formatarValorUnitarioLocativo(
+                                            converterNumero(amostra.valorHomogeneizado),
+                                          )}
+                                        </td>
+                                      </tr>
+                                    );
+                                  },
+                                )}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      ) : null}
+
+                      {analisePesquisaLocacao ? (
+                        <div className="border border-zinc-300 bg-zinc-50 p-5 print:break-inside-avoid">
+                          <p className="text-xs font-black uppercase tracking-wide text-zinc-700">
+                            Tratamento estatístico e saneamento
+                          </p>
+
+                          <div className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+                            <div className="flex justify-between gap-4 border-b border-zinc-200 pb-2">
+                              <span className="text-sm text-zinc-600">Amostras válidas</span>
+                              <strong className="text-sm text-zinc-950">
+                                {analisePesquisaLocacao.quantidadeValida}
+                              </strong>
+                            </div>
+                            <div className="flex justify-between gap-4 border-b border-zinc-200 pb-2">
+                              <span className="text-sm text-zinc-600">Amostras aceitas</span>
+                              <strong className="text-sm text-zinc-950">
+                                {analisePesquisaLocacao.quantidadeFinal}
+                              </strong>
+                            </div>
+                            <div className="flex justify-between gap-4 border-b border-zinc-200 pb-2">
+                              <span className="text-sm text-zinc-600">Excluídas por Chauvenet</span>
+                              <strong className="text-sm text-zinc-950">
+                                {analisePesquisaLocacao.quantidadeExcluida}
+                              </strong>
+                            </div>
+                            <div className="flex justify-between gap-4 border-b border-zinc-200 pb-2">
+                              <span className="text-sm text-zinc-600">Média saneada</span>
+                              <strong className="text-sm text-zinc-950">
+                                {formatarValorUnitarioLocativo(
+                                  analisePesquisaLocacao.estatisticasSaneadas.media,
+                                )}
+                              </strong>
+                            </div>
+                            <div className="flex justify-between gap-4 border-b border-zinc-200 pb-2">
+                              <span className="text-sm text-zinc-600">Mediana</span>
+                              <strong className="text-sm text-zinc-950">
+                                {formatarValorUnitarioLocativo(
+                                  analisePesquisaLocacao.estatisticasSaneadas.mediana,
+                                )}
+                              </strong>
+                            </div>
+                            <div className="flex justify-between gap-4 border-b border-zinc-200 pb-2">
+                              <span className="text-sm text-zinc-600">Desvio-padrão amostral</span>
+                              <strong className="text-sm text-zinc-950">
+                                {formatarValorUnitarioLocativo(
+                                  analisePesquisaLocacao.estatisticasSaneadas
+                                    .desvioPadraoAmostral,
+                                )}
+                              </strong>
+                            </div>
+                            <div className="flex justify-between gap-4 border-b border-zinc-200 pb-2">
+                              <span className="text-sm text-zinc-600">Coeficiente de variação</span>
+                              <strong className="text-sm text-zinc-950">
+                                {formatarPercentual(
+                                  analisePesquisaLocacao.estatisticasSaneadas
+                                    .coeficienteVariacao,
+                                )}
+                              </strong>
+                            </div>
+                            <div className="flex justify-between gap-4 border-b border-zinc-200 pb-2">
+                              <span className="text-sm text-zinc-600">Valor unitário adotado</span>
+                              <strong className="text-sm text-zinc-950">
+                                {formatarValorUnitarioLocativo(
+                                  analisePesquisaLocacao.valorUnitarioAdotado,
+                                )}
+                              </strong>
+                            </div>
+                          </div>
+
+                          <p className="mt-4 text-sm leading-6 text-zinc-700">
+                            {analisePesquisaLocacao.houveSaneamento
+                              ? `O critério de Chauvenet identificou e excluiu ${analisePesquisaLocacao.quantidadeExcluida} elemento(s) discrepante(s) antes da adoção do valor unitário de referência.`
+                              : "Não foram identificados elementos discrepantes pelo critério de Chauvenet."}
+                          </p>
+                        </div>
+                      ) : null}
+                    </div>
                   ) : (
                     <p className="text-sm text-zinc-600">
                       Pesquisa de mercado de locação não localizada.
@@ -2224,18 +2542,14 @@ export default async function LaudoPage({
                     </div>
                   ) : null}
 
-                  {avaliacao.calculoValorLocativo
-                    ?.observacoes ? (
+                  {observacoesLocacaoLaudo ? (
                     <div className="mt-6 border border-zinc-300 bg-zinc-50 p-5 print:break-inside-avoid">
                       <p className="text-xs font-black uppercase tracking-wide text-zinc-700">
                         Observações técnicas
                       </p>
 
                       <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-zinc-800">
-                        {
-                          avaliacao.calculoValorLocativo
-                            .observacoes
-                        }
+                        {observacoesLocacaoLaudo}
                       </p>
                     </div>
                   ) : null}

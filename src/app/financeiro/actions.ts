@@ -5,6 +5,7 @@ import type {
   TipoMovimentacao,
 } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { obterUsuarioSessao } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -176,9 +177,23 @@ function validarStatus(
   }
 }
 
+async function exigirUsuarioAutenticado() {
+  const usuario =
+    await obterUsuarioSessao();
+
+  if (!usuario) {
+    throw new Error(
+      "Usuário não autenticado.",
+    );
+  }
+
+  return usuario;
+}
+
 export async function criarMovimentacao(
   formData: FormData,
 ): Promise<void> {
+  await exigirUsuarioAutenticado();
   const tipo = obterTexto(formData, "tipo");
   const status = obterTexto(formData, "status");
   const descricao = obterTexto(
@@ -270,6 +285,7 @@ export async function atualizarMovimentacao(
   movimentacaoId: string,
   formData: FormData,
 ): Promise<void> {
+  await exigirUsuarioAutenticado();
   const id = movimentacaoId.trim();
 
   if (!id) {
@@ -389,6 +405,7 @@ export async function atualizarMovimentacao(
 export async function excluirMovimentacao(
   movimentacaoId: string,
 ): Promise<void> {
+  await exigirUsuarioAutenticado();
   const id = movimentacaoId.trim();
 
   if (!id) {

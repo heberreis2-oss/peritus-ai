@@ -64,6 +64,7 @@ export type AvaliacaoInitialData = {
   imovelId: string;
   titulo: string;
   finalidade: string;
+  naturezaTrabalho?: string;
   dataVistoria: string;
   dataReferencia: string;
   valorAvaliado: string;
@@ -110,9 +111,18 @@ export type CalculoInvolutivoInitialData = {
   observacoes: string;
 };
 
+export type ProfissionalOption = {
+  id: string;
+  nome: string;
+  titulo: string | null;
+  creci: string | null;
+  cnai: string | null;
+};
+
 type NovaAvaliacaoFormProps = {
   clientes: ClienteOption[];
   imoveis: ImovelOption[];
+  profissionais?: ProfissionalOption[];
 
   modo?:
     | "novo"
@@ -148,6 +158,7 @@ type FormDataState = {
   imovelId: string;
   titulo: string;
   finalidade: string;
+  naturezaTrabalho: string;
   dataVistoria: string;
   dataReferencia: string;
   valorAvaliado: string;
@@ -173,6 +184,7 @@ const estadoInicialFormulario:
     imovelId: "",
     titulo: "",
     finalidade: "",
+    naturezaTrabalho: "EXTRAJUDICIAL",
     dataVistoria: "",
     dataReferencia: "",
     valorAvaliado: "",
@@ -185,6 +197,17 @@ const estadoInicialFormulario:
     observacoes: "",
     status: "RASCUNHO",
   };
+
+const naturezasTrabalho = [
+  {
+    value: "EXTRAJUDICIAL",
+    label: "Extrajudicial / Particular",
+  },
+  {
+    value: "JUDICIAL",
+    label: "Judicial",
+  },
+];
 
 const finalidades = [
   {
@@ -202,10 +225,6 @@ const finalidades = [
   {
     value: "GARANTIA",
     label: "Garantia",
-  },
-  {
-    value: "JUDICIAL",
-    label: "Judicial",
   },
   {
     value: "INVENTARIO",
@@ -323,6 +342,21 @@ function formatarDecimalHerdado(
   );
 }
 
+function montarRegistroProfissional(
+  profissional: ProfissionalOption,
+) {
+  return [
+    profissional.creci
+      ? `CRECI ${profissional.creci}`
+      : null,
+    profissional.cnai
+      ? `CNAI ${profissional.cnai}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" | ");
+}
+
 function MensagemErro({
   mensagens,
 }: {
@@ -344,6 +378,7 @@ function MensagemErro({
 export default function NovaAvaliacaoForm({
   clientes,
   imoveis,
+  profissionais = [],
   modo = "novo",
   initialData,
 
@@ -374,6 +409,10 @@ export default function NovaAvaliacaoForm({
 
             finalidade:
               initialData.finalidade,
+
+            naturezaTrabalho:
+              initialData.naturezaTrabalho ??
+              "EXTRAJUDICIAL",
 
             dataVistoria:
               initialData.dataVistoria,
@@ -411,6 +450,20 @@ export default function NovaAvaliacaoForm({
         : estadoInicialFormulario,
     );
 
+  const profissionalInicial =
+    initialData
+      ? profissionais.find(
+          (profissional) =>
+            profissional.nome ===
+            initialData.responsavelTecnico,
+        )?.id ?? ""
+      : "";
+
+  const [
+    profissionalSelecionadoId,
+    setProfissionalSelecionadoId,
+  ] = useState(profissionalInicial);
+
   const action =
     modo === "editar" &&
     initialData?.id
@@ -442,6 +495,40 @@ export default function NovaAvaliacaoForm({
           }),
         ),
       [clientes],
+    );
+
+  const opcoesProfissionais =
+    useMemo(
+      () =>
+        profissionais.map(
+          (profissional) => ({
+            value: profissional.id,
+            label: [
+              profissional.nome,
+              profissional.titulo,
+              montarRegistroProfissional(
+                profissional,
+              ),
+            ]
+              .filter(Boolean)
+              .join(" — "),
+          }),
+        ),
+      [profissionais],
+    );
+
+  const profissionalSelecionado =
+    useMemo(
+      () =>
+        profissionais.find(
+          (profissional) =>
+            profissional.id ===
+            profissionalSelecionadoId,
+        ) ?? null,
+      [
+        profissionalSelecionadoId,
+        profissionais,
+      ],
     );
 
   const imoveisFiltrados =
@@ -555,6 +642,34 @@ export default function NovaAvaliacaoForm({
 
         [campo]:
           valor,
+      }),
+    );
+  }
+
+  function alterarProfissional(
+    valor: string,
+  ) {
+    setProfissionalSelecionadoId(
+      valor,
+    );
+
+    const profissional =
+      profissionais.find(
+        (item) =>
+          item.id === valor,
+      );
+
+    setFormData(
+      (dadosAtuais) => ({
+        ...dadosAtuais,
+        responsavelTecnico:
+          profissional?.nome ?? "",
+        registroProfissional:
+          profissional
+            ? montarRegistroProfissional(
+                profissional,
+              )
+            : "",
       }),
     );
   }
@@ -827,6 +942,48 @@ export default function NovaAvaliacaoForm({
                   </span>
                 )}
               </div>
+            </div>
+
+            <div>
+              <FormField
+                label="Natureza do trabalho"
+                htmlFor="naturezaTrabalho"
+                required
+              >
+                <SelectInput
+                  id="naturezaTrabalho"
+                  name="naturezaTrabalho"
+                  value={
+                    formData
+                      .naturezaTrabalho
+                  }
+                  onChange={(
+                    valor,
+                  ) =>
+                    atualizarCampo(
+                      "naturezaTrabalho",
+                      valor,
+                    )
+                  }
+                  options={
+                    naturezasTrabalho
+                  }
+                  required
+                />
+              </FormField>
+
+              <MensagemErro
+                mensagens={
+                  estado.erros
+                    ?.naturezaTrabalho
+                }
+              />
+
+              <p className="mt-2 text-xs text-slate-500">
+                Selecione Judicial para
+                habilitar o fluxo próprio
+                de PTAM judicial.
+              </p>
             </div>
 
             <div>
@@ -1255,29 +1412,92 @@ export default function NovaAvaliacaoForm({
               />
             </div>
 
-            <div>
+            <div className="sm:col-span-2">
               <FormField
                 label="Responsável técnico"
-                htmlFor="responsavelTecnico"
+                htmlFor="profissionalId"
               >
-                <TextInput
-                  id="responsavelTecnico"
-                  name="responsavelTecnico"
+                <SelectInput
+                  id="profissionalId"
+                  name="profissionalId"
                   value={
-                    formData
-                      .responsavelTecnico
+                    profissionalSelecionadoId
                   }
-                  onChange={(
-                    valor,
-                  ) =>
-                    atualizarCampo(
-                      "responsavelTecnico",
-                      valor,
-                    )
+                  onChange={
+                    alterarProfissional
                   }
-                  placeholder="Nome do responsável técnico"
+                  options={
+                    opcoesProfissionais
+                  }
+                  placeholder={
+                    profissionais.length
+                      ? "Selecione o profissional"
+                      : "Nenhum profissional cadastrado"
+                  }
                 />
               </FormField>
+
+              <input
+                type="hidden"
+                name="responsavelTecnico"
+                value={
+                  formData.responsavelTecnico
+                }
+              />
+
+              <input
+                type="hidden"
+                name="registroProfissional"
+                value={
+                  formData.registroProfissional
+                }
+              />
+
+              {profissionalSelecionado ? (
+                <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+                  <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">
+                    Dados profissionais
+                  </p>
+
+                  <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                    <div>
+                      <p className="text-xs text-emerald-700">
+                        Profissional
+                      </p>
+                      <p className="mt-1 text-sm font-semibold text-emerald-950">
+                        {profissionalSelecionado.nome}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-emerald-700">
+                        Qualificação
+                      </p>
+                      <p className="mt-1 text-sm font-semibold text-emerald-950">
+                        {profissionalSelecionado.titulo ||
+                          "Não informada"}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-emerald-700">
+                        Registros
+                      </p>
+                      <p className="mt-1 text-sm font-semibold text-emerald-950">
+                        {montarRegistroProfissional(
+                          profissionalSelecionado,
+                        ) || "Não informados"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ) : profissionais.length === 0 ? (
+                <p className="mt-2 text-xs leading-5 text-amber-700">
+                  Cadastre primeiro um profissional em
+                  /profissionais para preencher automaticamente
+                  o responsável técnico, CRECI e CNAI.
+                </p>
+              ) : null}
 
               <MensagemErro
                 mensagens={
@@ -1285,31 +1505,6 @@ export default function NovaAvaliacaoForm({
                     ?.responsavelTecnico
                 }
               />
-            </div>
-
-            <div>
-              <FormField
-                label="Registro profissional"
-                htmlFor="registroProfissional"
-              >
-                <TextInput
-                  id="registroProfissional"
-                  name="registroProfissional"
-                  value={
-                    formData
-                      .registroProfissional
-                  }
-                  onChange={(
-                    valor,
-                  ) =>
-                    atualizarCampo(
-                      "registroProfissional",
-                      valor,
-                    )
-                  }
-                  placeholder="Ex.: CREA, CAU ou CNAI"
-                />
-              </FormField>
 
               <MensagemErro
                 mensagens={

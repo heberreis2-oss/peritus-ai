@@ -133,13 +133,27 @@ export default function FatoresHomogeneizacao({
     );
 
   const fatoresDisponiveis =
-    useMemo(
-      () =>
-        obterFatoresHomogeneizacaoPorTipo(
-          tipoImovel,
-        ),
-      [tipoImovel],
-    );
+    useMemo(() => {
+      const codigosJaUtilizados =
+        new Set(
+          fatores.map(
+            (fator) =>
+              fator.codigo,
+          ),
+        );
+
+      return obterFatoresHomogeneizacaoPorTipo(
+        tipoImovel,
+      ).filter(
+        (fator) =>
+          !codigosJaUtilizados.has(
+            fator.codigo,
+          ),
+      );
+    }, [
+      tipoImovel,
+      fatores,
+    ]);
 
   const fatorSelecionado =
     obterFatorHomogeneizacaoPorCodigo(
@@ -234,7 +248,7 @@ export default function FatoresHomogeneizacao({
           }
         />
 
-        <div className="grid gap-5 sm:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <label
               htmlFor="codigo"
@@ -330,6 +344,34 @@ export default function FatoresHomogeneizacao({
           </div>
         </div>
 
+        <div className="mt-5">
+          <label
+            htmlFor="observacoes"
+            className="block text-sm font-medium text-slate-700"
+          >
+            Justificativa técnica
+          </label>
+
+          <textarea
+            id="observacoes"
+            name="observacoes"
+            rows={3}
+            required
+            placeholder="Explique objetivamente por que este fator e este coeficiente foram adotados para tornar a amostra comparável ao imóvel avaliando."
+            className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+          />
+
+          <p className="mt-1 text-xs leading-5 text-slate-500">
+            A justificativa fará parte da rastreabilidade técnica da memória de cálculo.
+          </p>
+
+          <MensagemErro
+            mensagens={
+              estado.erros?.observacoes
+            }
+          />
+        </div>
+
         <div className="mt-5 flex justify-end">
           <BotaoSalvar />
         </div>
@@ -367,6 +409,10 @@ export default function FatoresHomogeneizacao({
                       Coeficiente
                     </th>
 
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      Justificativa técnica
+                    </th>
+
                     <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-600">
                       Ações
                     </th>
@@ -393,6 +439,11 @@ export default function FatoresHomogeneizacao({
                           {formatarFator(
                             fator.valor,
                           )}
+                        </td>
+
+                        <td className="min-w-[280px] px-4 py-3 text-sm leading-6 text-slate-600">
+                          {fator.observacoes?.trim() ||
+                            "Sem justificativa registrada"}
                         </td>
 
                         <td className="whitespace-nowrap px-4 py-3 text-right">
@@ -465,7 +516,9 @@ export default function FatoresHomogeneizacao({
           homogeneizado utilizando o valor
           por metro quadrado, o fator de
           oferta e os fatores adicionais
-          cadastrados.
+          cadastrados. Cada fator adicional
+          deve possuir justificativa técnica
+          registrada pelo avaliador.
         </p>
       </div>
     </section>

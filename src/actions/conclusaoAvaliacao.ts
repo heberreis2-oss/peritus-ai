@@ -2,6 +2,7 @@
 
 import { concluirAvaliacao } from "@/lib/calculos/conclusaoAvaliacao";
 import { prisma } from "@/lib/prisma";
+import { obterUsuarioSessao } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -101,9 +102,23 @@ function obterAreaAvalianda(imovel: {
   );
 }
 
+async function exigirUsuarioAutenticado() {
+  const usuario =
+    await obterUsuarioSessao();
+
+  if (!usuario) {
+    throw new Error(
+      "Usuário não autenticado.",
+    );
+  }
+
+  return usuario;
+}
+
 export async function salvarResultadoAvaliacao(
   avaliacaoId: string,
 ) {
+  await exigirUsuarioAutenticado();
   if (!avaliacaoId) {
     throw new Error(
       "Avaliação não informada.",
