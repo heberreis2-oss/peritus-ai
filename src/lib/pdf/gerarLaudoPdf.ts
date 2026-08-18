@@ -391,10 +391,18 @@ export async function gerarLaudoPdf({
           );
         });
 
+    const ehLaudoJudicial =
+      (await page
+        .locator("body")
+        .innerText())
+        .includes("PTAM Judicial");
+
     const rodapeEsquerdo =
       modoRascunho
         ? "RASCUNHO — Documento sem validade técnica"
-        : "Parecer Técnico de Avaliação Mercadológica";
+        : ehLaudoJudicial
+          ? "Parecer Técnico de Avaliação Mercadológica — Judicial"
+          : "Parecer Técnico de Avaliação Mercadológica";
 
     const pdf =
       await page.pdf({

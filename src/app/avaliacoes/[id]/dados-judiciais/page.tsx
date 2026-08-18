@@ -15,6 +15,70 @@ type DadosJudiciaisPageProps = {
   }>;
 };
 
+type DocumentoPadrao = {
+  campo: string;
+  descricao: string;
+  ajuda: string;
+};
+
+const DOCUMENTOS_PADRAO: DocumentoPadrao[] = [
+  {
+    campo: "documentoMatricula",
+    descricao: "Matrícula do imóvel",
+    ajuda:
+      "Marque somente se a matrícula ou certidão equivalente tiver sido efetivamente examinada.",
+  },
+
+  {
+    campo: "documentoIPTU",
+    descricao: "Carnê ou espelho de IPTU",
+    ajuda:
+      "Marque somente se o documento fiscal tiver sido efetivamente consultado.",
+  },
+
+  {
+    campo: "documentoPlanta",
+    descricao: "Plantas ou projetos do imóvel",
+    ajuda:
+      "Planta arquitetônica, projeto aprovado ou documento técnico equivalente.",
+  },
+
+  {
+    campo: "documentoCertidao",
+    descricao: "Certidões apresentadas",
+    ajuda:
+      "Certidões utilizadas como elemento da análise técnica.",
+  },
+
+  {
+    campo: "documentoAutos",
+    descricao: "Documentos constantes nos autos",
+    ajuda:
+      "Marque quando documentos do processo tiverem sido efetivamente examinados.",
+  },
+
+  {
+    campo: "documentoEscritura",
+    descricao: "Escritura pública",
+    ajuda:
+      "Marque somente se a escritura tiver integrado a documentação analisada.",
+  },
+
+  {
+    campo: "documentoContrato",
+    descricao: "Contrato ou instrumento particular",
+    ajuda:
+      "Contrato de compra e venda, cessão ou outro instrumento efetivamente analisado.",
+  },
+
+  {
+    campo: "documentoCondominio",
+    descricao: "Documentos do condomínio",
+    ajuda:
+      "Convenção, declaração, demonstrativo ou outro documento condominial relevante.",
+  },
+];
+
 function Campo({
   label,
   name,
@@ -63,6 +127,7 @@ function AreaTexto({
   required = false,
   placeholder,
   rows = 5,
+  descricao,
 }: {
   label: string;
   name: string;
@@ -70,6 +135,7 @@ function AreaTexto({
   required?: boolean;
   placeholder?: string;
   rows?: number;
+  descricao?: string;
 }) {
   return (
     <div>
@@ -86,6 +152,12 @@ function AreaTexto({
         ) : null}
       </label>
 
+      {descricao ? (
+        <p className="mt-1 text-xs leading-5 text-slate-500">
+          {descricao}
+        </p>
+      ) : null}
+
       <textarea
         id={name}
         name={name}
@@ -93,23 +165,211 @@ function AreaTexto({
         required={required}
         placeholder={placeholder}
         rows={rows}
-        className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-950 focus:ring-2 focus:ring-slate-950/10"
+        className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm leading-6 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-950 focus:ring-2 focus:ring-slate-950/10"
       />
     </div>
   );
+}
+
+function normalizarTexto(
+  valor: string,
+) {
+  return valor
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(
+      /[\u0300-\u036f]/g,
+      "",
+    )
+    .replace(/\s+/g, " ");
+}
+
+function separarDocumentos(
+  valor:
+    | string
+    | null
+    | undefined,
+) {
+  if (!valor?.trim()) {
+    return [];
+  }
+
+  return valor
+    .split(/\r?\n|;/)
+    .flatMap((linha) => {
+      /*
+       * Compatibilidade com cadastros
+       * antigos que usavam uma frase
+       * separada por vírgulas.
+       */
+      if (
+        linha.includes(",") &&
+        !DOCUMENTOS_PADRAO.some(
+          (documento) =>
+            normalizarTexto(
+              linha,
+            ) ===
+            normalizarTexto(
+              documento.descricao,
+            ),
+        )
+      ) {
+        return linha.split(",");
+      }
+
+      return [linha];
+    })
+    .map((item) =>
+      item.trim(),
+    )
+    .filter(Boolean);
+}
+
+function documentoEstaMarcado(
+  documentosExistentes: string[],
+  descricao: string,
+) {
+  const descricaoNormalizada =
+    normalizarTexto(descricao);
+
+  return documentosExistentes.some(
+    (documento) => {
+      const documentoNormalizado =
+        normalizarTexto(
+          documento,
+        );
+
+      if (
+        documentoNormalizado ===
+        descricaoNormalizada
+      ) {
+        return true;
+      }
+
+      /*
+       * Compatibilidade com textos
+       * antigos mais genéricos.
+       */
+      if (
+        descricaoNormalizada.includes(
+          "matricula",
+        ) &&
+        documentoNormalizado.includes(
+          "matricula",
+        )
+      ) {
+        return true;
+      }
+
+      if (
+        descricaoNormalizada.includes(
+          "iptu",
+        ) &&
+        documentoNormalizado.includes(
+          "iptu",
+        )
+      ) {
+        return true;
+      }
+
+      if (
+        descricaoNormalizada.includes(
+          "autos",
+        ) &&
+        documentoNormalizado.includes(
+          "autos",
+        )
+      ) {
+        return true;
+      }
+
+      if (
+        descricaoNormalizada.includes(
+          "planta",
+        ) &&
+        documentoNormalizado.includes(
+          "planta",
+        )
+      ) {
+        return true;
+      }
+
+      if (
+        descricaoNormalizada.includes(
+          "certido",
+        ) &&
+        documentoNormalizado.includes(
+          "certido",
+        )
+      ) {
+        return true;
+      }
+
+      if (
+        descricaoNormalizada.includes(
+          "escritura",
+        ) &&
+        documentoNormalizado.includes(
+          "escritura",
+        )
+      ) {
+        return true;
+      }
+
+      if (
+        descricaoNormalizada.includes(
+          "contrato",
+        ) &&
+        documentoNormalizado.includes(
+          "contrato",
+        )
+      ) {
+        return true;
+      }
+
+      if (
+        descricaoNormalizada.includes(
+          "condominio",
+        ) &&
+        documentoNormalizado.includes(
+          "condominio",
+        )
+      ) {
+        return true;
+      }
+
+      return false;
+    },
+  );
+}
+
+function obterOutrosDocumentos(
+  documentosExistentes: string[],
+) {
+  return documentosExistentes
+    .filter(
+      (documento) =>
+        !DOCUMENTOS_PADRAO.some(
+          (padrao) =>
+            documentoEstaMarcado(
+              [documento],
+              padrao.descricao,
+            ),
+        ),
+    )
+    .join("\n");
 }
 
 export default async function DadosJudiciaisPage({
   params,
   searchParams,
 }: DadosJudiciaisPageProps) {
-  const {
-    id,
-  } = await params;
+  const { id } =
+    await params;
 
-  const {
-    salvo,
-  } = await searchParams;
+  const { salvo } =
+    await searchParams;
 
   const avaliacao =
     await prisma.avaliacao.findUnique({
@@ -129,15 +389,24 @@ export default async function DadosJudiciaisPage({
             tribunal: true,
             comarca: true,
             vara: true,
+
             autorRequerente: true,
             reuRequerido: true,
+
             magistrado: true,
+
             objetoPericia: true,
+
             dataDiligencia: true,
             localDiligencia: true,
-            descricaoDiligencia: true,
-            documentosAnalisados: true,
-            observacoesProcessuais: true,
+            descricaoDiligencia:
+              true,
+
+            documentosAnalisados:
+              true,
+
+            observacoesProcessuais:
+              true,
           },
         },
       },
@@ -160,6 +429,17 @@ export default async function DadosJudiciaisPage({
       avaliacao.id,
     );
 
+  const documentosExistentes =
+    separarDocumentos(
+      avaliacao.dadosJudiciais
+        ?.documentosAnalisados,
+    );
+
+  const outrosDocumentos =
+    obterOutrosDocumentos(
+      documentosExistentes,
+    );
+
   return (
     <main className="min-h-screen bg-slate-50">
       <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:py-10">
@@ -167,12 +447,14 @@ export default async function DadosJudiciaisPage({
           href={`/avaliacoes/${avaliacao.id}`}
           className="inline-flex text-sm font-semibold text-slate-600 transition hover:text-slate-950"
         >
-          ← Voltar para a avaliação
+          ← Voltar para a
+          avaliação
         </Link>
 
         {salvo === "1" ? (
           <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-semibold text-emerald-800">
-            Dados judiciais salvos com sucesso.
+            Dados judiciais salvos
+            com sucesso.
           </div>
         ) : null}
 
@@ -187,11 +469,17 @@ export default async function DadosJudiciaisPage({
             </h1>
 
             <p className="mt-2 text-sm text-slate-600">
-              {avaliacao.codigo} — {avaliacao.titulo}
+              {avaliacao.codigo} —{" "}
+              {avaliacao.titulo}
             </p>
 
             <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-500">
-              Preencha os dados básicos do processo. Estas informações serão utilizadas na estrutura do PTAM judicial.
+              Preencha os dados
+              processuais e registre
+              somente informações que
+              possam ser efetivamente
+              sustentadas no trabalho
+              técnico.
             </p>
           </div>
 
@@ -201,11 +489,14 @@ export default async function DadosJudiciaisPage({
           >
             <section>
               <h2 className="text-lg font-bold text-slate-950">
-                Identificação processual
+                Identificação
+                processual
               </h2>
 
               <p className="mt-1 text-sm text-slate-500">
-                Dados do processo, do juízo e das partes.
+                Dados do processo,
+                do juízo e das
+                partes.
               </p>
 
               <div className="mt-5 grid gap-5 sm:grid-cols-2">
@@ -214,7 +505,8 @@ export default async function DadosJudiciaisPage({
                     label="Número do processo"
                     name="numeroProcesso"
                     defaultValue={
-                      avaliacao.dadosJudiciais
+                      avaliacao
+                        .dadosJudiciais
                         ?.numeroProcesso
                     }
                     required
@@ -226,7 +518,8 @@ export default async function DadosJudiciaisPage({
                   label="Tribunal"
                   name="tribunal"
                   defaultValue={
-                    avaliacao.dadosJudiciais
+                    avaliacao
+                      .dadosJudiciais
                       ?.tribunal
                   }
                   required
@@ -237,7 +530,8 @@ export default async function DadosJudiciaisPage({
                   label="Comarca"
                   name="comarca"
                   defaultValue={
-                    avaliacao.dadosJudiciais
+                    avaliacao
+                      .dadosJudiciais
                       ?.comarca
                   }
                   required
@@ -248,7 +542,8 @@ export default async function DadosJudiciaisPage({
                   label="Vara"
                   name="vara"
                   defaultValue={
-                    avaliacao.dadosJudiciais
+                    avaliacao
+                      .dadosJudiciais
                       ?.vara
                   }
                   required
@@ -259,7 +554,8 @@ export default async function DadosJudiciaisPage({
                   label="Magistrado"
                   name="magistrado"
                   defaultValue={
-                    avaliacao.dadosJudiciais
+                    avaliacao
+                      .dadosJudiciais
                       ?.magistrado
                   }
                   placeholder="Opcional nesta etapa"
@@ -269,7 +565,8 @@ export default async function DadosJudiciaisPage({
                   label="Autor / Requerente"
                   name="autorRequerente"
                   defaultValue={
-                    avaliacao.dadosJudiciais
+                    avaliacao
+                      .dadosJudiciais
                       ?.autorRequerente
                   }
                   required
@@ -279,7 +576,8 @@ export default async function DadosJudiciaisPage({
                   label="Réu / Requerido"
                   name="reuRequerido"
                   defaultValue={
-                    avaliacao.dadosJudiciais
+                    avaliacao
+                      .dadosJudiciais
                       ?.reuRequerido
                   }
                   required
@@ -289,11 +587,15 @@ export default async function DadosJudiciaisPage({
 
             <section className="border-t border-slate-200 pt-8">
               <h2 className="text-lg font-bold text-slate-950">
-                Perícia e diligência
+                Perícia e
+                diligência
               </h2>
 
               <p className="mt-1 text-sm text-slate-500">
-                Registre o objeto determinado para a perícia e os elementos da diligência técnica.
+                Registre o objeto
+                determinado para a
+                perícia e os elementos
+                da diligência técnica.
               </p>
 
               <div className="mt-5 space-y-5">
@@ -301,7 +603,8 @@ export default async function DadosJudiciaisPage({
                   label="Objeto da perícia"
                   name="objetoPericia"
                   defaultValue={
-                    avaliacao.dadosJudiciais
+                    avaliacao
+                      .dadosJudiciais
                       ?.objetoPericia
                   }
                   required
@@ -315,7 +618,8 @@ export default async function DadosJudiciaisPage({
                       htmlFor="dataDiligencia"
                       className="block text-sm font-semibold text-slate-700"
                     >
-                      Data da diligência
+                      Data da
+                      diligência
                     </label>
 
                     <input
@@ -323,11 +627,15 @@ export default async function DadosJudiciaisPage({
                       name="dataDiligencia"
                       type="date"
                       defaultValue={
-                        avaliacao.dadosJudiciais
+                        avaliacao
+                          .dadosJudiciais
                           ?.dataDiligencia
                           ? avaliacao.dadosJudiciais.dataDiligencia
                               .toISOString()
-                              .slice(0, 10)
+                              .slice(
+                                0,
+                                10,
+                              )
                           : ""
                       }
                       className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-slate-950 focus:ring-2 focus:ring-slate-950/10"
@@ -338,7 +646,8 @@ export default async function DadosJudiciaisPage({
                     label="Local da diligência"
                     name="localDiligencia"
                     defaultValue={
-                      avaliacao.dadosJudiciais
+                      avaliacao
+                        .dadosJudiciais
                         ?.localDiligencia
                     }
                     placeholder="Ex.: endereço do imóvel ou local determinado pelo juízo"
@@ -349,35 +658,157 @@ export default async function DadosJudiciaisPage({
                   label="Descrição da diligência"
                   name="descricaoDiligencia"
                   defaultValue={
-                    avaliacao.dadosJudiciais
+                    avaliacao
+                      .dadosJudiciais
                       ?.descricaoDiligencia
                   }
                   placeholder="Registre presença das partes, condições de acesso, ocorrências e procedimentos realizados."
                   rows={5}
                 />
+              </div>
+            </section>
 
+            <section className="border-t border-slate-200 pt-8">
+              <div>
+                <h2 className="text-lg font-bold text-slate-950">
+                  Documentos
+                  efetivamente
+                  analisados
+                </h2>
+
+                <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">
+                  Marque somente os
+                  documentos que foram
+                  efetivamente
+                  disponibilizados e
+                  examinados pelo
+                  avaliador. O PERITUS
+                  não incluirá
+                  automaticamente
+                  documentos no laudo.
+                </p>
+              </div>
+
+              <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                <p className="text-sm font-semibold text-amber-950">
+                  Atenção
+                </p>
+
+                <p className="mt-1 text-xs leading-5 text-amber-900">
+                  Não marque
+                  matrícula, IPTU,
+                  autos ou qualquer
+                  outro documento
+                  apenas porque ele é
+                  normalmente utilizado
+                  em uma avaliação.
+                  Esta relação deve
+                  corresponder ao que
+                  realmente foi
+                  examinado neste caso.
+                </p>
+              </div>
+
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                {DOCUMENTOS_PADRAO.map(
+                  (documento) => {
+                    const marcado =
+                      documentoEstaMarcado(
+                        documentosExistentes,
+                        documento.descricao,
+                      );
+
+                    return (
+                      <label
+                        key={
+                          documento.campo
+                        }
+                        className="flex cursor-pointer gap-3 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-slate-400"
+                      >
+                        <input
+                          type="checkbox"
+                          name={
+                            documento.campo
+                          }
+                          defaultChecked={
+                            marcado
+                          }
+                          className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-slate-950 focus:ring-slate-950"
+                        />
+
+                        <span>
+                          <span className="block text-sm font-semibold text-slate-800">
+                            {
+                              documento.descricao
+                            }
+                          </span>
+
+                          <span className="mt-1 block text-xs leading-5 text-slate-500">
+                            {
+                              documento.ajuda
+                            }
+                          </span>
+                        </span>
+                      </label>
+                    );
+                  },
+                )}
+              </div>
+
+              <div className="mt-6">
                 <AreaTexto
-                  label="Documentos analisados"
-                  name="documentosAnalisados"
+                  label="Outros documentos analisados"
+                  name="outrosDocumentosAnalisados"
                   defaultValue={
-                    avaliacao.dadosJudiciais
-                      ?.documentosAnalisados
+                    outrosDocumentos
                   }
-                  placeholder="Ex.: matrícula, carnê de IPTU, plantas, documentos juntados aos autos, certidões..."
+                  descricao="Informe somente documentos efetivamente analisados que não aparecem no checklist. Use uma linha para cada documento."
+                  placeholder={`Ex.:
+Laudo técnico anterior apresentado nos autos
+Memorial descritivo fornecido pelo condomínio
+Certidão municipal específica`}
                   rows={5}
                 />
-
-                <AreaTexto
-                  label="Observações processuais"
-                  name="observacoesProcessuais"
-                  defaultValue={
-                    avaliacao.dadosJudiciais
-                      ?.observacoesProcessuais
-                  }
-                  placeholder="Registre informações processuais relevantes para a elaboração do PTAM judicial."
-                  rows={4}
-                />
               </div>
+
+              {documentosExistentes.length ===
+              0 ? (
+                <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-sm font-semibold text-slate-700">
+                    Nenhum documento
+                    está atualmente
+                    registrado como
+                    analisado.
+                  </p>
+
+                  <p className="mt-1 text-xs leading-5 text-slate-500">
+                    Isso é permitido.
+                    Se a avaliação foi
+                    realizada apenas
+                    com os elementos
+                    disponíveis na
+                    vistoria e na
+                    pesquisa de
+                    mercado, não é
+                    necessário inventar
+                    documentação.
+                  </p>
+                </div>
+              ) : null}
+            </section>
+
+            <section className="border-t border-slate-200 pt-8">
+              <AreaTexto
+                label="Observações processuais"
+                name="observacoesProcessuais"
+                defaultValue={
+                  avaliacao
+                    .dadosJudiciais
+                    ?.observacoesProcessuais
+                }
+                placeholder="Registre informações processuais relevantes para a elaboração do PTAM judicial."
+                rows={5}
+              />
             </section>
 
             <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-6 sm:flex-row sm:items-center sm:justify-end">
@@ -392,7 +823,8 @@ export default async function DadosJudiciaisPage({
                 type="submit"
                 className="inline-flex min-h-11 items-center justify-center rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
               >
-                Salvar dados judiciais
+                Salvar dados
+                judiciais
               </button>
             </div>
           </form>

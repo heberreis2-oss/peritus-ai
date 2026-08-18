@@ -12,9 +12,11 @@ import {
 
 import { prisma } from "@/lib/prisma";
 import { obterUsuarioSessao } from "@/lib/auth";
+
 import {
   sincronizarStatusAvaliacao,
 } from "@/lib/avaliacoes/statusAvaliacao";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -22,22 +24,82 @@ type DecimalLike = {
   toString(): string;
 };
 
+type FatorHomogeneizacaoFinalizacao = {
+  id: string;
+  codigo: string;
+  nome: string;
+
+  valor:
+    | DecimalLike
+    | number;
+
+  observacoes: string | null;
+};
+
 type AmostraPesquisaFinalizacao = {
   id: string;
+
   fonte: string | null;
   dataColeta: Date | null;
+
   endereco: string | null;
   bairro: string | null;
   cidade: string | null;
   estado: string | null;
+
   tipoImovel: string | null;
-  area: DecimalLike | number | null;
-  valorOferta: DecimalLike | number | null;
+
+  quartos: number | null;
+  suites: number | null;
+  banheiros: number | null;
+  vagas: number | null;
+
+  area:
+    | DecimalLike
+    | number
+    | null;
+
+  valorOferta:
+    | DecimalLike
+    | number
+    | null;
+
   valorMetroQuadrado:
     | DecimalLike
     | number
     | null;
+
   valorHomogeneizado:
+    | DecimalLike
+    | number
+    | null;
+
+  observacoes: string | null;
+
+  fatoresHomogeneizacao:
+    FatorHomogeneizacaoFinalizacao[];
+};
+
+type ImovelComparabilidade = {
+  id: string;
+  tipo: string;
+
+  quartos: number | null;
+  suites: number | null;
+  banheiros: number | null;
+  vagas: number | null;
+
+  areaTerreno:
+    | DecimalLike
+    | number
+    | null;
+
+  areaConstruida:
+    | DecimalLike
+    | number
+    | null;
+
+  areaPrivativa:
     | DecimalLike
     | number
     | null;
@@ -47,6 +109,12 @@ type PendenciaAmostra = {
   id: string;
   indice: number;
   pendencias: string[];
+};
+
+type PendenciaComparabilidade = {
+  id: string;
+  indice: number;
+  diferencas: string[];
 };
 
 function converterDecimalParaNumero(
@@ -66,7 +134,9 @@ function converterDecimalParaNumero(
   const numero =
     typeof valor === "number"
       ? valor
-      : Number(valor.toString());
+      : Number(
+          valor.toString(),
+        );
 
   if (!Number.isFinite(numero)) {
     return null;
@@ -97,11 +167,30 @@ function dataValida(
   );
 }
 
+function normalizarTexto(
+  valor:
+    | string
+    | null
+    | undefined,
+) {
+  return (valor ?? "")
+    .trim()
+    .toUpperCase()
+    .normalize("NFD")
+    .replace(
+      /[\u0300-\u036f]/g,
+      "",
+    );
+}
+
 /*
- * Validação documental da amostra.
+ * =========================================================
+ * VALIDAÇÃO DOCUMENTAL DA AMOSTRA
+ * =========================================================
  *
  * Esta etapa NÃO faz saneamento
  * estatístico e NÃO decide coeficientes.
+ *
  * Ela apenas verifica se o elemento
  * possui dados mínimos para integrar
  * uma pesquisa comparativa concluída.
@@ -305,6 +394,298 @@ function montarMensagemPendencias(
   );
 }
 
+/*
+ * =========================================================
+ * COMPARABILIDADE
+ * =========================================================
+ *
+ * Verifica diferenças objetivas
+ * entre o imóvel avaliando e cada
+ * elemento comparável.
+ *
+ * IMPORTANTE:
+ *
+ * A função NÃO cria fatores
+ * automaticamente.
+ *
+ * Ela apenas identifica diferenças
+ * que precisam ter tratamento
+ * técnico pelo avaliador.
+ */
+function obterDiferencasComparabilidade(
+  amostra: AmostraPesquisaFinalizacao,
+  imovel: ImovelComparabilidade,
+) {
+  const diferencas: string[] = [];
+
+  if (
+    textoPreenchido(
+      amostra.tipoImovel,
+    ) &&
+    textoPreenchido(
+      imovel.tipo,
+    ) &&
+    normalizarTexto(
+      amostra.tipoImovel,
+    ) !==
+      normalizarTexto(
+        imovel.tipo,
+      )
+  ) {
+    diferencas.push(
+      `tipologia (${amostra.tipoImovel} na amostra e ${imovel.tipo} no avaliando)`,
+    );
+  }
+
+  if (
+    imovel.quartos !== null &&
+    amostra.quartos !== null &&
+    imovel.quartos !==
+      amostra.quartos
+  ) {
+    diferencas.push(
+      `quartos (${amostra.quartos} na amostra e ${imovel.quartos} no avaliando)`,
+    );
+  }
+
+  if (
+    imovel.suites !== null &&
+    amostra.suites !== null &&
+    imovel.suites !==
+      amostra.suites
+  ) {
+    diferencas.push(
+      `suítes (${amostra.suites} na amostra e ${imovel.suites} no avaliando)`,
+    );
+  }
+
+  if (
+    imovel.banheiros !== null &&
+    amostra.banheiros !== null &&
+    imovel.banheiros !==
+      amostra.banheiros
+  ) {
+    diferencas.push(
+      `banheiros (${amostra.banheiros} na amostra e ${imovel.banheiros} no avaliando)`,
+    );
+  }
+
+  if (
+    imovel.vagas !== null &&
+    amostra.vagas !== null &&
+    imovel.vagas !==
+      amostra.vagas
+  ) {
+    diferencas.push(
+      `vagas (${amostra.vagas} na amostra e ${imovel.vagas} no avaliando)`,
+    );
+  }
+
+  return diferencas;
+}
+
+/*
+ * =========================================================
+ * VALIDAÇÃO DA JUSTIFICATIVA
+ * =========================================================
+ *
+ * Uma observação comum da amostra
+ * não deve ser interpretada
+ * automaticamente como justificativa
+ * técnica de comparabilidade.
+ *
+ * O sistema NÃO julga se o fundamento
+ * apresentado pelo avaliador está
+ * tecnicamente correto.
+ *
+ * Esta função somente evita que textos
+ * claramente vazios, curtos ou
+ * genéricos liberem a finalização.
+ */
+function justificativaTecnicaValida(
+  valor:
+    | string
+    | null
+    | undefined,
+) {
+  const texto =
+    valor?.trim() ?? "";
+
+  /*
+   * Textos muito curtos não oferecem
+   * memória técnica suficiente para
+   * explicar uma decisão de não ajuste.
+   */
+  if (texto.length < 40) {
+    return false;
+  }
+
+  const normalizado =
+    texto
+      .normalize("NFD")
+      .replace(
+        /[\u0300-\u036f]/g,
+        "",
+      )
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const textosGenericos = [
+    "sem ajuste",
+    "sem ajustes",
+    "compativel",
+    "considerado compativel",
+    "nao se aplica",
+    "nao aplicavel",
+    "sem diferenca",
+    "sem diferencas",
+    "sem observacao",
+    "sem observacoes",
+    "ok",
+  ];
+
+  if (
+    textosGenericos.includes(
+      normalizado,
+    )
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
+/*
+ * =========================================================
+ * VALIDAÇÃO DA COMPARABILIDADE
+ * =========================================================
+ *
+ * Uma diferença entre avaliando e
+ * comparável não significa que o
+ * software deve atribuir sozinho um
+ * percentual.
+ *
+ * O avaliador pode:
+ *
+ * 1. cadastrar um ou mais fatores
+ *    de homogeneização; ou
+ *
+ * 2. justificar tecnicamente nas
+ *    observações por que a diferença
+ *    não exige ajuste.
+ */
+function validarComparabilidadeAmostras(
+  amostras:
+    AmostraPesquisaFinalizacao[],
+  imovel:
+    ImovelComparabilidade,
+): PendenciaComparabilidade[] {
+  return amostras
+    .map(
+      (
+        amostra,
+        indice,
+      ) => {
+        const diferencas =
+          obterDiferencasComparabilidade(
+            amostra,
+            imovel,
+          );
+
+        if (
+          diferencas.length === 0
+        ) {
+          return null;
+        }
+
+        const possuiFator =
+          amostra
+            .fatoresHomogeneizacao
+            .length > 0;
+
+        const possuiJustificativaTecnica =
+          justificativaTecnicaValida(
+            amostra.observacoes,
+          );
+
+        /*
+         * Uma diferença está tratada
+         * quando o avaliador:
+         *
+         * 1. cadastrou fator de
+         *    homogeneização; ou
+         *
+         * 2. registrou justificativa
+         *    técnica minimamente
+         *    desenvolvida para não
+         *    aplicar ajuste.
+         *
+         * O sistema não cria ou escolhe
+         * coeficientes automaticamente.
+         */
+        if (
+          possuiFator ||
+          possuiJustificativaTecnica
+        ) {
+          return null;
+        }
+
+        return {
+          id:
+            amostra.id,
+
+          indice:
+            indice + 1,
+
+          diferencas,
+        };
+      },
+    )
+    .filter(
+      (
+        pendencia,
+      ): pendencia is PendenciaComparabilidade =>
+        pendencia !== null,
+    );
+}
+
+function montarMensagemComparabilidade(
+  pendencias:
+    PendenciaComparabilidade[],
+) {
+  const limiteExibicao = 5;
+
+  const mensagens =
+    pendencias
+      .slice(
+        0,
+        limiteExibicao,
+      )
+      .map(
+        (pendencia) =>
+          `Amostra ${pendencia.indice}: ${pendencia.diferencas.join(
+            ", ",
+          )}.`,
+      );
+
+  const restantes =
+    pendencias.length -
+    mensagens.length;
+
+  if (restantes > 0) {
+    mensagens.push(
+      `Há ainda ${restantes} amostra(s) com diferenças sem tratamento técnico.`,
+    );
+  }
+
+  return (
+    "A pesquisa possui elementos com diferenças em relação ao imóvel avaliando que ainda precisam de tratamento técnico. " +
+    mensagens.join(" ") +
+    " Cadastre fator(es) de homogeneização ou registre nas observações da amostra a justificativa técnica para não realizar ajuste."
+  );
+}
+
 function revalidarRotasFinalizacao(
   avaliacaoId: string,
   pesquisaId: string,
@@ -350,6 +731,7 @@ export async function excluirPesquisaMercado(
   pesquisaId: string,
 ): Promise<void> {
   await exigirUsuarioAutenticado();
+
   const idAvaliacao =
     avaliacaoId.trim();
 
@@ -369,17 +751,22 @@ export async function excluirPesquisaMercado(
   }
 
   const pesquisa =
-    await prisma.pesquisaMercado.findFirst({
-      where: {
-        id: idPesquisa,
-        avaliacaoId: idAvaliacao,
-      },
+    await prisma
+      .pesquisaMercado
+      .findFirst({
+        where: {
+          id:
+            idPesquisa,
 
-      select: {
-        id: true,
-        status: true,
-      },
-    });
+          avaliacaoId:
+            idAvaliacao,
+        },
+
+        select: {
+          id: true,
+          status: true,
+        },
+      });
 
   if (!pesquisa) {
     throw new Error(
@@ -399,16 +786,22 @@ export async function excluirPesquisaMercado(
     return;
   }
 
-  await prisma.pesquisaMercado.update({
-    where: {
-      id: idPesquisa,
-    },
+  await prisma
+    .pesquisaMercado
+    .update({
+      where: {
+        id:
+          idPesquisa,
+      },
 
-    data: {
-      status: "CANCELADA",
-      principal: false,
-    },
-  });
+      data: {
+        status:
+          "CANCELADA",
+
+        principal:
+          false,
+      },
+    });
 
   revalidarRotasFinalizacao(
     idAvaliacao,
@@ -421,6 +814,7 @@ export async function finalizarPesquisaMercado(
   pesquisaId: string,
 ): Promise<void> {
   await exigirUsuarioAutenticado();
+
   const idAvaliacao =
     avaliacaoId.trim();
 
@@ -444,56 +838,113 @@ export async function finalizarPesquisaMercado(
    * e os dados necessários da avaliação.
    */
   const pesquisa =
-    await prisma.pesquisaMercado.findFirst({
-      where: {
-        id: idPesquisa,
-        avaliacaoId: idAvaliacao,
-      },
+    await prisma
+      .pesquisaMercado
+      .findFirst({
+        where: {
+          id:
+            idPesquisa,
 
-      select: {
-        id: true,
-        status: true,
-        principal: true,
-
-        amostras: {
-          orderBy: {
-            criadoEm: "asc",
-          },
-
-          select: {
-            id: true,
-            fonte: true,
-            dataColeta: true,
-            endereco: true,
-            bairro: true,
-            cidade: true,
-            estado: true,
-            tipoImovel: true,
-            area: true,
-            valorOferta: true,
-            valorMetroQuadrado: true,
-            valorHomogeneizado: true,
-          },
+          avaliacaoId:
+            idAvaliacao,
         },
 
-        avaliacao: {
-          select: {
-            id: true,
-            metodoAvaliacao: true,
+        select: {
+          id: true,
+          status: true,
+          principal: true,
 
-            imovel: {
-              select: {
-                id: true,
-                tipo: true,
-                areaTerreno: true,
-                areaConstruida: true,
-                areaPrivativa: true,
+          amostras: {
+            orderBy: {
+              criadoEm:
+                "asc",
+            },
+
+            select: {
+              id: true,
+
+              fonte: true,
+              dataColeta:
+                true,
+
+              endereco: true,
+              bairro: true,
+              cidade: true,
+              estado: true,
+
+              tipoImovel:
+                true,
+
+              quartos: true,
+              suites: true,
+              banheiros:
+                true,
+              vagas: true,
+
+              area: true,
+
+              valorOferta:
+                true,
+
+              valorMetroQuadrado:
+                true,
+
+              valorHomogeneizado:
+                true,
+
+              observacoes:
+                true,
+
+              fatoresHomogeneizacao: {
+                orderBy: {
+                  ordem:
+                    "asc",
+                },
+
+                select: {
+                  id: true,
+                  codigo: true,
+                  nome: true,
+                  valor: true,
+                  observacoes:
+                    true,
+                },
+              },
+            },
+          },
+
+          avaliacao: {
+            select: {
+              id: true,
+
+              metodoAvaliacao:
+                true,
+
+              imovel: {
+                select: {
+                  id: true,
+                  tipo: true,
+
+                  quartos: true,
+                  suites: true,
+                  banheiros:
+                    true,
+                  vagas: true,
+
+                  areaTerreno:
+                    true,
+
+                  areaConstruida:
+                    true,
+
+                  areaPrivativa:
+                    true,
+                },
               },
             },
           },
         },
-      },
-    });
+      });
 
   if (!pesquisa) {
     throw new Error(
@@ -511,7 +962,8 @@ export async function finalizarPesquisaMercado(
   }
 
   if (
-    pesquisa.amostras.length < 1
+    pesquisa.amostras.length <
+    1
   ) {
     throw new Error(
       "Cadastre pelo menos uma amostra antes de finalizar a pesquisa.",
@@ -548,7 +1000,8 @@ export async function finalizarPesquisaMercado(
         .pesquisaMercado
         .update({
           where: {
-            id: pesquisa.id,
+            id:
+              pesquisa.id,
           },
 
           data: {
@@ -584,7 +1037,8 @@ export async function finalizarPesquisaMercado(
   }
 
   const imovel =
-    pesquisa.avaliacao.imovel;
+    pesquisa.avaliacao
+      .imovel;
 
   if (!imovel) {
     throw new Error(
@@ -593,14 +1047,17 @@ export async function finalizarPesquisaMercado(
   }
 
   /*
-   * 1. Validação documental.
+   * =========================================================
+   * 1. VALIDAÇÃO DOCUMENTAL
+   * =========================================================
    *
    * A pesquisa pode permanecer em
    * rascunho com elementos incompletos.
+   *
    * Para conclusão pelo Comparativo,
    * porém, cada elemento utilizado
-   * precisa possuir rastreabilidade e
-   * dados mínimos de mercado.
+   * precisa possuir rastreabilidade
+   * e dados mínimos de mercado.
    */
   const pendenciasAmostras =
     obterPendenciasAmostras(
@@ -619,17 +1076,56 @@ export async function finalizarPesquisaMercado(
   }
 
   /*
-   * 2. Tratamento estatístico.
+   * =========================================================
+   * 2. VALIDAÇÃO DA COMPARABILIDADE
+   * =========================================================
+   *
+   * Aqui o sistema confronta
+   * características objetivas do
+   * imóvel avaliando com as amostras.
+   *
+   * Diferenças NÃO recebem coeficiente
+   * automático.
+   *
+   * O avaliador precisa cadastrar
+   * fator de homogeneização ou
+   * justificar tecnicamente por que
+   * não realizou ajuste.
+   */
+  const pendenciasComparabilidade =
+    validarComparabilidadeAmostras(
+      pesquisa.amostras,
+      imovel,
+    );
+
+  if (
+    pendenciasComparabilidade.length >
+    0
+  ) {
+    throw new Error(
+      montarMensagemComparabilidade(
+        pendenciasComparabilidade,
+      ),
+    );
+  }
+
+  /*
+   * =========================================================
+   * 3. TRATAMENTO ESTATÍSTICO
+   * =========================================================
    *
    * Somente após a validação
-   * documental as amostras seguem
-   * para a análise estatística.
+   * documental e da comparabilidade
+   * as amostras seguem para a
+   * análise estatística.
    */
   const analise =
     analisarPesquisaMercado(
       pesquisa.amostras.map(
         (amostra) => ({
-          id: amostra.id,
+          id:
+            amostra.id,
+
           valorHomogeneizado:
             amostra
               .valorHomogeneizado,
@@ -638,7 +1134,8 @@ export async function finalizarPesquisaMercado(
     );
 
   if (
-    analise.quantidadeValida < 1
+    analise.quantidadeValida <
+    1
   ) {
     throw new Error(
       "Nenhuma amostra possui valor homogeneizado válido. Revise as amostras antes de finalizar a pesquisa.",
@@ -665,7 +1162,8 @@ export async function finalizarPesquisaMercado(
    * permitir ou impedir a conclusão.
    */
   if (
-    analise.quantidadeFinal < 1
+    analise.quantidadeFinal <
+    1
   ) {
     throw new Error(
       "A análise estatística não manteve nenhuma amostra apta para a determinação do valor unitário.",
@@ -673,8 +1171,9 @@ export async function finalizarPesquisaMercado(
   }
 
   /*
-   * 3. Determinação automática
-   * da área avaliável.
+   * =========================================================
+   * 4. DETERMINAÇÃO AUTOMÁTICA DA ÁREA
+   * =========================================================
    */
   const areaAvaliavel =
     obterAreaAvaliavel({
@@ -698,7 +1197,8 @@ export async function finalizarPesquisaMercado(
     });
 
   if (
-    areaAvaliavel.area === null
+    areaAvaliavel.area ===
+    null
   ) {
     throw new Error(
       areaAvaliavel
@@ -708,8 +1208,9 @@ export async function finalizarPesquisaMercado(
   }
 
   /*
-   * 4. Cálculo da conclusão
-   * do Método Comparativo.
+   * =========================================================
+   * 5. CÁLCULO DA CONCLUSÃO
+   * =========================================================
    */
   const conclusao =
     calcularConclusaoComparativo({
@@ -739,7 +1240,9 @@ export async function finalizarPesquisaMercado(
   }
 
   /*
-   * 5. Persistência.
+   * =========================================================
+   * 6. PERSISTÊNCIA
+   * =========================================================
    *
    * Pesquisa e avaliação são
    * atualizadas na mesma transação.
@@ -750,7 +1253,8 @@ export async function finalizarPesquisaMercado(
         .pesquisaMercado
         .update({
           where: {
-            id: pesquisa.id,
+            id:
+              pesquisa.id,
           },
 
           data: {

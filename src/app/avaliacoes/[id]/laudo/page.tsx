@@ -34,6 +34,14 @@ type ValorDecimal = {
   toString(): string;
 };
 
+function serializarParaClientComponent<T>(
+  valor: T,
+): T {
+  return JSON.parse(
+    JSON.stringify(valor),
+  ) as T;
+}
+
 function converterNumero(
   valor:
     | number
@@ -479,8 +487,12 @@ export default async function LaudoPage({
               longitude: true,
 
               areaTerreno: true,
-              areaConstruida: true,
-              areaPrivativa: true,
+areaConstruida: true,
+areaPrivativa: true,
+quartos: true,
+suites: true,
+banheiros: true,
+vagas: true,
             },
           },
 
@@ -542,6 +554,43 @@ export default async function LaudoPage({
             },
           },
 
+          dadosJudiciais: {
+            select: {
+              numeroProcesso: true,
+              tribunal: true,
+              comarca: true,
+              vara: true,
+              autorRequerente: true,
+              reuRequerido: true,
+              magistrado: true,
+              objetoPericia: true,
+              dataDiligencia: true,
+              localDiligencia: true,
+              descricaoDiligencia: true,
+              documentosAnalisados: true,
+              observacoesProcessuais: true,
+
+              quesitos: {
+                orderBy: [
+                  {
+                    origem: "asc",
+                  },
+                  {
+                    ordem: "asc",
+                  },
+                ],
+                select: {
+                  id: true,
+                  origem: true,
+                  ordem: true,
+                  texto: true,
+                  resposta: true,
+                  naoAplicavel: true,
+                },
+              },
+            },
+          },
+
           vistorias: {
             orderBy: [
               {
@@ -556,6 +605,76 @@ export default async function LaudoPage({
               id: true,
               codigo: true,
               dataRealizada: true,
+              responsavelTecnico: true,
+              registroProfissional: true,
+              acompanhante: true,
+              condicoesAcesso: true,
+              estadoConservacao: true,
+              infraestrutura: true,
+              caracteristicasObservadas: true,
+              anotacoesTecnicas: true,
+              observacoes: true,
+
+              ambientes: {
+                orderBy: [
+                  {
+                    ordem: "asc",
+                  },
+                  {
+                    criadoEm: "asc",
+                  },
+                ],
+                select: {
+                  id: true,
+                  nome: true,
+                  tipo: true,
+                  descricao: true,
+                  caracteristicas: true,
+                  observacoes: true,
+                  ordem: true,
+                  _count: {
+                    select: {
+                      fotos: true,
+                    },
+                  },
+                },
+              },
+
+              patologias: {
+                orderBy: {
+                  criadoEm: "asc",
+                },
+                select: {
+                  id: true,
+                  localizacao: true,
+                  tipo: true,
+                  descricao: true,
+                  gravidade: true,
+                  recomendacao: true,
+                  ambiente: {
+                    select: {
+                      nome: true,
+                    },
+                  },
+                  evidencias: {
+                    orderBy: {
+                      ordem: "asc",
+                    },
+                    select: {
+                      id: true,
+                      foto: {
+                        select: {
+                          id: true,
+                          arquivo: true,
+                          legenda: true,
+                          nomeArquivo: true,
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+
               fotos: {
                 orderBy: [
                   {
@@ -588,6 +707,34 @@ export default async function LaudoPage({
   if (!avaliacao) {
     notFound();
   }
+
+  const ehJudicial =
+    avaliacao.naturezaTrabalho ===
+    "JUDICIAL";
+
+  const dadosJudiciais =
+    avaliacao.dadosJudiciais;
+
+  const quesitosJudiciais =
+    dadosJudiciais?.quesitos ?? [];
+
+  const quesitosJuizo =
+    quesitosJudiciais.filter(
+      (quesito) =>
+        quesito.origem === "JUIZO",
+    );
+
+  const quesitosAutor =
+    quesitosJudiciais.filter(
+      (quesito) =>
+        quesito.origem === "AUTOR",
+    );
+
+  const quesitosReu =
+    quesitosJudiciais.filter(
+      (quesito) =>
+        quesito.origem === "REU",
+    );
 
   const area =
     avaliacao.imovel
@@ -1067,6 +1214,13 @@ export default async function LaudoPage({
                 areaAvalianda: area.valor,
               });
 
+  const conclusaoJudicial =
+  ehJudicial && valorFinal !== null
+    ? `À vista dos elementos constantes dos autos informados no sistema, da diligência e vistoria realizada, da caracterização do imóvel avaliando e do tratamento técnico da pesquisa de mercado, conclui-se que o valor de mercado do imóvel, na data de referência da avaliação, corresponde a ${formatarMoeda(
+        valorFinal,
+      )}. A conclusão considera ${metodologia.nome}, os elementos comparáveis disponíveis, os documentos efetivamente informados no sistema, as constatações registradas na vistoria e as respostas aos quesitos constantes deste trabalho técnico.`
+    : null;
+
   const vistoriaPrincipal =
     avaliacao.vistorias[0] ?? null;
 
@@ -1082,6 +1236,72 @@ export default async function LaudoPage({
           null,
       }),
     ) ?? [];
+
+  const ambientesVistoria =
+    vistoriaPrincipal?.ambientes ?? [];
+
+  const patologiasVistoria =
+    vistoriaPrincipal?.patologias ?? [];
+
+  const possuiPatologias =
+    patologiasVistoria.length > 0;
+
+  const anotacoesTecnicasVistoria =
+    vistoriaPrincipal?.anotacoesTecnicas?.trim() ??
+    "";
+
+  const anotacoesTecnicasSemContradicao =
+    possuiPatologias &&
+    /não\s+foram\s+identificad[ao]s?.*patolog|não\s+foram\s+identificad[ao]s?.*manifestaç/i.test(
+      anotacoesTecnicasVistoria,
+    )
+      ? null
+      : anotacoesTecnicasVistoria || null;
+      function resolverRespostaQuesito(quesito: {
+        texto: string;
+        resposta: string | null;
+        naoAplicavel: boolean;
+      }) {
+        if (quesito.naoAplicavel) {
+          return "Não aplicável ao objeto desta perícia.";
+        }
+      
+        const pergunta = quesito.texto
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase();
+      
+        const respostaInformada =
+          quesito.resposta?.trim() ?? "";
+      
+        const respostaGenerica =
+          /sera\s+apresentad[oa].*conclus|apresentad[oa]\s+na\s+conclus/i.test(
+            respostaInformada
+              .normalize("NFD")
+              .replace(/[\u0300-\u036f]/g, ""),
+          );
+      
+        const perguntaValorMercado =
+          pergunta.includes("valor de mercado") ||
+          pergunta.includes("valor do imovel") ||
+          pergunta.includes("quanto vale");
+      
+        if (
+          perguntaValorMercado &&
+          valorFinal !== null &&
+          (!respostaInformada ||
+            respostaGenerica)
+        ) {
+          return `O valor de mercado apurado para o imóvel, na data de referência da avaliação, é de ${formatarMoeda(
+            valorFinal,
+          )}, conforme a metodologia, a pesquisa de mercado, o tratamento estatístico e a memória de cálculo apresentados neste trabalho técnico.`;
+        }
+      
+        return (
+          respostaInformada ||
+          "Resposta ainda não informada."
+        );
+      }
 
   const pendencias: string[] = [];
 
@@ -1319,15 +1539,75 @@ export default async function LaudoPage({
     );
   }
 
+  if (ehJudicial) {
+    if (!dadosJudiciais) {
+      pendencias.push(
+        "Dados judiciais não preenchidos.",
+      );
+    } else {
+      if (
+        !dadosJudiciais.numeroProcesso?.trim()
+      ) {
+        pendencias.push(
+          "Número do processo judicial não informado.",
+        );
+      }
+
+      if (
+        !dadosJudiciais.tribunal?.trim() ||
+        !dadosJudiciais.comarca?.trim() ||
+        !dadosJudiciais.vara?.trim()
+      ) {
+        pendencias.push(
+          "Tribunal, comarca e vara devem ser informados no modo judicial.",
+        );
+      }
+
+      if (
+        !dadosJudiciais.objetoPericia?.trim()
+      ) {
+        pendencias.push(
+          "Objeto da perícia judicial não informado.",
+        );
+      }
+
+      const quesitosSemResposta =
+        quesitosJudiciais.filter(
+          (quesito) =>
+            !quesito.naoAplicavel &&
+            !quesito.resposta?.trim(),
+        );
+
+      if (
+        quesitosSemResposta.length > 0
+      ) {
+        pendencias.push(
+          `${quesitosSemResposta.length} quesito(s) judicial(is) ainda sem resposta.`,
+        );
+      }
+    }
+  }
+
   const laudoEmRascunho =
     pendencias.length > 0;
+
+  const pesquisaSerializada =
+    serializarParaClientComponent(
+      pesquisa,
+    );
+
+  const pesquisaInvolutivoSerializada =
+    serializarParaClientComponent(
+      pesquisaInvolutivo,
+    );
 
   /*
    * Componentes de método são Client Components.
    * Objetos Decimal do Prisma não podem atravessar
    * diretamente a fronteira Server -> Client.
-   * Por isso os cálculos são convertidos para
-   * objetos simples contendo apenas number/string/null.
+   * Por isso os dados enviados aos componentes
+   * cliente precisam conter apenas valores
+   * serializáveis pelo React/Next.js.
    */
   const calculoEvolutivoSerializado =
     avaliacao.calculoEvolutivo
@@ -1807,6 +2087,472 @@ export default async function LaudoPage({
                 dataReferencia={formatarData(avaliacao.dataReferencia)}
               />
             )}
+
+            {ehJudicial ? (
+              <section className="border border-violet-200 bg-violet-50/60 p-6 print:break-inside-avoid">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-black uppercase tracking-[0.18em] text-violet-700">
+                      Modo Judicial
+                    </p>
+
+                    <h2 className="mt-2 text-2xl font-black text-zinc-950">
+                      Identificação processual e elementos da perícia
+                    </h2>
+                  </div>
+
+                  <span className="inline-flex rounded-full border border-violet-300 bg-white px-3 py-1 text-xs font-bold text-violet-700">
+                    PTAM Judicial
+                  </span>
+                </div>
+
+                {dadosJudiciais ? (
+                  <div className="mt-6 space-y-8">
+                    <dl>
+                      <LinhaLaudo
+                        titulo="Número do processo"
+                        valor={
+                          dadosJudiciais.numeroProcesso ??
+                          "Não informado"
+                        }
+                      />
+
+                      <LinhaLaudo
+                        titulo="Tribunal"
+                        valor={
+                          dadosJudiciais.tribunal ??
+                          "Não informado"
+                        }
+                      />
+
+                      <LinhaLaudo
+                        titulo="Comarca"
+                        valor={
+                          dadosJudiciais.comarca ??
+                          "Não informada"
+                        }
+                      />
+
+                      <LinhaLaudo
+                        titulo="Vara"
+                        valor={
+                          dadosJudiciais.vara ??
+                          "Não informada"
+                        }
+                      />
+
+                      <LinhaLaudo
+                        titulo="Magistrado"
+                        valor={
+                          dadosJudiciais.magistrado ??
+                          "Não informado"
+                        }
+                      />
+
+                      <LinhaLaudo
+                        titulo="Autor / Requerente"
+                        valor={
+                          dadosJudiciais.autorRequerente ??
+                          "Não informado"
+                        }
+                      />
+
+                      <LinhaLaudo
+                        titulo="Réu / Requerido"
+                        valor={
+                          dadosJudiciais.reuRequerido ??
+                          "Não informado"
+                        }
+                      />
+                    </dl>
+
+                    <div>
+                      <p className="text-xs font-black uppercase tracking-[0.16em] text-violet-700">
+                        Objeto da perícia
+                      </p>
+
+                      <p className="mt-3 whitespace-pre-wrap text-justify text-sm leading-7 text-zinc-800">
+                        {dadosJudiciais.objetoPericia ??
+                          "Não informado."}
+                      </p>
+                    </div>
+
+                    <div className="grid gap-5 sm:grid-cols-2">
+                      <div className="border border-violet-200 bg-white p-4">
+                        <p className="text-xs font-black uppercase tracking-wide text-zinc-500">
+                          Data da diligência
+                        </p>
+
+                        <p className="mt-2 text-sm font-semibold text-zinc-950">
+                          {formatarData(
+                            dadosJudiciais.dataDiligencia,
+                          )}
+                        </p>
+                      </div>
+
+                      <div className="border border-violet-200 bg-white p-4">
+                        <p className="text-xs font-black uppercase tracking-wide text-zinc-500">
+                          Local da diligência
+                        </p>
+
+                        <p className="mt-2 text-sm font-semibold text-zinc-950">
+                          {dadosJudiciais.localDiligencia ??
+                            "Não informado"}
+                        </p>
+                      </div>
+                    </div>
+
+                    {dadosJudiciais.descricaoDiligencia ? (
+                      <div>
+                        <p className="text-xs font-black uppercase tracking-[0.16em] text-violet-700">
+                          Descrição da diligência
+                        </p>
+
+                        <p className="mt-3 whitespace-pre-wrap text-justify text-sm leading-7 text-zinc-800">
+                          {dadosJudiciais.descricaoDiligencia}
+                        </p>
+                      </div>
+                    ) : null}
+
+                    {dadosJudiciais.documentosAnalisados ? (
+                      <div>
+                        <p className="text-xs font-black uppercase tracking-[0.16em] text-violet-700">
+                          Documentos analisados
+                        </p>
+
+                        <p className="mt-3 whitespace-pre-wrap text-justify text-sm leading-7 text-zinc-800">
+                          {dadosJudiciais.documentosAnalisados}
+                        </p>
+                      </div>
+                    ) : null}
+
+                    {dadosJudiciais.observacoesProcessuais ? (
+                      <div>
+                        <p className="text-xs font-black uppercase tracking-[0.16em] text-violet-700">
+                          Observações processuais
+                        </p>
+
+                        <p className="mt-3 whitespace-pre-wrap text-justify text-sm leading-7 text-zinc-800">
+                          {dadosJudiciais.observacoesProcessuais}
+                        </p>
+                      </div>
+                    ) : null}
+
+                    {vistoriaPrincipal ? (
+                      <div className="space-y-6 border-t border-violet-200 pt-7">
+                        <div>
+                          <p className="text-xs font-black uppercase tracking-[0.16em] text-violet-700">
+                            Síntese da vistoria técnica
+                          </p>
+
+                          <dl className="mt-4">
+                            <LinhaLaudo
+                              titulo="Código da vistoria"
+                              valor={vistoriaPrincipal.codigo}
+                            />
+
+                            <LinhaLaudo
+                              titulo="Data da vistoria"
+                              valor={formatarData(
+                                vistoriaPrincipal.dataRealizada,
+                              )}
+                            />
+
+                            <LinhaLaudo
+                              titulo="Condições de acesso"
+                              valor={
+                                vistoriaPrincipal.condicoesAcesso ??
+                                "Não informadas"
+                              }
+                            />
+
+                            <LinhaLaudo
+                              titulo="Estado de conservação"
+                              valor={
+                                vistoriaPrincipal.estadoConservacao ??
+                                "Não informado"
+                              }
+                            />
+                          </dl>
+                        </div>
+
+                        {vistoriaPrincipal.infraestrutura ? (
+                          <div>
+                            <p className="text-xs font-black uppercase tracking-[0.16em] text-violet-700">
+                              Infraestrutura observada
+                            </p>
+
+                            <p className="mt-3 whitespace-pre-wrap text-justify text-sm leading-7 text-zinc-800">
+                              {vistoriaPrincipal.infraestrutura}
+                            </p>
+                          </div>
+                        ) : null}
+
+                        {vistoriaPrincipal.caracteristicasObservadas ? (
+                          <div>
+                            <p className="text-xs font-black uppercase tracking-[0.16em] text-violet-700">
+                              Relato técnico da vistoria
+                            </p>
+
+                            <p className="mt-3 whitespace-pre-wrap text-justify text-sm leading-7 text-zinc-800">
+                              {
+                                vistoriaPrincipal
+                                  .caracteristicasObservadas
+                              }
+                            </p>
+                          </div>
+                        ) : null}
+
+                        {anotacoesTecnicasSemContradicao ? (
+                          <div>
+                            <p className="text-xs font-black uppercase tracking-[0.16em] text-violet-700">
+                              Anotações técnicas
+                            </p>
+
+                            <p className="mt-3 whitespace-pre-wrap text-justify text-sm leading-7 text-zinc-800">
+                              {anotacoesTecnicasSemContradicao}
+                            </p>
+                          </div>
+                        ) : null}
+
+                        {vistoriaPrincipal.observacoes ? (
+                          <div>
+                            <p className="text-xs font-black uppercase tracking-[0.16em] text-violet-700">
+                              Observações finais da vistoria
+                            </p>
+
+                            <p className="mt-3 whitespace-pre-wrap text-justify text-sm leading-7 text-zinc-800">
+                              {vistoriaPrincipal.observacoes}
+                            </p>
+                          </div>
+                        ) : null}
+
+                        <div>
+                          <p className="text-xs font-black uppercase tracking-[0.16em] text-violet-700">
+                            Ambientes inspecionados
+                          </p>
+
+                          {ambientesVistoria.length === 0 ? (
+                            <p className="mt-3 text-sm text-zinc-600">
+                              Nenhum ambiente foi individualizado na vistoria.
+                            </p>
+                          ) : (
+                            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                              {ambientesVistoria.map(
+                                (ambiente) => (
+                                  <div
+                                    key={ambiente.id}
+                                    className="border border-violet-200 bg-white p-4 print:break-inside-avoid"
+                                  >
+                                    <p className="font-bold text-zinc-950">
+                                      {ambiente.nome}
+                                    </p>
+
+                                    {ambiente.tipo ? (
+                                      <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                                        {ambiente.tipo}
+                                      </p>
+                                    ) : null}
+
+                                    {ambiente.descricao ? (
+                                      <p className="mt-2 text-sm leading-6 text-zinc-700">
+                                        {ambiente.descricao}
+                                      </p>
+                                    ) : null}
+
+                                    <p className="mt-2 text-xs text-zinc-500">
+                                      {ambiente._count.fotos} foto
+                                      {ambiente._count.fotos === 1
+                                        ? ""
+                                        : "s"}{" "}
+                                      vinculada
+                                      {ambiente._count.fotos === 1
+                                        ? ""
+                                        : "s"}
+                                    </p>
+                                  </div>
+                                ),
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        <div>
+                          <p className="text-xs font-black uppercase tracking-[0.16em] text-violet-700">
+                            Manifestações patológicas registradas
+                          </p>
+
+                          {!possuiPatologias ? (
+                            <p className="mt-3 text-sm text-zinc-600">
+                              Não foram cadastradas manifestações patológicas específicas nesta vistoria.
+                            </p>
+                          ) : (
+                            <div className="mt-4 space-y-4">
+                              {patologiasVistoria.map(
+                                (patologia) => (
+                                  <div
+                                    key={patologia.id}
+                                    className="border border-amber-200 bg-amber-50/60 p-4 print:break-inside-avoid"
+                                  >
+                                    <div className="flex flex-wrap items-start justify-between gap-3">
+                                      <div>
+                                        <p className="font-black text-zinc-950">
+                                          {patologia.tipo}
+                                        </p>
+
+                                        <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                                          {patologia.ambiente?.nome ??
+                                            "Ambiente não informado"}
+                                          {patologia.localizacao
+                                            ? ` — ${patologia.localizacao}`
+                                            : ""}
+                                        </p>
+                                      </div>
+
+                                      {patologia.gravidade ? (
+                                        <span className="rounded-full border border-amber-300 bg-white px-3 py-1 text-xs font-bold text-amber-800">
+                                          {formatarEnum(
+                                            patologia.gravidade,
+                                          )}
+                                        </span>
+                                      ) : null}
+                                    </div>
+
+                                    <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-zinc-800">
+                                      {patologia.descricao}
+                                    </p>
+
+                                    {patologia.recomendacao ? (
+                                      <div className="mt-3 border-t border-amber-200 pt-3">
+                                        <p className="text-[11px] font-black uppercase tracking-wide text-zinc-500">
+                                          Recomendação
+                                        </p>
+
+                                        <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-zinc-800">
+                                          {patologia.recomendacao}
+                                        </p>
+                                      </div>
+                                    ) : null}
+
+                                    <p className="mt-3 text-xs text-zinc-500">
+                                      {
+                                        patologia.evidencias
+                                          .length
+                                      }{" "}
+                                      evidência
+                                      {patologia.evidencias
+                                        .length === 1
+                                        ? ""
+                                        : "s"}{" "}
+                                      fotográfica
+                                      {patologia.evidencias
+                                        .length === 1
+                                        ? ""
+                                        : "s"}{" "}
+                                      vinculada
+                                      {patologia.evidencias
+                                        .length === 1
+                                        ? ""
+                                        : "s"}
+                                    </p>
+                                    {patologia.evidencias.length ===
+0 ? (
+  <div className="mt-3 border border-amber-300 bg-amber-100 px-3 py-2 text-xs font-semibold leading-5 text-amber-950">
+    Atenção: esta manifestação
+    patológica não possui evidência
+    fotográfica vinculada.
+    Recomenda-se revisar o cadastro
+    antes da emissão definitiva ou
+    registrar a justificativa técnica
+    nas observações da vistoria.
+  </div>
+) : null}
+                                  </div>
+                                ),
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ) : null}
+
+                    <div>
+                      <p className="text-xs font-black uppercase tracking-[0.16em] text-violet-700">
+                        Quesitos e respostas
+                      </p>
+
+                      {quesitosJudiciais.length === 0 ? (
+                        <p className="mt-3 text-sm text-zinc-600">
+                          Nenhum quesito judicial foi cadastrado.
+                        </p>
+                      ) : (
+                        <div className="mt-4 space-y-6">
+                          {[
+                            {
+                              titulo: "Quesitos do Juízo",
+                              itens: quesitosJuizo,
+                            },
+                            {
+                              titulo:
+                                "Quesitos do Autor / Requerente",
+                              itens: quesitosAutor,
+                            },
+                            {
+                              titulo:
+                                "Quesitos do Réu / Requerido",
+                              itens: quesitosReu,
+                            },
+                          ].map((grupo) =>
+                            grupo.itens.length > 0 ? (
+                              <div
+                                key={grupo.titulo}
+                                className="print:break-inside-avoid"
+                              >
+                                <h3 className="text-sm font-black text-zinc-950">
+                                  {grupo.titulo}
+                                </h3>
+
+                                <div className="mt-3 space-y-4">
+                                  {grupo.itens.map(
+                                    (quesito) => (
+                                      <div
+                                        key={quesito.id}
+                                        className="border border-violet-200 bg-white p-4"
+                                      >
+                                        <p className="text-sm font-bold leading-6 text-zinc-950">
+                                          {quesito.ordem}.{" "}
+                                          {quesito.texto}
+                                        </p>
+
+                                        <div className="mt-3 border-t border-zinc-200 pt-3">
+                                          <p className="text-[11px] font-black uppercase tracking-wide text-zinc-500">
+                                            Resposta do perito
+                                          </p>
+
+                                          <p className="mt-2 whitespace-pre-wrap text-justify text-sm leading-6 text-zinc-800">
+                                          {resolverRespostaQuesito(
+  quesito,
+)}
+                                          </p>
+                                        </div>
+                                      </div>
+                                    ),
+                                  )}
+                                </div>
+                              </div>
+                            ) : null,
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-5 border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                    Os dados judiciais ainda não foram preenchidos para esta avaliação.
+                  </div>
+                )}
+              </section>
+            ) : null}
 
             <section className="print:break-inside-avoid">
               <p className="text-xs font-bold uppercase tracking-[0.24em] text-zinc-500">
@@ -2560,13 +3306,37 @@ export default async function LaudoPage({
                 metodo={
                   avaliacao.metodoAvaliacao
                 }
-                pesquisa={pesquisa}
+                pesquisa={
+                  pesquisaSerializada
+                }
                 resultado={resultado}
                 area={areaTecnica}
                 valorUnitario={
                   valorUnitario
                 }
                 valorFinal={valorFinal}
+                avaliando={
+                  avaliacao.imovel
+                    ? {
+                        tipoImovel:
+                          avaliacao.imovel.tipo,
+                
+                        area: area.valor,
+                
+                        quartos:
+                          avaliacao.imovel.quartos,
+                
+                        suites:
+                          avaliacao.imovel.suites,
+                
+                        banheiros:
+                          avaliacao.imovel.banheiros,
+                
+                        vagas:
+                          avaliacao.imovel.vagas,
+                      }
+                    : null
+                }
                 calculoEvolutivo={
                   calculoEvolutivoSerializado
                 }
@@ -2574,7 +3344,7 @@ export default async function LaudoPage({
                   calculoInvolutivoSerializado
                 }
                 pesquisaInvolutivo={
-                  pesquisaInvolutivo
+                  pesquisaInvolutivoSerializada
                 }
                 calculoQuantificacaoCusto={
                   calculoQuantificacaoCustoSerializado
@@ -2592,9 +3362,13 @@ export default async function LaudoPage({
               }
               titulo="Conclusão"
             >
-              {conclusaoLaudo ? (
+              {(ehJudicial
+                ? conclusaoJudicial
+                : conclusaoLaudo) ? (
                 <p className="text-justify">
-                  {conclusaoLaudo}
+                  {ehJudicial
+                    ? conclusaoJudicial
+                    : conclusaoLaudo}
                 </p>
               ) : (
                 <p className="text-justify">

@@ -405,20 +405,11 @@ export default async function VistoriaPage({
           />
 
           <VistoriaCard
-            title="Ambientes"
-            description="Cadastre os ambientes, características e acabamentos do imóvel."
+            title="Ambientes e Fotos"
+            description="Cadastre os ambientes e registre as fotografias de cada espaço no mesmo lugar."
             href={`${rotaBase}/ambientes`}
             icon={
               <DoorOpen className="h-6 w-6" />
-            }
-          />
-
-          <VistoriaCard
-            title="Fotos"
-            description="Organize as evidências fotográficas por ambiente e finalidade."
-            href={`${rotaBase}/fotos`}
-            icon={
-              <Camera className="h-6 w-6" />
             }
             badge={
               vistoria._count.fotos >
@@ -474,8 +465,8 @@ export default async function VistoriaPage({
               <p className="mt-1 max-w-2xl text-sm text-gray-500">
                 Finalize a vistoria quando
                 os dados técnicos,
-                características, ambientes,
-                fotos e observações
+                características, ambientes e
+                fotos, patologias e observações
                 estiverem revisados.
               </p>
             )}

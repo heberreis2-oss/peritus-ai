@@ -6,6 +6,7 @@ import {
 } from "next/navigation";
 import { revalidatePath } from "next/cache";
 
+import { obterUsuarioSessao } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 type PatologiasVistoriaPageProps = {
@@ -14,6 +15,49 @@ type PatologiasVistoriaPageProps = {
     vistoriaId: string;
   }>;
 };
+
+const TAMANHO_MAXIMO_ARQUIVO =
+  5 * 1024 * 1024;
+
+const TIPOS_PERMITIDOS = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+] as const;
+
+function arquivoEhImagemPermitida(
+  arquivo: File,
+) {
+  return TIPOS_PERMITIDOS.includes(
+    arquivo.type as
+      (typeof TIPOS_PERMITIDOS)[number],
+  );
+}
+
+async function converterArquivoParaDataUrl(
+  arquivo: File,
+) {
+  const buffer = Buffer.from(
+    await arquivo.arrayBuffer(),
+  );
+
+  return `data:${arquivo.type};base64,${buffer.toString(
+    "base64",
+  )}`;
+}
+
+async function exigirUsuarioAutenticado() {
+  const usuario =
+    await obterUsuarioSessao();
+
+  if (!usuario) {
+    throw new Error(
+      "Usuário não autenticado.",
+    );
+  }
+
+  return usuario;
+}
 
 function obterTexto(
   formData: FormData,
@@ -123,6 +167,30 @@ export default async function PatologiasVistoriaPage({
                 nomeArquivo: true,
               },
             },
+
+            evidencias: {
+              orderBy: {
+                ordem: "asc",
+              },
+              select: {
+                id: true,
+                ordem: true,
+                foto: {
+                  select: {
+                    id: true,
+                    arquivo: true,
+                    legenda: true,
+                    nomeArquivo: true,
+                    ambiente: true,
+                    ambienteVistoria: {
+                      select: {
+                        nome: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
           },
         },
       },
@@ -139,6 +207,8 @@ export default async function PatologiasVistoriaPage({
     formData: FormData,
   ) {
     "use server";
+
+    await exigirUsuarioAutenticado();
 
     const tipo =
       obterTexto(
@@ -170,12 +240,6 @@ export default async function PatologiasVistoriaPage({
         "ambienteId",
       );
 
-    const fotoId =
-      obterTexto(
-        formData,
-        "fotoId",
-      );
-
     if (ambienteId) {
       const ambiente =
         await prisma.ambienteVistoria.findFirst({
@@ -195,25 +259,6 @@ export default async function PatologiasVistoriaPage({
       }
     }
 
-    if (fotoId) {
-      const foto =
-        await prisma.fotoVistoria.findFirst({
-          where: {
-            id: fotoId,
-            vistoriaId,
-          },
-          select: {
-            id: true,
-          },
-        });
-
-      if (!foto) {
-        throw new Error(
-          "A fotografia selecionada não pertence a esta vistoria.",
-        );
-      }
-    }
-
     const vistoriaAtual =
       await prisma.vistoria.findFirst({
         where: {
@@ -222,6 +267,11 @@ export default async function PatologiasVistoriaPage({
         },
         select: {
           id: true,
+          _count: {
+            select: {
+              fotos: true,
+            },
+          },
         },
       });
 
@@ -231,39 +281,191 @@ export default async function PatologiasVistoriaPage({
       );
     }
 
-    await prisma.patologiaVistoria.create({
-      data: {
-        vistoriaId,
+    const fotosExistentesSelecionadas =
+      formData
+        .getAll(
+          "fotosExistentes",
+        )
+        .filter(
+          (valor): valor is string =>
+            typeof valor === "string" &&
+            valor.trim().length > 0,
+        )
+        .map((valor) =>
+          valor.trim(),
+        );
 
-        ambienteId:
-          ambienteId || null,
+    const idsFotosExistentes =
+      Array.from(
+        new Set(
+          fotosExistentesSelecionadas,
+        ),
+      );
 
-        fotoId:
-          fotoId || null,
+    if (
+      idsFotosExistentes.length > 0
+    ) {
+      const quantidadeValidas =
+        await prisma.fotoVistoria.count({
+          where: {
+            vistoriaId,
+            id: {
+              in: idsFotosExistentes,
+            },
+          },
+        });
 
-        localizacao:
-          obterTexto(
-            formData,
-            "localizacao",
-          ) || null,
+      if (
+        quantidadeValidas !==
+        idsFotosExistentes.length
+      ) {
+        throw new Error(
+          "Uma ou mais fotografias selecionadas não pertencem a esta vistoria.",
+        );
+      }
+    }
 
-        tipo,
+    const arquivosRecebidos = [
+      ...formData.getAll(
+        "fotoCamera",
+      ),
+      ...formData.getAll(
+        "arquivosEvidencia",
+      ),
+    ].filter(
+      (valor): valor is File =>
+        valor instanceof File &&
+        valor.size > 0,
+    );
 
-        descricao,
+    for (
+      const arquivo of
+      arquivosRecebidos
+    ) {
+      if (
+        !arquivoEhImagemPermitida(
+          arquivo,
+        )
+      ) {
+        throw new Error(
+          "As evidências devem ser imagens JPG, PNG ou WEBP.",
+        );
+      }
 
-        gravidade:
-          obterTexto(
-            formData,
-            "gravidade",
-          ) || null,
+      if (
+        arquivo.size >
+        TAMANHO_MAXIMO_ARQUIVO
+      ) {
+        throw new Error(
+          "Cada fotografia deve possuir no máximo 5 MB.",
+        );
+      }
+    }
 
-        recomendacao:
-          obterTexto(
-            formData,
-            "recomendacao",
-          ) || null,
-      },
-    });
+    const patologia =
+      await prisma.patologiaVistoria.create({
+        data: {
+          vistoriaId,
+          ambienteId:
+            ambienteId || null,
+
+          localizacao:
+            obterTexto(
+              formData,
+              "localizacao",
+            ) || null,
+
+          tipo,
+          descricao,
+
+          gravidade:
+            obterTexto(
+              formData,
+              "gravidade",
+            ) || null,
+
+          recomendacao:
+            obterTexto(
+              formData,
+              "recomendacao",
+            ) || null,
+        },
+        select: {
+          id: true,
+        },
+      });
+
+    const idsEvidencias: string[] =
+      [...idsFotosExistentes];
+
+    let proximaOrdemFoto =
+      vistoriaAtual._count.fotos;
+
+    for (
+      const arquivo of
+      arquivosRecebidos
+    ) {
+      const dataUrl =
+        await converterArquivoParaDataUrl(
+          arquivo,
+        );
+
+      const fotoCriada =
+        await prisma.fotoVistoria.create({
+          data: {
+            vistoriaId,
+            ambienteId:
+              ambienteId || null,
+            nomeArquivo:
+              arquivo.name ||
+              `patologia-${Date.now()}`,
+            arquivo: dataUrl,
+            legenda:
+              `Evidência fotográfica — ${tipo}`,
+            ambiente: null,
+            ordem:
+              proximaOrdemFoto,
+            tipoMime:
+              arquivo.type || null,
+            tamanho:
+              arquivo.size,
+          },
+          select: {
+            id: true,
+          },
+        });
+
+      proximaOrdemFoto += 1;
+      idsEvidencias.push(
+        fotoCriada.id,
+      );
+    }
+
+    if (
+      idsEvidencias.length > 0
+    ) {
+      await prisma.evidenciaFotoPatologia.createMany({
+        data: idsEvidencias.map(
+          (fotoId, indice) => ({
+            patologiaId:
+              patologia.id,
+            fotoId,
+            ordem: indice,
+          }),
+        ),
+        skipDuplicates: true,
+      });
+
+      await prisma.patologiaVistoria.update({
+        where: {
+          id: patologia.id,
+        },
+        data: {
+          fotoId:
+            idsEvidencias[0],
+        },
+      });
+    }
 
     revalidatePath(
       `/avaliacoes/${avaliacaoId}`,
@@ -275,6 +477,10 @@ export default async function PatologiasVistoriaPage({
 
     revalidatePath(
       `/avaliacoes/${avaliacaoId}/vistorias/${vistoriaId}`,
+    );
+
+    revalidatePath(
+      `/avaliacoes/${avaliacaoId}/vistorias/${vistoriaId}/fotos`,
     );
 
     revalidatePath(
@@ -294,6 +500,8 @@ export default async function PatologiasVistoriaPage({
     formData: FormData,
   ) {
     "use server";
+
+    await exigirUsuarioAutenticado();
 
     const patologiaId =
       obterTexto(
@@ -554,55 +762,115 @@ export default async function PatologiasVistoriaPage({
               </div>
 
               <div className="sm:col-span-2">
-                <label
-                  htmlFor="fotoId"
-                  className="block text-sm font-semibold text-slate-700"
-                >
-                  Fotografia relacionada
-                </label>
+                <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-5">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-950">
+                      Evidências fotográficas
+                    </h3>
 
-                <select
-                  id="fotoId"
-                  name="fotoId"
-                  defaultValue=""
-                  className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-                >
-                  <option value="">
-                    Nenhuma fotografia selecionada
-                  </option>
+                    <p className="mt-1 text-xs leading-5 text-slate-600">
+                      Você pode tirar uma foto na hora, enviar imagens do aparelho ou vincular fotografias já cadastradas nesta vistoria.
+                    </p>
+                  </div>
 
-                  {vistoria.fotos.map(
-                    (foto) => {
-                      const ambiente =
-                        foto.ambienteVistoria
-                          ?.nome ??
-                        foto.ambiente ??
-                        "Sem ambiente";
+                  <div className="mt-5 grid gap-5 md:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="fotoCamera"
+                        className="block text-sm font-semibold text-slate-700"
+                      >
+                        Câmera
+                      </label>
 
-                      const descricao =
-                        foto.legenda ??
-                        foto.nomeArquivo;
+                      <input
+                        id="fotoCamera"
+                        name="fotoCamera"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        capture="environment"
+                        className="mt-2 block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-700 file:mr-4 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+                      />
 
-                      return (
-                        <option
-                          key={foto.id}
-                          value={foto.id}
-                        >
-                          {ambiente}
-                          {" — "}
-                          {descricao}
-                        </option>
-                      );
-                    },
-                  )}
-                </select>
+                      <p className="mt-2 text-xs text-slate-500">
+                        No celular, use esta opção para registrar a evidência com a câmera. No computador, o navegador pode abrir o seletor de arquivos.
+                      </p>
+                    </div>
 
-                {vistoria.fotos.length ===
-                0 ? (
-                  <p className="mt-2 text-xs text-amber-700">
-                    Nenhuma fotografia foi cadastrada nesta vistoria.
-                  </p>
-                ) : null}
+                    <div>
+                      <label
+                        htmlFor="arquivosEvidencia"
+                        className="block text-sm font-semibold text-slate-700"
+                      >
+                        Galeria / arquivos
+                      </label>
+
+                      <input
+                        id="arquivosEvidencia"
+                        name="arquivosEvidencia"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        multiple
+                        className="mt-2 block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-700 file:mr-4 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+                      />
+
+                      <p className="mt-2 text-xs text-slate-500">
+                        Selecione uma ou várias fotos já existentes. JPG, PNG ou WEBP, até 5 MB por imagem.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 border-t border-blue-200 pt-5">
+                    <p className="text-sm font-semibold text-slate-700">
+                      Vincular fotos existentes
+                    </p>
+
+                    {vistoria.fotos.length === 0 ? (
+                      <p className="mt-2 text-xs text-amber-700">
+                        Nenhuma fotografia geral foi cadastrada nesta vistoria.
+                      </p>
+                    ) : (
+                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                        {vistoria.fotos.map(
+                          (foto) => {
+                            const ambiente =
+                              foto.ambienteVistoria
+                                ?.nome ??
+                              foto.ambiente ??
+                              "Sem ambiente";
+
+                            const descricao =
+                              foto.legenda ??
+                              foto.nomeArquivo;
+
+                            return (
+                              <label
+                                key={foto.id}
+                                className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 transition hover:border-blue-300"
+                              >
+                                <input
+                                  type="checkbox"
+                                  name="fotosExistentes"
+                                  value={foto.id}
+                                  className="mt-1 h-4 w-4 rounded border-slate-300"
+                                />
+
+                                <span className="min-w-0">
+                                  <span className="block text-xs font-bold uppercase tracking-wide text-blue-700">
+                                    {ambiente}
+                                  </span>
+
+                                  <span className="mt-1 block truncate text-sm text-slate-700">
+                                    {descricao}
+                                  </span>
+                                </span>
+                              </label>
+                            );
+                          },
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
 
               <div className="sm:col-span-2">
@@ -691,7 +959,42 @@ export default async function PatologiasVistoriaPage({
                       key={patologia.id}
                       className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
                     >
-                      {patologia.foto ? (
+                      {patologia.evidencias.length > 0 ? (
+                        <div
+                          className={`grid bg-slate-100 ${
+                            patologia.evidencias.length === 1
+                              ? "grid-cols-1"
+                              : "grid-cols-2"
+                          }`}
+                        >
+                          {patologia.evidencias
+                            .slice(0, 4)
+                            .map(
+                              (evidencia) => (
+                                <div
+                                  key={evidencia.id}
+                                  className="relative aspect-[4/3] border border-white"
+                                >
+                                  <Image
+                                    src={
+                                      evidencia.foto
+                                        .arquivo
+                                    }
+                                    alt={
+                                      evidencia.foto
+                                        .legenda ??
+                                      evidencia.foto
+                                        .nomeArquivo
+                                    }
+                                    fill
+                                    unoptimized
+                                    className="object-cover"
+                                  />
+                                </div>
+                              ),
+                            )}
+                        </div>
+                      ) : patologia.foto ? (
                         <div className="relative aspect-[16/9] bg-slate-100">
                           <Image
                             src={
@@ -730,6 +1033,16 @@ export default async function PatologiasVistoriaPage({
                               {patologia.gravidade}
                             </span>
                           ) : null}
+                        </div>
+
+                        <div className="text-xs font-semibold text-slate-500">
+                          {patologia.evidencias.length} evidência
+                          {patologia.evidencias.length === 1
+                            ? ""
+                            : "s"} fotográfica
+                          {patologia.evidencias.length === 1
+                            ? ""
+                            : "s"}
                         </div>
 
                         {patologia.localizacao ? (

@@ -680,13 +680,9 @@ export default async function LaudoDetalhesPage({
   const laudoPronto =
     pendencias.length === 0;
 
-  const pdfHref =
+  const pdfRascunhoHref =
     avaliacao
-      ? `/api/laudo/${avaliacao.id}/pdf?modo=${
-          laudoPronto
-            ? "final"
-            : "rascunho"
-        }`
+      ? `/api/laudo/${avaliacao.id}/pdf?modo=rascunho`
       : "";
 
   const vistoriaDestino =
@@ -790,25 +786,27 @@ export default async function LaudoDetalhesPage({
             </Link>
 
             {avaliacao ? (
-              laudoPronto ? (
-                <form
-                  action={emitirEBaixarLaudo}
-                >
-                  <button
-                    type="submit"
-                    className="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800"
-                  >
-                    Emitir laudo oficial
-                  </button>
-                </form>
-              ) : (
+              <>
                 <a
-                  href={pdfHref}
+                  href={pdfRascunhoHref}
                   className="inline-flex items-center justify-center rounded-lg bg-amber-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-700"
                 >
                   Baixar rascunho
                 </a>
-              )
+
+                {laudoPronto ? (
+                  <form
+                    action={emitirEBaixarLaudo}
+                  >
+                    <button
+                      type="submit"
+                      className="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800"
+                    >
+                      Emitir laudo oficial
+                    </button>
+                  </form>
+                ) : null}
+              </>
             ) : (
               <button
                 type="button"

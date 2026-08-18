@@ -78,6 +78,10 @@ type MetodoLaudoProps = {
   valorUnitario: number | null;
   valorFinal: number | null;
 
+  avaliando?: Parameters<
+    typeof MetodoComparativoLaudo
+  >[0]["avaliando"];
+
   calculoEvolutivo:
     | {
         areaTerrenoAdotada: ValorNumerico;
@@ -228,6 +232,7 @@ export function MetodoLaudo({
   area,
   valorUnitario,
   valorFinal,
+  avaliando,
   calculoEvolutivo,
   calculoInvolutivo,
   pesquisaInvolutivo,
@@ -635,9 +640,10 @@ export function MetodoLaudo({
           titulo="Método da Quantificação do Custo"
         >
           <p className="text-sm text-zinc-600">
-            O Método da Quantificação do Custo foi
-            selecionado, mas ainda não existe cálculo
-            salvo para esta avaliação.
+            O Método da Quantificação do
+            Custo foi selecionado, mas ainda
+            não existe cálculo salvo para
+            esta avaliação.
           </p>
         </SecaoLaudo>
       );
@@ -684,10 +690,12 @@ export function MetodoLaudo({
           titulo="Memória de cálculo da Quantificação do Custo"
         >
           <p className="text-justify">
-            O valor das benfeitorias foi determinado a
-            partir da área construída adotada, do custo
-            unitário de reprodução e do fator de
-            depreciação registrado na avaliação.
+            O valor das benfeitorias foi
+            determinado a partir da área
+            construída adotada, do custo
+            unitário de reprodução e do
+            fator de depreciação registrado
+            na avaliação.
           </p>
 
           <dl className="mt-6">
@@ -771,7 +779,8 @@ export function MetodoLaudo({
             .justificativaAreaAdotada ? (
             <div className="mt-6 border border-amber-200 bg-amber-50 p-5 print:break-inside-avoid">
               <p className="text-xs font-black uppercase tracking-wide text-amber-800">
-                Justificativa técnica da área adotada
+                Justificativa técnica da
+                área adotada
               </p>
 
               <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-amber-950">
@@ -790,7 +799,10 @@ export function MetodoLaudo({
               </p>
 
               <p className="mt-2 whitespace-pre-line text-justify">
-                {calculoQuantificacaoCusto.fonteCusto}
+                {
+                  calculoQuantificacaoCusto
+                    .fonteCusto
+                }
               </p>
             </div>
           ) : null}
@@ -802,7 +814,10 @@ export function MetodoLaudo({
               </p>
 
               <p className="mt-2 whitespace-pre-line text-justify">
-                {calculoQuantificacaoCusto.observacoes}
+                {
+                  calculoQuantificacaoCusto
+                    .observacoes
+                }
               </p>
             </div>
           ) : null}
@@ -841,6 +856,7 @@ export function MetodoLaudo({
         valorUnitario
       }
       valorFinal={valorFinal}
+      avaliando={avaliando}
     />
   );
 }

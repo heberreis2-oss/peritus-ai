@@ -905,6 +905,15 @@ export default async function AvaliacaoDetalhesPage({
                   </Link>
                 ) : null}
 
+                {ehJudicial ? (
+                  <Link
+                    href={`/avaliacoes/${avaliacao.id}/quesitos`}
+                    className="inline-flex items-center justify-center rounded-lg border border-violet-200 bg-white px-5 py-2.5 text-sm font-semibold text-violet-700 transition hover:bg-violet-50"
+                  >
+                    Quesitos e Respostas
+                  </Link>
+                ) : null}
+
                 {avaliacaoFinalizada ? (
                   <span className="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white">
                     Avaliação concluída ✓

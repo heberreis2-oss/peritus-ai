@@ -2,29 +2,42 @@
 
 import { prisma } from "@/lib/prisma";
 import { obterUsuarioSessao } from "@/lib/auth";
+
 import {
   invalidarConclusaoPesquisaMercado,
 } from "@/lib/avaliacoes/integridadePesquisa";
+
 import {
   fatorHomogeneizacaoSchema,
   type FatorHomogeneizacaoInput,
 } from "@/lib/validations/fatorHomogeneizacao";
+
 import { revalidatePath } from "next/cache";
 
 export type FatorHomogeneizacaoActionState = {
   sucesso: boolean;
   mensagem: string;
-  erros?: Record<string, string[]>;
-  valores?: Record<string, string>;
+
+  erros?: Record<
+    string,
+    string[]
+  >;
+
+  valores?: Record<
+    string,
+    string
+  >;
 };
 
 function obterTexto(
   formData: FormData,
   campo: string,
 ): string {
-  const valor = formData.get(campo);
+  const valor =
+    formData.get(campo);
 
-  return typeof valor === "string"
+  return typeof valor ===
+    "string"
     ? valor
     : "";
 }
@@ -33,45 +46,53 @@ function obterValoresFormulario(
   formData: FormData,
 ): Record<string, string> {
   return {
-    avaliacaoId: obterTexto(
-      formData,
-      "avaliacaoId",
-    ),
+    avaliacaoId:
+      obterTexto(
+        formData,
+        "avaliacaoId",
+      ),
 
-    pesquisaId: obterTexto(
-      formData,
-      "pesquisaId",
-    ),
+    pesquisaId:
+      obterTexto(
+        formData,
+        "pesquisaId",
+      ),
 
-    amostraId: obterTexto(
-      formData,
-      "amostraId",
-    ),
+    amostraId:
+      obterTexto(
+        formData,
+        "amostraId",
+      ),
 
-    codigo: obterTexto(
-      formData,
-      "codigo",
-    ),
+    codigo:
+      obterTexto(
+        formData,
+        "codigo",
+      ),
 
-    nome: obterTexto(
-      formData,
-      "nome",
-    ),
+    nome:
+      obterTexto(
+        formData,
+        "nome",
+      ),
 
-    valor: obterTexto(
-      formData,
-      "valor",
-    ),
+    valor:
+      obterTexto(
+        formData,
+        "valor",
+      ),
 
-    ordem: obterTexto(
-      formData,
-      "ordem",
-    ),
+    ordem:
+      obterTexto(
+        formData,
+        "ordem",
+      ),
 
-    observacoes: obterTexto(
-      formData,
-      "observacoes",
-    ),
+    observacoes:
+      obterTexto(
+        formData,
+        "observacoes",
+      ),
   };
 }
 
@@ -80,19 +101,66 @@ function arredondar(
   casasDecimais: number,
 ): number {
   const fator =
-    10 ** casasDecimais;
+    10 **
+    casasDecimais;
 
   return (
     Math.round(
-      (valor + Number.EPSILON) *
+      (valor +
+        Number.EPSILON) *
         fator,
     ) / fator
+  );
+}
+
+function justificativaValida(
+  observacoes:
+    | string
+    | null
+    | undefined,
+) {
+  const texto =
+    observacoes
+      ?.trim() ?? "";
+
+  if (
+    texto.length < 15
+  ) {
+    return false;
+  }
+
+  const textoNormalizado =
+    texto
+      .normalize("NFD")
+      .replace(
+        /[\u0300-\u036f]/g,
+        "",
+      )
+      .toLowerCase();
+
+  const frasesGenericas = [
+    "sem ajuste",
+    "nao se aplica",
+    "nao aplicavel",
+    "compativel",
+    "sem diferenca",
+    "sem diferencas",
+    "sem observacao",
+    "sem observacoes",
+    "ok",
+  ];
+
+  return !frasesGenericas.some(
+    (frase) =>
+      textoNormalizado ===
+      frase,
   );
 }
 
 function revalidarPaginasFator(
   avaliacaoId: string,
   pesquisaId: string,
+  amostraId?: string,
 ): void {
   const pesquisaUrl =
     `/avaliacoes/${avaliacaoId}` +
@@ -110,7 +178,15 @@ function revalidarPaginasFator(
     `/avaliacoes/${avaliacaoId}/resultado`,
   );
 
-  revalidatePath(pesquisaUrl);
+  revalidatePath(
+    pesquisaUrl,
+  );
+
+  if (amostraId) {
+    revalidatePath(
+      `${pesquisaUrl}/amostras/${amostraId}/editar`,
+    );
+  }
 
   revalidatePath(
     "/pesquisa-mercado",
@@ -129,28 +205,38 @@ async function localizarAmostra(
     | "amostraId"
   >,
 ) {
-  return prisma.amostraMercado.findFirst({
-    where: {
-      id: dados.amostraId,
+  return prisma
+    .amostraMercado
+    .findFirst({
+      where: {
+        id:
+          dados.amostraId,
 
-      pesquisaId:
-        dados.pesquisaId,
+        pesquisaId:
+          dados.pesquisaId,
 
-      pesquisa: {
-        avaliacaoId:
-          dados.avaliacaoId,
+        pesquisa: {
+          avaliacaoId:
+            dados.avaliacaoId,
+        },
       },
-    },
 
-    select: {
-      id: true,
-    },
-  });
+      select: {
+        id: true,
+
+        valorMetroQuadrado:
+          true,
+
+        fatorOferta:
+          true,
+      },
+    });
 }
 
 /**
- * Recalcula o valor unitário
- * homogeneizado da amostra.
+ * ============================================================
+ * RECÁLCULO DA HOMOGENEIZAÇÃO
+ * ============================================================
  *
  * Fórmula:
  *
@@ -158,62 +244,79 @@ async function localizarAmostra(
  * valor por m²
  * × fator de oferta
  * × produto dos fatores adicionais
+ *
+ * O software aplica somente fatores
+ * cadastrados pelo avaliador.
  */
 async function recalcularValorHomogeneizado(
   amostraId: string,
 ): Promise<void> {
   const amostra =
-    await prisma.amostraMercado.findUnique({
-      where: {
-        id: amostraId,
-      },
+    await prisma
+      .amostraMercado
+      .findUnique({
+        where: {
+          id:
+            amostraId,
+        },
 
-      select: {
-        id: true,
+        select: {
+          id: true,
 
-        valorMetroQuadrado: true,
+          valorMetroQuadrado:
+            true,
 
-        fatorOferta: true,
+          fatorOferta:
+            true,
 
-        fatoresHomogeneizacao: {
-          select: {
-            valor: true,
+          fatoresHomogeneizacao: {
+            select: {
+              valor:
+                true,
+            },
           },
         },
-      },
-    });
+      });
 
   if (!amostra) {
     return;
   }
 
   if (
-    amostra.valorMetroQuadrado ===
+    amostra
+      .valorMetroQuadrado ===
     null
   ) {
-    await prisma.amostraMercado.update({
-      where: {
-        id: amostra.id,
-      },
+    await prisma
+      .amostraMercado
+      .update({
+        where: {
+          id:
+            amostra.id,
+        },
 
-      data: {
-        valorHomogeneizado: null,
-      },
-    });
+        data: {
+          valorHomogeneizado:
+            null,
+        },
+      });
 
     return;
   }
 
   const valorMetroQuadrado =
     Number(
-      amostra.valorMetroQuadrado,
+      amostra
+        .valorMetroQuadrado,
     );
 
   const fatorOferta =
-    amostra.fatorOferta === null
+    amostra
+      .fatorOferta === null
       ? 1
       : Number(
-          amostra.fatorOferta,
+          amostra
+            .fatorOferta,
         );
 
   const produtoFatores =
@@ -221,12 +324,25 @@ async function recalcularValorHomogeneizado(
       .fatoresHomogeneizacao
       .reduce(
         (
-          produtoAcumulado,
+          acumulado,
           fator,
         ) => {
+          const numero =
+            Number(
+              fator.valor,
+            );
+
+          if (
+            !Number.isFinite(
+              numero,
+            )
+          ) {
+            return acumulado;
+          }
+
           return (
-            produtoAcumulado *
-            Number(fator.valor)
+            acumulado *
+            numero
           );
         },
         1,
@@ -240,15 +356,18 @@ async function recalcularValorHomogeneizado(
       2,
     );
 
-  await prisma.amostraMercado.update({
-    where: {
-      id: amostra.id,
-    },
+  await prisma
+    .amostraMercado
+    .update({
+      where: {
+        id:
+          amostra.id,
+      },
 
-    data: {
-      valorHomogeneizado,
-    },
-  });
+      data: {
+        valorHomogeneizado,
+      },
+    });
 }
 
 async function exigirUsuarioAutenticado() {
@@ -264,23 +383,70 @@ async function exigirUsuarioAutenticado() {
   return usuario;
 }
 
+function validarJustificativa(
+  valores: Record<
+    string,
+    string
+  >,
+):
+  | FatorHomogeneizacaoActionState
+  | null {
+  if (
+    justificativaValida(
+      valores.observacoes,
+    )
+  ) {
+    return null;
+  }
+
+  return {
+    sucesso: false,
+
+    mensagem:
+      "Informe a justificativa técnica do fator.",
+
+    erros: {
+      observacoes: [
+        "Explique a diferença tratada e o fundamento técnico do coeficiente adotado.",
+      ],
+    },
+
+    valores,
+  };
+}
+
 export async function criarFatorHomogeneizacao(
   _estadoAnterior:
     FatorHomogeneizacaoActionState,
+
   formData: FormData,
 ): Promise<FatorHomogeneizacaoActionState> {
   await exigirUsuarioAutenticado();
+
   const valores =
     obterValoresFormulario(
       formData,
     );
+
+  const erroJustificativa =
+    validarJustificativa(
+      valores,
+    );
+
+  if (
+    erroJustificativa
+  ) {
+    return erroJustificativa;
+  }
 
   const validacao =
     fatorHomogeneizacaoSchema.safeParse(
       valores,
     );
 
-  if (!validacao.success) {
+  if (
+    !validacao.success
+  ) {
     return {
       sucesso: false,
 
@@ -288,7 +454,8 @@ export async function criarFatorHomogeneizacao(
         "Verifique os campos informados.",
 
       erros:
-        validacao.error.flatten()
+        validacao.error
+          .flatten()
           .fieldErrors,
 
       valores,
@@ -299,7 +466,9 @@ export async function criarFatorHomogeneizacao(
     validacao.data;
 
   const amostra =
-    await localizarAmostra(dados);
+    await localizarAmostra(
+      dados,
+    );
 
   if (!amostra) {
     return {
@@ -307,6 +476,33 @@ export async function criarFatorHomogeneizacao(
 
       mensagem:
         "A amostra de mercado não foi encontrada.",
+
+      valores,
+    };
+  }
+
+  const valorFator =
+    Number(
+      dados.valor,
+    );
+
+  if (
+    !Number.isFinite(
+      valorFator,
+    ) ||
+    valorFator <= 0
+  ) {
+    return {
+      sucesso: false,
+
+      mensagem:
+        "O coeficiente informado é inválido.",
+
+      erros: {
+        valor: [
+          "Informe um coeficiente maior que zero.",
+        ],
+      },
 
       valores,
     };
@@ -329,7 +525,9 @@ export async function criarFatorHomogeneizacao(
         },
       });
 
-  if (fatorExistente) {
+  if (
+    fatorExistente
+  ) {
     return {
       sucesso: false,
 
@@ -367,7 +565,9 @@ export async function criarFatorHomogeneizacao(
             dados.ordem,
 
           observacoes:
-            dados.observacoes ??
+            dados
+              .observacoes
+              ?.trim() ??
             null,
         },
       });
@@ -391,11 +591,13 @@ export async function criarFatorHomogeneizacao(
     };
   }
 
-  await invalidarConclusaoPesquisaMercado(
-    dados.pesquisaId,
-    dados.avaliacaoId,
-  );
-
+  /*
+   * Qualquer alteração em fator
+   * modifica o resultado da pesquisa.
+   *
+   * Portanto uma conclusão anterior
+   * precisa ser invalidada.
+   */
   await invalidarConclusaoPesquisaMercado(
     dados.pesquisaId,
     dados.avaliacaoId,
@@ -404,6 +606,7 @@ export async function criarFatorHomogeneizacao(
   revalidarPaginasFator(
     dados.avaliacaoId,
     dados.pesquisaId,
+    dados.amostraId,
   );
 
   return {
@@ -416,22 +619,38 @@ export async function criarFatorHomogeneizacao(
 
 export async function atualizarFatorHomogeneizacao(
   fatorId: string,
+
   _estadoAnterior:
     FatorHomogeneizacaoActionState,
+
   formData: FormData,
 ): Promise<FatorHomogeneizacaoActionState> {
   await exigirUsuarioAutenticado();
+
   const valores =
     obterValoresFormulario(
       formData,
     );
+
+  const erroJustificativa =
+    validarJustificativa(
+      valores,
+    );
+
+  if (
+    erroJustificativa
+  ) {
+    return erroJustificativa;
+  }
 
   const validacao =
     fatorHomogeneizacaoSchema.safeParse(
       valores,
     );
 
-  if (!validacao.success) {
+  if (
+    !validacao.success
+  ) {
     return {
       sucesso: false,
 
@@ -439,7 +658,8 @@ export async function atualizarFatorHomogeneizacao(
         "Verifique os campos informados.",
 
       erros:
-        validacao.error.flatten()
+        validacao.error
+          .flatten()
           .fieldErrors,
 
       valores,
@@ -450,7 +670,9 @@ export async function atualizarFatorHomogeneizacao(
     validacao.data;
 
   const amostra =
-    await localizarAmostra(dados);
+    await localizarAmostra(
+      dados,
+    );
 
   if (!amostra) {
     return {
@@ -463,12 +685,40 @@ export async function atualizarFatorHomogeneizacao(
     };
   }
 
+  const valorFator =
+    Number(
+      dados.valor,
+    );
+
+  if (
+    !Number.isFinite(
+      valorFator,
+    ) ||
+    valorFator <= 0
+  ) {
+    return {
+      sucesso: false,
+
+      mensagem:
+        "O coeficiente informado é inválido.",
+
+      erros: {
+        valor: [
+          "Informe um coeficiente maior que zero.",
+        ],
+      },
+
+      valores,
+    };
+  }
+
   const fator =
     await prisma
       .fatorHomogeneizacao
       .findFirst({
         where: {
-          id: fatorId,
+          id:
+            fatorId,
 
           amostraId:
             amostra.id,
@@ -502,7 +752,8 @@ export async function atualizarFatorHomogeneizacao(
             dados.codigo,
 
           NOT: {
-            id: fator.id,
+            id:
+              fator.id,
           },
         },
 
@@ -511,7 +762,9 @@ export async function atualizarFatorHomogeneizacao(
         },
       });
 
-  if (fatorDuplicado) {
+  if (
+    fatorDuplicado
+  ) {
     return {
       sucesso: false,
 
@@ -533,7 +786,8 @@ export async function atualizarFatorHomogeneizacao(
       .fatorHomogeneizacao
       .update({
         where: {
-          id: fator.id,
+          id:
+            fator.id,
         },
 
         data: {
@@ -550,7 +804,9 @@ export async function atualizarFatorHomogeneizacao(
             dados.ordem,
 
           observacoes:
-            dados.observacoes ??
+            dados
+              .observacoes
+              ?.trim() ??
             null,
         },
       });
@@ -574,9 +830,15 @@ export async function atualizarFatorHomogeneizacao(
     };
   }
 
+  await invalidarConclusaoPesquisaMercado(
+    dados.pesquisaId,
+    dados.avaliacaoId,
+  );
+
   revalidarPaginasFator(
     dados.avaliacaoId,
     dados.pesquisaId,
+    dados.amostraId,
   );
 
   return {
@@ -591,6 +853,7 @@ export async function excluirFatorHomogeneizacao(
   formData: FormData,
 ): Promise<void> {
   await exigirUsuarioAutenticado();
+
   const fatorId =
     obterTexto(
       formData,
@@ -629,7 +892,8 @@ export async function excluirFatorHomogeneizacao(
       .fatorHomogeneizacao
       .findFirst({
         where: {
-          id: fatorId,
+          id:
+            fatorId,
 
           amostraId,
 
@@ -657,7 +921,8 @@ export async function excluirFatorHomogeneizacao(
       .fatorHomogeneizacao
       .delete({
         where: {
-          id: fator.id,
+          id:
+            fator.id,
         },
       });
 
@@ -681,6 +946,7 @@ export async function excluirFatorHomogeneizacao(
   revalidarPaginasFator(
     avaliacaoId,
     pesquisaId,
+    amostraId,
   );
 }
 
@@ -690,22 +956,26 @@ export async function listarFatoresHomogeneizacao(
   avaliacaoId: string,
 ) {
   await exigirUsuarioAutenticado();
+
   const amostra =
-    await prisma.amostraMercado.findFirst({
-      where: {
-        id: amostraId,
+    await prisma
+      .amostraMercado
+      .findFirst({
+        where: {
+          id:
+            amostraId,
 
-        pesquisaId,
+          pesquisaId,
 
-        pesquisa: {
-          avaliacaoId,
+          pesquisa: {
+            avaliacaoId,
+          },
         },
-      },
 
-      select: {
-        id: true,
-      },
-    });
+        select: {
+          id: true,
+        },
+      });
 
   if (!amostra) {
     return [];
@@ -738,11 +1008,13 @@ export async function obterFatorHomogeneizacao(
   avaliacaoId: string,
 ) {
   await exigirUsuarioAutenticado();
+
   return prisma
     .fatorHomogeneizacao
     .findFirst({
       where: {
-        id: fatorId,
+        id:
+          fatorId,
 
         amostraId,
 

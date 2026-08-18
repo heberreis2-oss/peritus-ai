@@ -5,42 +5,56 @@ import {
   criarAmostraMercado,
   type AmostraMercadoActionState,
 } from "@/actions/amostraMercado";
+
 import Link from "next/link";
+
 import {
   useActionState,
   useEffect,
   useMemo,
   useState,
 } from "react";
+
 import { useFormStatus } from "react-dom";
 
 export type AmostraFormValores = {
   fonte?: string;
   dataColeta?: string;
+
   endereco?: string;
   bairro?: string;
   cidade?: string;
   estado?: string;
+
   tipoImovel?: string;
+
   quartos?: string;
   suites?: string;
   banheiros?: string;
   vagas?: string;
+
   area?: string;
   valorOferta?: string;
   valorMetroQuadrado?: string;
+
   fatorOferta?: string;
+
   valorHomogeneizado?: string;
+
   link?: string;
   telefoneContato?: string;
+
   observacoes?: string;
 };
 
 type AmostraFormProps = {
   avaliacaoId: string;
   pesquisaId: string;
+
   modo?: "criar" | "editar";
+
   amostraId?: string;
+
   valoresIniciais?: AmostraFormValores;
 };
 
@@ -54,38 +68,47 @@ const tiposImovel = [
     value: "APARTAMENTO",
     label: "Apartamento",
   },
+
   {
     value: "CASA",
     label: "Casa",
   },
+
   {
     value: "SOBRADO",
     label: "Sobrado",
   },
+
   {
     value: "TERRENO",
     label: "Terreno",
   },
+
   {
     value: "SALA_COMERCIAL",
     label: "Sala comercial",
   },
+
   {
     value: "LOJA",
     label: "Loja",
   },
+
   {
     value: "GALPAO",
     label: "Galpão",
   },
+
   {
     value: "PREDIO",
     label: "Prédio",
   },
+
   {
     value: "RURAL",
     label: "Rural",
   },
+
   {
     value: "OUTRO",
     label: "Outro",
@@ -97,7 +120,8 @@ function BotaoSalvar({
 }: {
   modo: "criar" | "editar";
 }) {
-  const { pending } = useFormStatus();
+  const { pending } =
+    useFormStatus();
 
   const textoNormal =
     modo === "editar"
@@ -145,13 +169,15 @@ function converterNumeroBrasileiro(
     return null;
   }
 
-  const normalizado = valor
-    .trim()
-    .replace(/\s/g, "")
-    .replace(/\./g, "")
-    .replace(",", ".");
+  const normalizado =
+    valor
+      .trim()
+      .replace(/\s/g, "")
+      .replace(/\./g, "")
+      .replace(",", ".");
 
-  const numero = Number(normalizado);
+  const numero =
+    Number(normalizado);
 
   return Number.isFinite(numero)
     ? numero
@@ -161,43 +187,60 @@ function converterNumeroBrasileiro(
 function formatarNumeroBrasileiro(
   valor: number,
 ) {
-  return new Intl.NumberFormat("pt-BR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(valor);
+  return new Intl.NumberFormat(
+    "pt-BR",
+    {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    },
+  ).format(valor);
 }
 
 export default function AmostraForm({
   avaliacaoId,
   pesquisaId,
+
   modo = "criar",
+
   amostraId,
+
   valoresIniciais = {},
 }: AmostraFormProps) {
-  const action = useMemo(() => {
-    if (
-      modo === "editar" &&
-      amostraId
-    ) {
-      return atualizarAmostraMercado.bind(
-        null,
-        amostraId,
-      );
-    }
+  const action =
+    useMemo(() => {
+      if (
+        modo === "editar" &&
+        amostraId
+      ) {
+        return atualizarAmostraMercado.bind(
+          null,
+          amostraId,
+        );
+      }
 
-    return criarAmostraMercado;
-  }, [amostraId, modo]);
+      return criarAmostraMercado;
+    }, [
+      amostraId,
+      modo,
+    ]);
 
-  const [estado, formAction] =
-    useActionState(
-      action,
-      {
-        ...estadoInicial,
-        valores: valoresIniciais,
-      },
-    );
+  const [
+    estado,
+    formAction,
+  ] = useActionState(
+    action,
+    {
+      ...estadoInicial,
 
-  const [area, setArea] = useState(
+      valores:
+        valoresIniciais,
+    },
+  );
+
+  const [
+    area,
+    setArea,
+  ] = useState(
     estado.valores?.area ??
       valoresIniciais.area ??
       "",
@@ -207,8 +250,10 @@ export default function AmostraForm({
     valorOferta,
     setValorOferta,
   ] = useState(
-    estado.valores?.valorOferta ??
-      valoresIniciais.valorOferta ??
+    estado.valores
+      ?.valorOferta ??
+      valoresIniciais
+        .valorOferta ??
       "",
   );
 
@@ -227,8 +272,10 @@ export default function AmostraForm({
     fatorOferta,
     setFatorOferta,
   ] = useState(
-    estado.valores?.fatorOferta ??
-      valoresIniciais.fatorOferta ??
+    estado.valores
+      ?.fatorOferta ??
+      valoresIniciais
+        .fatorOferta ??
       "",
   );
 
@@ -243,9 +290,19 @@ export default function AmostraForm({
       "",
   );
 
+  /*
+   * =========================================================
+   * VALOR UNITÁRIO
+   * =========================================================
+   *
+   * Valor por m² =
+   * Valor da oferta ÷ área
+   */
   useEffect(() => {
     const areaNumero =
-      converterNumeroBrasileiro(area);
+      converterNumeroBrasileiro(
+        area,
+      );
 
     const valorOfertaNumero =
       converterNumeroBrasileiro(
@@ -254,10 +311,14 @@ export default function AmostraForm({
 
     if (
       areaNumero === null ||
-      valorOfertaNumero === null ||
+      valorOfertaNumero ===
+        null ||
       areaNumero <= 0
     ) {
-      setValorMetroQuadrado("");
+      setValorMetroQuadrado(
+        "",
+      );
+
       return;
     }
 
@@ -267,8 +328,24 @@ export default function AmostraForm({
           areaNumero,
       ),
     );
-  }, [area, valorOferta]);
+  }, [
+    area,
+    valorOferta,
+  ]);
 
+  /*
+   * =========================================================
+   * PRÉVIA DA HOMOGENEIZAÇÃO
+   * =========================================================
+   *
+   * Nesta tela é exibida:
+   *
+   * valor unitário × fator de oferta
+   *
+   * Os fatores adicionais cadastrados
+   * depois no módulo de homogeneização
+   * também fazem parte do cálculo final.
+   */
   useEffect(() => {
     const valorMetro =
       converterNumeroBrasileiro(
@@ -284,7 +361,10 @@ export default function AmostraForm({
       valorMetro === null ||
       fator === null
     ) {
-      setValorHomogeneizado("");
+      setValorHomogeneizado(
+        "",
+      );
+
       return;
     }
 
@@ -334,12 +414,13 @@ export default function AmostraForm({
       <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">
-            Identificação da amostra
+            Identificação da
+            amostra
           </h2>
 
           <p className="mt-1 text-sm text-slate-500">
-            Informe a fonte e os dados
-            principais do imóvel
+            Informe a fonte e os
+            dados principais do imóvel
             pesquisado.
           </p>
         </div>
@@ -358,17 +439,20 @@ export default function AmostraForm({
               name="fonte"
               type="text"
               defaultValue={
-                estado.valores?.fonte ??
-                valoresIniciais.fonte ??
+                estado.valores
+                  ?.fonte ??
+                valoresIniciais
+                  .fonte ??
                 ""
               }
-              placeholder="Ex.: Imobiliária, corretor ou portal"
+              placeholder="Ex.: imobiliária, corretor ou portal"
               className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
             />
 
             <MensagemErro
               mensagens={
-                estado.erros?.fonte
+                estado.erros
+                  ?.fonte
               }
             />
           </div>
@@ -386,8 +470,10 @@ export default function AmostraForm({
               name="dataColeta"
               type="date"
               defaultValue={
-                estado.valores?.dataColeta ??
-                valoresIniciais.dataColeta ??
+                estado.valores
+                  ?.dataColeta ??
+                valoresIniciais
+                  .dataColeta ??
                 ""
               }
               className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
@@ -395,7 +481,8 @@ export default function AmostraForm({
 
             <MensagemErro
               mensagens={
-                estado.erros?.dataColeta
+                estado.erros
+                  ?.dataColeta
               }
             />
           </div>
@@ -427,8 +514,12 @@ export default function AmostraForm({
               {tiposImovel.map(
                 (tipo) => (
                   <option
-                    key={tipo.value}
-                    value={tipo.value}
+                    key={
+                      tipo.value
+                    }
+                    value={
+                      tipo.value
+                    }
                   >
                     {tipo.label}
                   </option>
@@ -457,8 +548,10 @@ export default function AmostraForm({
               name="link"
               type="url"
               defaultValue={
-                estado.valores?.link ??
-                valoresIniciais.link ??
+                estado.valores
+                  ?.link ??
+                valoresIniciais
+                  .link ??
                 ""
               }
               placeholder="https://..."
@@ -467,7 +560,8 @@ export default function AmostraForm({
 
             <MensagemErro
               mensagens={
-                estado.erros?.link
+                estado.erros
+                  ?.link
               }
             />
           </div>
@@ -477,7 +571,8 @@ export default function AmostraForm({
               htmlFor="telefoneContato"
               className="block text-sm font-medium text-slate-700"
             >
-              Telefone de contato
+              Telefone de
+              contato
             </label>
 
             <input
@@ -512,8 +607,9 @@ export default function AmostraForm({
           </h2>
 
           <p className="mt-1 text-sm text-slate-500">
-            Informe onde o imóvel da
-            amostra está localizado.
+            Informe onde o imóvel
+            utilizado como elemento
+            comparável está localizado.
           </p>
         </div>
 
@@ -543,7 +639,8 @@ export default function AmostraForm({
 
             <MensagemErro
               mensagens={
-                estado.erros?.endereco
+                estado.erros
+                  ?.endereco
               }
             />
           </div>
@@ -572,7 +669,8 @@ export default function AmostraForm({
 
             <MensagemErro
               mensagens={
-                estado.erros?.bairro
+                estado.erros
+                  ?.bairro
               }
             />
           </div>
@@ -601,7 +699,8 @@ export default function AmostraForm({
 
             <MensagemErro
               mensagens={
-                estado.erros?.cidade
+                estado.erros
+                  ?.cidade
               }
             />
           </div>
@@ -626,13 +725,14 @@ export default function AmostraForm({
                   .estado ??
                 ""
               }
-              placeholder="SP"
+              placeholder="PR"
               className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm uppercase text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100 sm:max-w-32"
             />
 
             <MensagemErro
               mensagens={
-                estado.erros?.estado
+                estado.erros
+                  ?.estado
               }
             />
           </div>
@@ -642,11 +742,15 @@ export default function AmostraForm({
       <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">
-            Características do comparável
+            Características do
+            comparável
           </h2>
 
           <p className="mt-1 text-sm text-slate-500">
-            Registre somente características efetivamente verificadas na fonte da amostra.
+            Registre somente
+            características
+            efetivamente verificadas
+            na fonte da amostra.
           </p>
         </div>
 
@@ -666,15 +770,22 @@ export default function AmostraForm({
               min={0}
               step={1}
               defaultValue={
-                estado.valores?.quartos ??
-                valoresIniciais.quartos ??
+                estado.valores
+                  ?.quartos ??
+                valoresIniciais
+                  .quartos ??
                 ""
               }
               placeholder="0"
               className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
             />
 
-            <MensagemErro mensagens={estado.erros?.quartos} />
+            <MensagemErro
+              mensagens={
+                estado.erros
+                  ?.quartos
+              }
+            />
           </div>
 
           <div>
@@ -692,15 +803,22 @@ export default function AmostraForm({
               min={0}
               step={1}
               defaultValue={
-                estado.valores?.suites ??
-                valoresIniciais.suites ??
+                estado.valores
+                  ?.suites ??
+                valoresIniciais
+                  .suites ??
                 ""
               }
               placeholder="0"
               className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
             />
 
-            <MensagemErro mensagens={estado.erros?.suites} />
+            <MensagemErro
+              mensagens={
+                estado.erros
+                  ?.suites
+              }
+            />
           </div>
 
           <div>
@@ -718,15 +836,22 @@ export default function AmostraForm({
               min={0}
               step={1}
               defaultValue={
-                estado.valores?.banheiros ??
-                valoresIniciais.banheiros ??
+                estado.valores
+                  ?.banheiros ??
+                valoresIniciais
+                  .banheiros ??
                 ""
               }
               placeholder="0"
               className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
             />
 
-            <MensagemErro mensagens={estado.erros?.banheiros} />
+            <MensagemErro
+              mensagens={
+                estado.erros
+                  ?.banheiros
+              }
+            />
           </div>
 
           <div>
@@ -744,20 +869,34 @@ export default function AmostraForm({
               min={0}
               step={1}
               defaultValue={
-                estado.valores?.vagas ??
-                valoresIniciais.vagas ??
+                estado.valores
+                  ?.vagas ??
+                valoresIniciais
+                  .vagas ??
                 ""
               }
               placeholder="0"
               className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
             />
 
-            <MensagemErro mensagens={estado.erros?.vagas} />
+            <MensagemErro
+              mensagens={
+                estado.erros
+                  ?.vagas
+              }
+            />
           </div>
         </div>
 
         <p className="mt-4 text-xs leading-5 text-slate-500">
-          Se algum campo não se aplicar à tipologia pesquisada ou não estiver disponível na fonte, deixe-o em branco.
+          Se determinada
+          característica não se
+          aplicar à tipologia ou não
+          estiver disponível na
+          fonte, deixe o campo em
+          branco. Não estime dados
+          apenas para completar a
+          amostra.
         </p>
       </section>
 
@@ -769,8 +908,9 @@ export default function AmostraForm({
 
           <p className="mt-1 text-sm text-slate-500">
             Informe área, valor de
-            oferta e parâmetros
-            utilizados na avaliação.
+            oferta e os parâmetros
+            utilizados no tratamento
+            da amostra.
           </p>
         </div>
 
@@ -791,7 +931,8 @@ export default function AmostraForm({
               value={area}
               onChange={(evento) =>
                 setArea(
-                  evento.target.value,
+                  evento.target
+                    .value,
                 )
               }
               placeholder="0,00"
@@ -800,7 +941,8 @@ export default function AmostraForm({
 
             <MensagemErro
               mensagens={
-                estado.erros?.area
+                estado.erros
+                  ?.area
               }
             />
           </div>
@@ -818,10 +960,13 @@ export default function AmostraForm({
               name="valorOferta"
               type="text"
               inputMode="decimal"
-              value={valorOferta}
+              value={
+                valorOferta
+              }
               onChange={(evento) =>
                 setValorOferta(
-                  evento.target.value,
+                  evento.target
+                    .value,
                 )
               }
               placeholder="0,00"
@@ -878,10 +1023,13 @@ export default function AmostraForm({
               name="fatorOferta"
               type="text"
               inputMode="decimal"
-              value={fatorOferta}
+              value={
+                fatorOferta
+              }
               onChange={(evento) =>
                 setFatorOferta(
-                  evento.target.value,
+                  evento.target
+                    .value,
                 )
               }
               placeholder="Ex.: 0,9000"
@@ -894,6 +1042,14 @@ export default function AmostraForm({
                   ?.fatorOferta
               }
             />
+
+            <p className="mt-2 text-xs leading-5 text-slate-500">
+              Informe apenas quando
+              houver fundamento
+              técnico para o ajuste
+              entre preço ofertado e
+              preço de mercado.
+            </p>
           </div>
 
           <div>
@@ -901,7 +1057,8 @@ export default function AmostraForm({
               htmlFor="valorHomogeneizado"
               className="block text-sm font-medium text-slate-700"
             >
-              Valor homogeneizado
+              Valor unitário
+              homogeneizado (R$/m²)
             </label>
 
             <input
@@ -923,34 +1080,108 @@ export default function AmostraForm({
                   ?.valorHomogeneizado
               }
             />
+
+            <p className="mt-2 text-xs leading-5 text-slate-500">
+              Este valor representa o
+              preço unitário da
+              amostra após os ajustes.
+              Não corresponde ao valor
+              total do imóvel.
+            </p>
           </div>
         </div>
 
-        <p className="mt-4 text-xs text-slate-500">
-          O valor por metro quadrado
-          é calculado automaticamente
-          com base no valor da oferta
-          e na área. A prévia exibida
-          nesta tela considera o fator
-          de oferta. Os fatores
-          adicionais cadastrados na
-          amostra também compõem o
-          valor homogeneizado final.
-        </p>
+        <div className="mt-5 rounded-lg border border-blue-200 bg-blue-50 p-4">
+          <p className="text-sm font-semibold text-blue-950">
+            Como o valor é
+            formado
+          </p>
+
+          <p className="mt-2 text-xs leading-5 text-blue-900">
+            O valor por metro
+            quadrado é calculado
+            automaticamente dividindo
+            o valor da oferta pela
+            área da amostra. A prévia
+            desta tela considera o
+            fator de oferta. Fatores
+            adicionais de
+            homogeneização
+            cadastrados para a
+            amostra também serão
+            incorporados ao valor
+            unitário homogeneizado
+            final.
+          </p>
+        </div>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <section className="rounded-xl border border-amber-300 bg-amber-50 p-6 shadow-sm">
+        <div className="flex flex-col gap-2">
+          <div>
+            <span className="inline-flex rounded-full bg-amber-200 px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-amber-950">
+              Análise técnica
+            </span>
+          </div>
+
+          <h2 className="text-lg font-semibold text-slate-900">
+            Justificativa técnica
+            e observações
+          </h2>
+
+          <p className="max-w-4xl text-sm leading-6 text-slate-700">
+            Utilize este campo para
+            registrar particularidades
+            da amostra e,
+            principalmente, para
+            justificar tecnicamente a
+            ausência de ajuste quando
+            houver diferenças entre
+            este elemento comparável e
+            o imóvel avaliando.
+          </p>
+        </div>
+
+        <div className="mt-5 rounded-lg border border-amber-200 bg-white p-4">
+          <p className="text-sm font-semibold text-amber-950">
+            Quando preencher este
+            campo?
+          </p>
+
+          <p className="mt-2 text-sm leading-6 text-slate-700">
+            Se a amostra possuir, por
+            exemplo, quantidade
+            diferente de quartos,
+            suítes, banheiros ou vagas
+            e você concluir que essa
+            diferença não exige fator
+            específico, registre aqui
+            o fundamento técnico da
+            decisão.
+          </p>
+
+          <p className="mt-2 text-xs leading-5 text-slate-500">
+            Se houver necessidade de
+            ajuste quantitativo, use o
+            módulo de fatores de
+            homogeneização da amostra
+            em vez de simplesmente
+            justificar a diferença.
+          </p>
+        </div>
+
         <label
           htmlFor="observacoes"
-          className="block text-sm font-medium text-slate-700"
+          className="mt-5 block text-sm font-semibold text-slate-800"
         >
-          Observações
+          Justificativa técnica /
+          observações da amostra
         </label>
 
         <textarea
           id="observacoes"
           name="observacoes"
-          rows={5}
+          rows={7}
           defaultValue={
             estado.valores
               ?.observacoes ??
@@ -958,15 +1189,25 @@ export default function AmostraForm({
               .observacoes ??
             ""
           }
-          placeholder="Informações adicionais sobre a amostra..."
-          className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+          placeholder="Ex.: Embora a amostra apresente uma vaga adicional em relação ao imóvel avaliando, não foi aplicado ajuste específico porque..."
+          className="mt-2 w-full rounded-lg border border-amber-300 bg-white px-3 py-3 text-sm leading-6 text-slate-900 outline-none transition focus:border-amber-600 focus:ring-2 focus:ring-amber-100"
         />
 
         <MensagemErro
           mensagens={
-            estado.erros?.observacoes
+            estado.erros
+              ?.observacoes
           }
         />
+
+        <p className="mt-3 text-xs leading-5 text-amber-900">
+          Este texto poderá servir de
+          suporte à memória técnica da
+          comparação. Evite frases
+          genéricas como “sem ajuste”
+          ou “considerado compatível”
+          sem explicar o motivo.
+        </p>
       </section>
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -977,7 +1218,9 @@ export default function AmostraForm({
           Cancelar
         </Link>
 
-        <BotaoSalvar modo={modo} />
+        <BotaoSalvar
+          modo={modo}
+        />
       </div>
     </form>
   );

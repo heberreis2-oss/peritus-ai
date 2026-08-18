@@ -18,6 +18,200 @@ function obterTexto(
     : "";
 }
 
+function campoMarcado(
+  formData: FormData,
+  campo: string,
+) {
+  const valor =
+    formData.get(campo);
+
+  return (
+    valor === "on" ||
+    valor === "true" ||
+    valor === "1"
+  );
+}
+
+function limparLinha(
+  valor: string,
+) {
+  return valor
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Monta a relação de documentos
+ * EFETIVAMENTE informados pelo avaliador.
+ *
+ * O sistema não presume matrícula,
+ * IPTU, autos, plantas ou qualquer
+ * outro documento.
+ */
+function obterDocumentosAnalisados(
+  formData: FormData,
+) {
+  const documentos: string[] = [];
+
+  const documentosPadrao = [
+    {
+      campo:
+        "documentoMatricula",
+      descricao:
+        "Matrícula do imóvel",
+    },
+
+    {
+      campo:
+        "documentoIPTU",
+      descricao:
+        "Carnê ou espelho de IPTU",
+    },
+
+    {
+      campo:
+        "documentoPlanta",
+      descricao:
+        "Plantas ou projetos do imóvel",
+    },
+
+    {
+      campo:
+        "documentoCertidao",
+      descricao:
+        "Certidões apresentadas",
+    },
+
+    {
+      campo:
+        "documentoAutos",
+      descricao:
+        "Documentos constantes nos autos",
+    },
+
+    {
+      campo:
+        "documentoEscritura",
+      descricao:
+        "Escritura pública",
+    },
+
+    {
+      campo:
+        "documentoContrato",
+      descricao:
+        "Contrato ou instrumento particular",
+    },
+
+    {
+      campo:
+        "documentoCondominio",
+      descricao:
+        "Documentos do condomínio",
+    },
+  ];
+
+  for (
+    const documento of
+    documentosPadrao
+  ) {
+    if (
+      campoMarcado(
+        formData,
+        documento.campo,
+      )
+    ) {
+      documentos.push(
+        documento.descricao,
+      );
+    }
+  }
+
+  /*
+   * Campo livre para documentos
+   * que não estejam no checklist.
+   *
+   * Uma linha = um documento.
+   */
+  const outrosDocumentos =
+    obterTexto(
+      formData,
+      "outrosDocumentosAnalisados",
+    );
+
+  if (outrosDocumentos) {
+    const linhas =
+      outrosDocumentos
+        .split(/\r?\n/)
+        .map(limparLinha)
+        .filter(Boolean);
+
+    documentos.push(
+      ...linhas,
+    );
+  }
+
+  /*
+   * Compatibilidade com a tela antiga.
+   *
+   * Enquanto a interface antiga ainda
+   * estiver aberta no navegador, ela
+   * pode enviar o campo único
+   * "documentosAnalisados".
+   *
+   * Esse conteúdo também é aceito,
+   * mas nunca é criado automaticamente.
+   */
+  if (
+    documentos.length === 0
+  ) {
+    const campoLegado =
+      obterTexto(
+        formData,
+        "documentosAnalisados",
+      );
+
+    if (campoLegado) {
+      const linhas =
+        campoLegado
+          .split(/\r?\n|;/)
+          .map(limparLinha)
+          .filter(Boolean);
+
+      documentos.push(
+        ...linhas,
+      );
+    }
+  }
+
+  /*
+   * Remove duplicidades sem alterar
+   * a ordem informada.
+   */
+  const documentosUnicos =
+    Array.from(
+      new Set(
+        documentos,
+      ),
+    );
+
+  if (
+    documentosUnicos.length ===
+    0
+  ) {
+    return null;
+  }
+
+  /*
+   * Armazenamos uma linha por documento.
+   * O laudo poderá apresentar essa lista
+   * exatamente como foi confirmada.
+   */
+  return documentosUnicos.join(
+    "\n",
+  );
+}
+
 async function exigirUsuarioAutenticado() {
   const usuario =
     await obterUsuarioSessao();
@@ -113,9 +307,8 @@ export async function salvarDadosJudiciais(
     );
 
   const documentosAnalisados =
-    obterTexto(
+    obterDocumentosAnalisados(
       formData,
-      "documentosAnalisados",
     );
 
   const observacoesProcessuais =
@@ -193,6 +386,17 @@ export async function salvarDadosJudiciais(
     );
   }
 
+  /*
+   * IMPORTANTE:
+   *
+   * documentosAnalisados pode ser null.
+   *
+   * Isso é proposital.
+   *
+   * Se nenhum documento for marcado ou
+   * informado, o sistema NÃO inventará
+   * uma relação de documentos.
+   */
   await prisma.dadosJudiciais.upsert({
     where: {
       avaliacaoId: id,
@@ -200,29 +404,39 @@ export async function salvarDadosJudiciais(
 
     create: {
       avaliacaoId: id,
+
       numeroProcesso,
       tribunal,
       comarca,
       vara,
+
       autorRequerente,
       reuRequerido,
+
       magistrado:
         magistrado || null,
+
       objetoPericia,
+
       dataDiligencia:
         dataDiligencia
           ? new Date(
               `${dataDiligencia}T00:00:00`,
             )
           : null,
+
       localDiligencia:
         localDiligencia || null,
+
       descricaoDiligencia:
-        descricaoDiligencia || null,
-      documentosAnalisados:
-        documentosAnalisados || null,
+        descricaoDiligencia ||
+        null,
+
+      documentosAnalisados,
+
       observacoesProcessuais:
-        observacoesProcessuais || null,
+        observacoesProcessuais ||
+        null,
     },
 
     update: {
@@ -230,25 +444,34 @@ export async function salvarDadosJudiciais(
       tribunal,
       comarca,
       vara,
+
       autorRequerente,
       reuRequerido,
+
       magistrado:
         magistrado || null,
+
       objetoPericia,
+
       dataDiligencia:
         dataDiligencia
           ? new Date(
               `${dataDiligencia}T00:00:00`,
             )
           : null,
+
       localDiligencia:
         localDiligencia || null,
+
       descricaoDiligencia:
-        descricaoDiligencia || null,
-      documentosAnalisados:
-        documentosAnalisados || null,
+        descricaoDiligencia ||
+        null,
+
+      documentosAnalisados,
+
       observacoesProcessuais:
-        observacoesProcessuais || null,
+        observacoesProcessuais ||
+        null,
     },
   });
 
