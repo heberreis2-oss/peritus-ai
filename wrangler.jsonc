@@ -4,6 +4,7 @@
   "name": "peritus-ai",
   "compatibility_date": "2026-08-15",
   "compatibility_flags": [
+    "nodejs_compat",
     "global_fetch_strictly_public"
   ],
   "assets": {
@@ -16,6 +17,9 @@
       "service": "peritus-ai"
     }
   ],
+  "browser": {
+    "binding": "BROWSER"
+  },
   "images": {
     "binding": "IMAGES"
   },
