@@ -14,7 +14,8 @@ import "leaflet/dist/leaflet.css";
 type MapaLocalizacaoProps = {
   latitude: number;
   longitude: number;
-  onLocationChangeAction: (
+
+  onChange: (
     latitude: number,
     longitude: number,
   ) => void;
@@ -26,8 +27,8 @@ type ControladorMapaProps = {
 };
 
 type EventosMapaProps = {
-  onLocationChangeAction:
-    MapaLocalizacaoProps["onLocationChangeAction"];
+  onChange:
+    MapaLocalizacaoProps["onChange"];
 };
 
 function ControladorMapa({
@@ -50,11 +51,11 @@ function ControladorMapa({
 }
 
 function EventosMapa({
-  onLocationChangeAction,
+  onChange,
 }: EventosMapaProps) {
   useMapEvents({
     click(evento) {
-      onLocationChangeAction(
+      onChange(
         evento.latlng.lat,
         evento.latlng.lng,
       );
@@ -67,7 +68,7 @@ function EventosMapa({
 export default function MapaLocalizacao({
   latitude,
   longitude,
-  onLocationChangeAction,
+  onChange,
 }: MapaLocalizacaoProps) {
   const posicao = useMemo<
     [number, number]
@@ -80,6 +81,7 @@ export default function MapaLocalizacao({
     () =>
       L.divIcon({
         className: "",
+
         html: `
           <div
             style="
@@ -105,6 +107,7 @@ export default function MapaLocalizacao({
             ></div>
           </div>
         `,
+
         iconSize: [34, 34],
         iconAnchor: [17, 34],
       }),
@@ -130,9 +133,7 @@ export default function MapaLocalizacao({
         />
 
         <EventosMapa
-          onLocationChangeAction={
-            onLocationChangeAction
-          }
+          onChange={onChange}
         />
 
         <Marker
@@ -147,7 +148,7 @@ export default function MapaLocalizacao({
               const novaPosicao =
                 marcador.getLatLng();
 
-              onLocationChangeAction(
+              onChange(
                 novaPosicao.lat,
                 novaPosicao.lng,
               );
