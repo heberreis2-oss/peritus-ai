@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: [
+    "pg-cloudflare",
+  ],
+
   outputFileTracingIncludes: {
     "/*": [
       "./node_modules/pg-cloudflare/dist/**/*",
