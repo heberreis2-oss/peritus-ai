@@ -1,4 +1,3 @@
-"use client";
 
 import FormField from "@/components/ui/FormField";
 import TextInput from "@/components/ui/TextInput";
