@@ -1,6 +1,9 @@
-import {
-  getCloudflareContext,
-} from "@opennextjs/cloudflare";
+import chromium from "@sparticuz/chromium";
+import puppeteer, {
+  type Browser,
+  type CookieData,
+  type Page,
+} from "puppeteer-core";
 
 type ModoPdf =
   | "rascunho"
@@ -14,102 +17,21 @@ type GerarLaudoPdfParams = {
   pendencias?: string[];
 };
 
-type CookieBrowser = {
-  name: string;
-  value: string;
-  domain: string;
-  path: string;
-  secure: boolean;
-  httpOnly: boolean;
-};
-
-type BrowserPdfOptions = {
-  url: string;
-
-  cookies?: CookieBrowser[];
-
-  viewport?: {
-    width: number;
-    height: number;
-  };
-
-  emulateMediaType?: string;
-
-  gotoOptions?: {
-    waitUntil:
-      | "load"
-      | "domcontentloaded"
-      | "networkidle0"
-      | "networkidle2";
-
-    timeout?: number;
-  };
-
-  addStyleTag?: Array<{
-    content: string;
-  }>;
-
-  addScriptTag?: Array<{
-    content: string;
-  }>;
-
-  waitForTimeout?: number;
-
-  actionTimeout?: number;
-
-  pdfOptions?: {
-    format?: "a4";
-
-    printBackground?: boolean;
-
-    preferCSSPageSize?: boolean;
-
-    displayHeaderFooter?: boolean;
-
-    margin?: {
-      top?: string;
-      right?: string;
-      bottom?: string;
-      left?: string;
-    };
-
-    headerTemplate?: string;
-    footerTemplate?: string;
-  };
-};
-
-type BrowserBinding = {
-  quickAction(
-    action: "pdf",
-    options: BrowserPdfOptions,
-  ): Promise<Response>;
-};
-
-function obterBrowserBinding():
-  BrowserBinding {
-  const { env } =
-    getCloudflareContext();
-
-  const browser =
-    (
-      env as unknown as {
-        BROWSER?: BrowserBinding;
-      }
-    ).BROWSER;
-
-  if (!browser) {
-    throw new Error(
-      "O binding BROWSER da Cloudflare não está disponível.",
-    );
-  }
-
-  return browser;
+function escaparHtml(
+  valor: string,
+) {
+  return valor
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
 }
 
 function transformarCookie(
   cookie: string | null | undefined,
   baseUrl: string,
-): CookieBrowser[] {
+): CookieData[] {
   if (!cookie) {
     return [];
   }
@@ -117,55 +39,54 @@ function transformarCookie(
   const url =
     new URL(baseUrl);
 
-  return cookie
-    .split(";")
-    .map(
-      (item) =>
+  const cookies: CookieData[] =
+    [];
+
+  const itens =
+    cookie
+      .split(";")
+      .map((item) =>
         item.trim(),
-    )
-    .filter(Boolean)
-    .map((item) => {
-      const separador =
-        item.indexOf("=");
+      )
+      .filter(Boolean);
 
-      if (
-        separador <= 0
-      ) {
-        return null;
-      }
+  for (const item of itens) {
+    const separador =
+      item.indexOf("=");
 
-      return {
-        name:
-          item.slice(
-            0,
-            separador,
-          ),
+    if (separador <= 0) {
+      continue;
+    }
 
-        value:
-          item.slice(
-            separador + 1,
-          ),
+    const nome =
+      item
+        .slice(
+          0,
+          separador,
+        )
+        .trim();
 
-        domain:
-          url.hostname,
+    const valor =
+      item.slice(
+        separador + 1,
+      );
 
-        path:
-          "/",
+    if (!nome) {
+      continue;
+    }
 
-        secure:
-          url.protocol ===
-          "https:",
+    cookies.push({
+      name: nome,
+      value: valor,
+      domain: url.hostname,
+      path: "/",
+      secure:
+        url.protocol === "https:",
+      httpOnly: true,
+    });
+  }
 
-        httpOnly:
-          true,
-      };
-    })
-    .filter(
-      (
-        item,
-      ): item is CookieBrowser =>
-        item !== null,
-    );
+  return cookies;
 }
 
 function criarCssPdf(
@@ -237,14 +158,6 @@ function criarScriptPagina(
 
   return `
     (() => {
-      /*
-       * Usa o código da avaliação
-       * como título do documento.
-       *
-       * O template do cabeçalho
-       * consegue utilizar
-       * class="title".
-       */
       const texto =
         document.body.innerText;
 
@@ -273,34 +186,15 @@ function criarScriptPagina(
       );
 
       aviso.style.cssText = \`
-        margin:
-          0 0 18px 0;
-
-        padding:
-          14px 16px;
-
-        border:
-          1px solid #fca5a5;
-
-        border-left:
-          5px solid #dc2626;
-
-        background:
-          #fef2f2;
-
-        color:
-          #7f1d1d;
-
-        font-family:
-          Arial,
-          Helvetica,
-          sans-serif;
-
-        font-size:
-          12px;
-
-        line-height:
-          1.5;
+        margin: 0 0 18px 0;
+        padding: 14px 16px;
+        border: 1px solid #fca5a5;
+        border-left: 5px solid #dc2626;
+        background: #fef2f2;
+        color: #7f1d1d;
+        font-family: Arial, Helvetica, sans-serif;
+        font-size: 12px;
+        line-height: 1.5;
       \`;
 
       const titulo =
@@ -325,11 +219,8 @@ function criarScriptPagina(
           );
 
         lista.style.cssText = \`
-          margin:
-            8px 0 0 18px;
-
-          padding:
-            0;
+          margin: 8px 0 0 18px;
+          padding: 0;
         \`;
 
         for (
@@ -361,12 +252,6 @@ function criarScriptPagina(
           : ""
       }
 
-      /*
-       * Força componentes,
-       * inclusive mapas,
-       * a recalcularem o
-       * tamanho antes do PDF.
-       */
       window.dispatchEvent(
         new Event(
           "resize"
@@ -377,6 +262,7 @@ function criarScriptPagina(
 }
 
 function criarCabecalho(
+  codigoAvaliacao: string,
   modoRascunho: boolean,
 ) {
   return `
@@ -410,18 +296,16 @@ function criarCabecalho(
     ">
       <span style="
         font-weight: 700;
-
-        letter-spacing:
-          0.12em;
-
-        color:
-          #18181b;
+        letter-spacing: 0.12em;
+        color: #18181b;
       ">
         PERITUS
       </span>
 
       <span>
-        <span class="title"></span>
+        ${escaparHtml(
+          codigoAvaliacao,
+        )}
         ${
           modoRascunho
             ? " — RASCUNHO"
@@ -434,11 +318,14 @@ function criarCabecalho(
 
 function criarRodape(
   modoRascunho: boolean,
+  ehLaudoJudicial: boolean,
 ) {
   const descricao =
     modoRascunho
       ? "RASCUNHO — Documento sem validade técnica"
-      : "Parecer Técnico de Avaliação Mercadológica";
+      : ehLaudoJudicial
+        ? "Parecer Técnico de Avaliação Mercadológica — Judicial"
+        : "Parecer Técnico de Avaliação Mercadológica";
 
   const cor =
     modoRascunho
@@ -475,7 +362,9 @@ function criarRodape(
         center;
     ">
       <span>
-        ${descricao}
+        ${escaparHtml(
+          descricao,
+        )}
       </span>
 
       <span>
@@ -488,6 +377,68 @@ function criarRodape(
   `;
 }
 
+async function aguardarImagens(
+  page: Page,
+) {
+  await page.evaluate(
+    async () => {
+      await document.fonts.ready;
+
+      const imagens =
+        Array.from(
+          document.images,
+        );
+
+      await Promise.all(
+        imagens.map(
+          async (imagem) => {
+            if (
+              imagem.complete &&
+              imagem.naturalWidth >
+                0
+            ) {
+              return;
+            }
+
+            try {
+              await imagem.decode();
+            } catch {
+              await new Promise<void>(
+                (resolve) => {
+                  const finalizar =
+                    () =>
+                      resolve();
+
+                  imagem.addEventListener(
+                    "load",
+                    finalizar,
+                    {
+                      once: true,
+                    },
+                  );
+
+                  imagem.addEventListener(
+                    "error",
+                    finalizar,
+                    {
+                      once: true,
+                    },
+                  );
+
+                  setTimeout(
+                    finalizar,
+                    10_000,
+                  );
+                },
+              );
+            }
+          },
+        ),
+      );
+    },
+  );
+}
+
 export async function gerarLaudoPdf({
   avaliacaoId,
   baseUrl,
@@ -495,9 +446,6 @@ export async function gerarLaudoPdf({
   modo = "rascunho",
   pendencias = [],
 }: GerarLaudoPdfParams): Promise<Buffer> {
-  const browser =
-    obterBrowserBinding();
-
   const modoRascunho =
     modo === "rascunho";
 
@@ -518,145 +466,309 @@ export async function gerarLaudoPdf({
       baseUrl,
     );
 
-  const resposta =
-    await browser.quickAction(
-      "pdf",
-      {
-        url:
-          laudoUrl.toString(),
+  let browser:
+    Browser | null =
+      null;
 
-        cookies:
-          cookies.length > 0
-            ? cookies
-            : undefined,
+  try {
+    chromium.setGraphicsMode =
+      false;
 
-        viewport: {
-          width: 1280,
-          height: 900,
+    browser =
+      await puppeteer.launch({
+        args:
+          chromium.args,
+
+        executablePath:
+          await chromium.executablePath(),
+
+        headless:
+          true,
+
+        defaultViewport: {
+          width:
+            1280,
+
+          height:
+            900,
+
+          deviceScaleFactor:
+            1,
         },
+      });
 
-        /*
-         * O laudo usa CSS
-         * específico de impressão.
-         */
-        emulateMediaType:
-          "print",
+    /*
+     * Repassa a sessão do usuário
+     * para o navegador usado
+     * na geração do PDF.
+     */
+    if (
+      cookies.length >
+      0
+    ) {
+      await browser.setCookie(
+        ...cookies,
+      );
+    }
 
-        /*
-         * O laudo possui conteúdo
-         * dinâmico, imagens e mapas.
-         */
-        gotoOptions: {
+    const page =
+      await browser.newPage();
+
+    page.setDefaultTimeout(
+      60_000,
+    );
+
+    page.setDefaultNavigationTimeout(
+      60_000,
+    );
+
+    /*
+     * Abre a mesma página do laudo
+     * que existe no Peritus.
+     */
+    const resposta =
+      await page.goto(
+        laudoUrl.toString(),
+        {
           waitUntil:
             "networkidle2",
 
           timeout:
             60_000,
         },
+      );
 
-        /*
-         * CSS adicional do PDF,
-         * incluindo a marca d'água.
-         */
-        addStyleTag: [
-          {
-            content:
-              criarCssPdf(
-                modoRascunho,
-              ),
-          },
-        ],
+    if (!resposta) {
+      throw new Error(
+        "A página do laudo não retornou resposta.",
+      );
+    }
 
-        /*
-         * Ajustes no DOM antes
-         * da captura.
-         */
-        addScriptTag: [
-          {
-            content:
-              criarScriptPagina(
-                modoRascunho,
-                pendencias,
-              ),
-          },
-        ],
+    if (!resposta.ok()) {
+      throw new Error(
+        [
+          "Não foi possível carregar a página do laudo.",
+          `Status HTTP: ${resposta.status()}.`,
+        ].join(" "),
+      );
+    }
 
-        /*
-         * Dá tempo adicional
-         * para mapas, imagens,
-         * fontes e resize.
-         */
-        waitForTimeout:
-          1_500,
+    await page.waitForSelector(
+      "body",
+      {
+        visible:
+          true,
 
-        actionTimeout:
-          120_000,
-
-        pdfOptions: {
-          format:
-            "a4",
-
-          printBackground:
-            true,
-
-          preferCSSPageSize:
-            true,
-
-          displayHeaderFooter:
-            true,
-
-          margin: {
-            top:
-              "18mm",
-
-            right:
-              "15mm",
-
-            bottom:
-              "18mm",
-
-            left:
-              "15mm",
-          },
-
-          headerTemplate:
-            criarCabecalho(
-              modoRascunho,
-            ),
-
-          footerTemplate:
-            criarRodape(
-              modoRascunho,
-            ),
-        },
+        timeout:
+          30_000,
       },
     );
 
-  if (!resposta.ok) {
-    const mensagem =
-      await resposta
-        .text()
-        .catch(
-          () => "",
+    /*
+     * Verifica se existe mapa
+     * dentro do laudo.
+     */
+    const mapas =
+      await page.$$(
+        "[data-laudo-mapa]",
+      );
+
+    const possuiMapa =
+      mapas.length >
+      0;
+
+    if (possuiMapa) {
+      try {
+        await page.waitForSelector(
+          '[data-laudo-mapa="pronto"]',
+          {
+            timeout:
+              15_000,
+          },
         );
+      } catch {
+        /*
+         * O PDF continua mesmo
+         * se o mapa não utilizar
+         * a sinalização "pronto".
+         */
+      }
+    }
 
-    throw new Error(
-      [
-        "Não foi possível gerar o PDF pelo Browser Run da Cloudflare.",
-        `Status: ${resposta.status}.`,
-        mensagem
-          ? `Resposta: ${mensagem}`
-          : "",
-      ]
-        .filter(Boolean)
-        .join(" "),
+    /*
+     * Utiliza o CSS de impressão.
+     */
+    await page.emulateMediaType(
+      "print",
     );
+
+    /*
+     * Adiciona os estilos
+     * específicos do PDF.
+     */
+    await page.addStyleTag({
+      content:
+        criarCssPdf(
+          modoRascunho,
+        ),
+    });
+
+    /*
+     * Faz os ajustes necessários
+     * no documento antes do PDF.
+     */
+    await page.addScriptTag({
+      content:
+        criarScriptPagina(
+          modoRascunho,
+          pendencias,
+        ),
+    });
+
+    /*
+     * Aguarda fontes e imagens.
+     */
+    await aguardarImagens(
+      page,
+    );
+
+    /*
+     * Força atualização de
+     * componentes responsivos,
+     * inclusive mapas.
+     */
+    await page.evaluate(
+      () => {
+        window.dispatchEvent(
+          new Event(
+            "resize",
+          ),
+        );
+      },
+    );
+
+    /*
+     * Pequeno tempo para o layout
+     * terminar de estabilizar.
+     */
+    await new Promise<void>(
+      (resolve) => {
+        setTimeout(
+          resolve,
+          possuiMapa
+            ? 1_500
+            : 750,
+        );
+      },
+    );
+
+    /*
+     * Busca o código da avaliação
+     * mostrado no próprio laudo.
+     */
+    const codigoAvaliacao =
+      await page.evaluate(
+        () => {
+          const texto =
+            document.body.innerText;
+
+          const encontrado =
+            texto.match(
+              /AVL-\d{8}-[A-Z0-9]+/,
+            );
+
+          return (
+            encontrado?.[0] ??
+            "Avaliação"
+          );
+        },
+      );
+
+    /*
+     * Identifica se estamos
+     * trabalhando com um
+     * laudo judicial.
+     */
+    const ehLaudoJudicial =
+      await page.evaluate(
+        () => {
+          const texto =
+            document.body.innerText
+              .toLowerCase();
+
+          return (
+            texto.includes(
+              "ptam judicial",
+            ) ||
+            texto.includes(
+              "avaliação judicial",
+            )
+          );
+        },
+      );
+
+    /*
+     * Gera o PDF em A4.
+     */
+    const pdf =
+      await page.pdf({
+        format:
+          "A4",
+
+        printBackground:
+          true,
+
+        preferCSSPageSize:
+          true,
+
+        displayHeaderFooter:
+          true,
+
+        margin: {
+          top:
+            "18mm",
+
+          right:
+            "15mm",
+
+          bottom:
+            "18mm",
+
+          left:
+            "15mm",
+        },
+
+        headerTemplate:
+          criarCabecalho(
+            codigoAvaliacao,
+            modoRascunho,
+          ),
+
+        footerTemplate:
+          criarRodape(
+            modoRascunho,
+            ehLaudoJudicial,
+          ),
+      });
+
+    return Buffer.from(
+      pdf,
+    );
+  } catch (error) {
+    console.error(
+      "Erro ao gerar PDF com Chromium:",
+      error,
+    );
+
+    throw error;
+  } finally {
+    if (browser) {
+      await browser
+        .close()
+        .catch(
+          () =>
+            undefined,
+        );
+    }
   }
-
-  const pdf =
-    await resposta.arrayBuffer();
-
-  return Buffer.from(
-    pdf,
-  );
 }
