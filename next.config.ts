@@ -3,12 +3,16 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   serverExternalPackages: [
     "pg-cloudflare",
+    "@sparticuz/chromium",
   ],
 
   outputFileTracingIncludes: {
     "/*": [
       "./node_modules/pg-cloudflare/dist/**/*",
       "./node_modules/pg-cloudflare/package.json",
+
+      "./node_modules/@sparticuz/chromium/bin/**/*",
+      "./node_modules/@sparticuz/chromium/package.json",
     ],
   },
 
@@ -20,8 +24,3 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
-
-import("@opennextjs/cloudflare").then(
-  (m) =>
-    m.initOpenNextCloudflareForDev(),
-);
