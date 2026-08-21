@@ -155,6 +155,7 @@ export default async function PatologiasVistoriaPage({
 
             ambiente: {
               select: {
+                id: true,
                 nome: true,
               },
             },
@@ -494,6 +495,139 @@ export default async function PatologiasVistoriaPage({
     redirect(
       `/avaliacoes/${avaliacaoId}/vistorias/${vistoriaId}/patologias`,
     );
+  }
+
+  async function editarPatologia(
+    formData: FormData,
+  ) {
+    "use server";
+
+    await exigirUsuarioAutenticado();
+
+    const patologiaId = obterTexto(formData, "patologiaId");
+    const tipo = obterTexto(formData, "tipo");
+    const descricao = obterTexto(formData, "descricao");
+    const ambienteId = obterTexto(formData, "ambienteId");
+
+    if (!patologiaId) throw new Error("Patologia não informada.");
+    if (!tipo) throw new Error("Informe o tipo da patologia.");
+    if (!descricao) throw new Error("Informe a descrição da patologia.");
+
+    const patologiaAtual = await prisma.patologiaVistoria.findFirst({
+      where: { id: patologiaId, vistoriaId },
+      select: { id: true },
+    });
+
+    if (!patologiaAtual) throw new Error("Patologia não encontrada.");
+
+    if (ambienteId) {
+      const ambiente = await prisma.ambienteVistoria.findFirst({
+        where: { id: ambienteId, vistoriaId },
+        select: { id: true },
+      });
+      if (!ambiente) {
+        throw new Error("O ambiente selecionado não pertence a esta vistoria.");
+      }
+    }
+
+    const idsFotosExistentes = Array.from(
+      new Set(
+        formData.getAll("fotosExistentes")
+          .filter((valor): valor is string =>
+            typeof valor === "string" && valor.trim().length > 0)
+          .map((valor) => valor.trim()),
+      ),
+    );
+
+    if (idsFotosExistentes.length > 0) {
+      const quantidadeValidas = await prisma.fotoVistoria.count({
+        where: { vistoriaId, id: { in: idsFotosExistentes } },
+      });
+      if (quantidadeValidas !== idsFotosExistentes.length) {
+        throw new Error("Uma ou mais fotografias selecionadas não pertencem a esta vistoria.");
+      }
+    }
+
+    const arquivosRecebidos = [
+      ...formData.getAll("fotoCamera"),
+      ...formData.getAll("arquivosEvidencia"),
+    ].filter((valor): valor is File =>
+      valor instanceof File && valor.size > 0);
+
+    for (const arquivo of arquivosRecebidos) {
+      if (!arquivoEhImagemPermitida(arquivo)) {
+        throw new Error("As evidências devem ser imagens JPG, PNG ou WEBP.");
+      }
+      if (arquivo.size > TAMANHO_MAXIMO_ARQUIVO) {
+        throw new Error("Cada fotografia deve possuir no máximo 5 MB.");
+      }
+    }
+
+    await prisma.patologiaVistoria.update({
+      where: { id: patologiaId },
+      data: {
+        ambienteId: ambienteId || null,
+        localizacao: obterTexto(formData, "localizacao") || null,
+        tipo,
+        descricao,
+        gravidade: obterTexto(formData, "gravidade") || null,
+        recomendacao: obterTexto(formData, "recomendacao") || null,
+      },
+    });
+
+    const idsEvidencias: string[] = [...idsFotosExistentes];
+    let proximaOrdemFoto = await prisma.fotoVistoria.count({
+      where: { vistoriaId },
+    });
+
+    for (const arquivo of arquivosRecebidos) {
+      const dataUrl = await converterArquivoParaDataUrl(arquivo);
+      const fotoCriada = await prisma.fotoVistoria.create({
+        data: {
+          vistoriaId,
+          ambienteId: ambienteId || null,
+          nomeArquivo: arquivo.name || `patologia-${Date.now()}`,
+          arquivo: dataUrl,
+          legenda: `Evidência fotográfica — ${tipo}`,
+          ambiente: null,
+          ordem: proximaOrdemFoto,
+          tipoMime: arquivo.type || null,
+          tamanho: arquivo.size,
+        },
+        select: { id: true },
+      });
+      proximaOrdemFoto += 1;
+      idsEvidencias.push(fotoCriada.id);
+    }
+
+    await prisma.evidenciaFotoPatologia.deleteMany({
+      where: { patologiaId },
+    });
+
+    if (idsEvidencias.length > 0) {
+      await prisma.evidenciaFotoPatologia.createMany({
+        data: idsEvidencias.map((fotoId, ordem) => ({
+          patologiaId,
+          fotoId,
+          ordem,
+        })),
+        skipDuplicates: true,
+      });
+    }
+
+    await prisma.patologiaVistoria.update({
+      where: { id: patologiaId },
+      data: { fotoId: idsEvidencias[0] ?? null },
+    });
+
+    revalidatePath(`/avaliacoes/${avaliacaoId}`);
+    revalidatePath(`/avaliacoes/${avaliacaoId}/vistorias`);
+    revalidatePath(`/avaliacoes/${avaliacaoId}/vistorias/${vistoriaId}`);
+    revalidatePath(`/avaliacoes/${avaliacaoId}/vistorias/${vistoriaId}/fotos`);
+    revalidatePath(`/avaliacoes/${avaliacaoId}/vistorias/${vistoriaId}/patologias`);
+    revalidatePath(`/avaliacoes/${avaliacaoId}/laudo`);
+
+    redirect(`/avaliacoes/${avaliacaoId}/vistorias/${vistoriaId}/patologias`);
   }
 
   async function excluirPatologia(
@@ -1078,6 +1212,110 @@ export default async function PatologiasVistoriaPage({
                             </p>
                           </div>
                         ) : null}
+
+                        <details className="rounded-xl border border-blue-200 bg-blue-50/40">
+                          <summary className="cursor-pointer px-4 py-3 text-sm font-bold text-blue-800">
+                            Editar patologia
+                          </summary>
+
+                          <form
+                            action={editarPatologia}
+                            className="space-y-4 border-t border-blue-200 p-4"
+                          >
+                            <input type="hidden" name="patologiaId" value={patologia.id} />
+
+                            <div className="grid gap-4 sm:grid-cols-2">
+                              <div>
+                                <label className="block text-sm font-semibold text-slate-700">Tipo *</label>
+                                <select name="tipo" required defaultValue={patologia.tipo} className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm">
+                                  <option value="FISSURA">Fissura</option>
+                                  <option value="TRINCA">Trinca</option>
+                                  <option value="RACHADURA">Rachadura</option>
+                                  <option value="INFILTRACAO">Infiltração</option>
+                                  <option value="UMIDADE">Umidade</option>
+                                  <option value="MOFO">Mofo</option>
+                                  <option value="CORROSAO">Corrosão</option>
+                                  <option value="DESPRENDIMENTO">Desprendimento de revestimento</option>
+                                  <option value="RECALQUE">Recalque</option>
+                                  <option value="OUTRA">Outra</option>
+                                </select>
+                              </div>
+
+                              <div>
+                                <label className="block text-sm font-semibold text-slate-700">Gravidade</label>
+                                <select name="gravidade" defaultValue={patologia.gravidade ?? ""} className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm">
+                                  <option value="">Não classificada</option>
+                                  <option value="BAIXA">Baixa</option>
+                                  <option value="MEDIA">Média</option>
+                                  <option value="ALTA">Alta</option>
+                                  <option value="CRITICA">Crítica</option>
+                                </select>
+                              </div>
+
+                              <div>
+                                <label className="block text-sm font-semibold text-slate-700">Ambiente</label>
+                                <select name="ambienteId" defaultValue={patologia.ambiente?.id ?? ""} className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm">
+                                  <option value="">Nenhum ambiente selecionado</option>
+                                  {vistoria.ambientes.map((ambiente) => (
+                                    <option key={ambiente.id} value={ambiente.id}>{ambiente.nome}</option>
+                                  ))}
+                                </select>
+                              </div>
+
+                              <div>
+                                <label className="block text-sm font-semibold text-slate-700">Localização específica</label>
+                                <input name="localizacao" type="text" defaultValue={patologia.localizacao ?? ""} className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm" />
+                              </div>
+                            </div>
+
+                            <div>
+                              <label className="block text-sm font-semibold text-slate-700">Descrição *</label>
+                              <textarea name="descricao" rows={5} required defaultValue={patologia.descricao} className="mt-2 w-full resize-y rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm" />
+                            </div>
+
+                            <div>
+                              <label className="block text-sm font-semibold text-slate-700">Recomendação</label>
+                              <textarea name="recomendacao" rows={4} defaultValue={patologia.recomendacao ?? ""} className="mt-2 w-full resize-y rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm" />
+                            </div>
+
+                            <div className="rounded-xl border border-slate-200 bg-white p-4">
+                              <p className="text-sm font-bold text-slate-800">Evidências fotográficas</p>
+                              <p className="mt-1 text-xs text-slate-500">Mantenha marcadas as fotos que devem continuar vinculadas e adicione novas imagens se necessário.</p>
+
+                              {vistoria.fotos.length > 0 ? (
+                                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                                  {vistoria.fotos.map((foto) => (
+                                    <label key={foto.id} className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-3">
+                                      <input
+                                        type="checkbox"
+                                        name="fotosExistentes"
+                                        value={foto.id}
+                                        defaultChecked={patologia.evidencias.some((evidencia) => evidencia.foto.id === foto.id)}
+                                        className="mt-1 h-4 w-4"
+                                      />
+                                      <span className="min-w-0 text-sm text-slate-700">{foto.legenda ?? foto.nomeArquivo}</span>
+                                    </label>
+                                  ))}
+                                </div>
+                              ) : null}
+
+                              <div className="mt-4 grid gap-4 md:grid-cols-2">
+                                <div>
+                                  <label className="block text-sm font-semibold text-slate-700">Câmera</label>
+                                  <input name="fotoCamera" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="mt-2 block w-full text-sm" />
+                                </div>
+                                <div>
+                                  <label className="block text-sm font-semibold text-slate-700">Galeria / arquivos</label>
+                                  <input name="arquivosEvidencia" type="file" accept="image/jpeg,image/png,image/webp" multiple className="mt-2 block w-full text-sm" />
+                                </div>
+                              </div>
+                            </div>
+
+                            <button type="submit" className="inline-flex w-full items-center justify-center rounded-lg bg-blue-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-800">
+                              Salvar alterações
+                            </button>
+                          </form>
+                        </details>
 
                         <form
                           action={excluirPatologia}
