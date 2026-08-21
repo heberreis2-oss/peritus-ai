@@ -1,6 +1,7 @@
 import { emitirLaudoOficial } from "@/app/laudos/actions";
 import AppLayout from "@/components/AppLayout";
 import { prisma } from "@/lib/prisma";
+import { obterPendenciasEmissaoLaudo } from "@/lib/laudos/validarEmissaoLaudo";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
@@ -595,64 +596,14 @@ export default async function LaudoDetalhesPage({
   const ehTerreno =
     tipoImovelNormalizado.includes("TERRENO");
 
-  const pendencias: string[] = [];
-
-  if (!avaliacao) {
-    pendencias.push(
-      "Vincular uma avaliação ao laudo.",
-    );
-  } else {
-    if (!vistoriaRealizada) {
-      pendencias.push(
-        "Concluir a vistoria.",
-      );
-    }
-
-    if (!ehTerreno && quantidadeFotos < 1) {
-      pendencias.push(
-        "Cadastrar pelo menos uma fotografia da vistoria.",
-      );
-    }
-
-    if (
-      exigePesquisaMercado &&
-      !pesquisaConcluida
-    ) {
-      pendencias.push(
-        "Concluir a pesquisa de mercado.",
-      );
-    }
-
-    if (
-      exigePesquisaMercado &&
-      quantidadeAmostras < 1
-    ) {
-      pendencias.push(
-        "Cadastrar pelo menos uma amostra de mercado.",
-      );
-    }
-
-    if (
-      valorAvaliadoExibido ===
-      null
-    ) {
-      pendencias.push(
-        "Concluir a avaliação de mercado.",
-      );
-    }
-
-    if (!responsavelExibido) {
-      pendencias.push(
-        "Informar o responsável técnico.",
-      );
-    }
-
-    if (!registroExibido) {
-      pendencias.push(
-        "Informar o registro profissional.",
-      );
-    }
-  }
+  const pendencias =
+    avaliacao
+      ? await obterPendenciasEmissaoLaudo(
+          avaliacao.id,
+        )
+      : [
+          "Vincular uma avaliação ao laudo.",
+        ];
 
   const totalVerificacoes =
     exigePesquisaMercado
