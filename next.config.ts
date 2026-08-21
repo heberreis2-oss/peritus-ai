@@ -4,6 +4,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: [
     "pg-cloudflare",
     "@sparticuz/chromium",
+    "sharp",
   ],
 
   outputFileTracingIncludes: {
@@ -13,6 +14,9 @@ const nextConfig: NextConfig = {
 
       "./node_modules/@sparticuz/chromium/bin/**/*",
       "./node_modules/@sparticuz/chromium/package.json",
+
+      "./node_modules/sharp/**/*",
+      "./node_modules/@img/**/*",
     ],
   },
 
