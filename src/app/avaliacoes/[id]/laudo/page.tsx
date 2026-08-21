@@ -1329,6 +1329,28 @@ vagas: true,
     );
   }
 
+  const patologiasSemAmbiente =
+    patologiasVistoria.filter(
+      (patologia) => !patologia.ambiente,
+    );
+
+  if (patologiasSemAmbiente.length > 0) {
+    pendencias.push(
+      `${patologiasSemAmbiente.length} manifestação(ões) patológica(s) sem ambiente vinculado.`,
+    );
+  }
+
+  const patologiasSemEvidenciaFotografica =
+    patologiasVistoria.filter(
+      (patologia) => patologia.evidencias.length === 0,
+    );
+
+  if (patologiasSemEvidenciaFotografica.length > 0) {
+    pendencias.push(
+      `${patologiasSemEvidenciaFotografica.length} manifestação(ões) patológica(s) sem evidência fotográfica vinculada.`,
+    );
+  }
+
   if (ehLocacao) {
     if (!avaliacao.calculoValorLocativo) {
       pendencias.push(
