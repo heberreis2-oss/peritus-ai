@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { obterUsuarioSessao } from "@/lib/auth";
+import { obterPendenciasEmissaoLaudo } from "@/lib/laudos/validarEmissaoLaudo";
 import { revalidatePath } from "next/cache";
 
 async function exigirUsuarioAutenticado() {
@@ -125,6 +126,22 @@ export async function emitirLaudoOficial(
   if (laudo.status === "CANCELADO") {
     throw new Error(
       "Não é possível emitir um laudo cancelado.",
+    );
+  }
+
+  const pendencias =
+    await obterPendenciasEmissaoLaudo(
+      laudo.avaliacaoId,
+    );
+
+  if (pendencias.length > 0) {
+    throw new Error(
+      [
+        "O laudo possui pendências e não pode ser emitido como oficial.",
+        ...pendencias.map(
+          (pendencia) => `- ${pendencia}`,
+        ),
+      ].join("\n"),
     );
   }
 
