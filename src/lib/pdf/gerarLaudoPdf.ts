@@ -382,13 +382,32 @@ async function aguardarImagens(
 ) {
   await page.evaluate(
     async () => {
-      await document.fonts.ready;
+      /*
+       * Fontes não devem bloquear
+       * indefinidamente a geração.
+       */
+      await Promise.race([
+        document.fonts.ready,
+        new Promise<void>(
+          (resolve) => {
+            window.setTimeout(
+              resolve,
+              2_000,
+            );
+          },
+        ),
+      ]);
 
       const imagens =
         Array.from(
           document.images,
         );
 
+      /*
+       * Cada imagem recebe um limite
+       * curto. Assim uma imagem externa
+       * problemática não segura todo o PDF.
+       */
       await Promise.all(
         imagens.map(
           async (imagem) => {
@@ -400,38 +419,45 @@ async function aguardarImagens(
               return;
             }
 
-            try {
-              await imagem.decode();
-            } catch {
-              await new Promise<void>(
+            await Promise.race([
+              (async () => {
+                try {
+                  await imagem.decode();
+                } catch {
+                  await new Promise<void>(
+                    (resolve) => {
+                      const finalizar =
+                        () =>
+                          resolve();
+
+                      imagem.addEventListener(
+                        "load",
+                        finalizar,
+                        {
+                          once: true,
+                        },
+                      );
+
+                      imagem.addEventListener(
+                        "error",
+                        finalizar,
+                        {
+                          once: true,
+                        },
+                      );
+                    },
+                  );
+                }
+              })(),
+              new Promise<void>(
                 (resolve) => {
-                  const finalizar =
-                    () =>
-                      resolve();
-
-                  imagem.addEventListener(
-                    "load",
-                    finalizar,
-                    {
-                      once: true,
-                    },
-                  );
-
-                  imagem.addEventListener(
-                    "error",
-                    finalizar,
-                    {
-                      once: true,
-                    },
-                  );
-
-                  setTimeout(
-                    finalizar,
-                    10_000,
+                  window.setTimeout(
+                    resolve,
+                    3_000,
                   );
                 },
-              );
-            }
+              ),
+            ]);
           },
         ),
       );
@@ -515,11 +541,11 @@ export async function gerarLaudoPdf({
       await browser.newPage();
 
     page.setDefaultTimeout(
-      60_000,
+      30_000,
     );
 
     page.setDefaultNavigationTimeout(
-      60_000,
+      30_000,
     );
 
     /*
@@ -530,11 +556,17 @@ export async function gerarLaudoPdf({
       await page.goto(
         laudoUrl.toString(),
         {
+          /*
+           * Não aguardamos "networkidle2".
+           * O laudo pode manter requisições
+           * auxiliares abertas (mapa, imagens,
+           * telemetria etc.), atrasando o PDF.
+           */
           waitUntil:
-            "networkidle2",
+            "domcontentloaded",
 
           timeout:
-            60_000,
+            30_000,
         },
       );
 
@@ -560,7 +592,7 @@ export async function gerarLaudoPdf({
           true,
 
         timeout:
-          30_000,
+          10_000,
       },
     );
 
@@ -583,7 +615,7 @@ export async function gerarLaudoPdf({
           '[data-laudo-mapa="pronto"]',
           {
             timeout:
-              15_000,
+              4_000,
           },
         );
       } catch {
@@ -656,8 +688,8 @@ export async function gerarLaudoPdf({
         setTimeout(
           resolve,
           possuiMapa
-            ? 1_500
-            : 750,
+            ? 500
+            : 250,
         );
       },
     );
