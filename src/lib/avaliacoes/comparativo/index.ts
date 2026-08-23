@@ -19,6 +19,7 @@ export {
 export {
   sanearAmostrasChauvenet,
   calcularLimiteChauvenet,
+  sanearAmostrasIntervaloPercentual,
 } from "./saneamento";
 
 export {
@@ -39,6 +40,9 @@ export type {
   AmostraExcluida,
   IteracaoSaneamento,
   ResultadoSaneamento,
+  AmostraAceitaIntervaloPercentual,
+  AmostraExcluidaIntervaloPercentual,
+  ResultadoSaneamentoIntervaloPercentual,
 } from "./saneamento";
 
 export type {

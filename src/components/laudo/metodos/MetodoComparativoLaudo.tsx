@@ -71,6 +71,15 @@ type ResultadoComparativo = {
     estatisticasIniciais: EstatisticasComparativas;
     estatisticasSaneadas: EstatisticasComparativas;
 
+    saneamento: {
+      percentualTolerancia: number;
+      mediaInicial: number | null;
+      limiteInferior: number | null;
+      limiteSuperior: number | null;
+      mediaFinal: number | null;
+      valorUnitarioAdotado: number | null;
+    };
+
     amostrasExcluidas: Array<{
       id: string;
       valor?: number;
@@ -481,7 +490,7 @@ export function MetodoComparativoLaudo({
                     idsAmostrasExcluidas.has(
                       amostra.id,
                     )
-                      ? "EXCLUIDA_CHAUVENET"
+                      ? "EXCLUIDA_INTERVALO"
                       : "ACEITA",
                 }),
               )}
@@ -798,46 +807,64 @@ export function MetodoComparativoLaudo({
               />
 
               <LinhaLaudo
-                titulo="Amplitude"
+                titulo="Média aritmética inicial"
                 valor={formatarValorUnitario(
-                  estatisticas.amplitude,
+                  resultado.analise.saneamento
+                    .mediaInicial,
                 )}
               />
 
               <LinhaLaudo
-                titulo="Média"
+                titulo="Limite inferior (-20%)"
                 valor={formatarValorUnitario(
-                  estatisticas.media,
+                  resultado.analise.saneamento
+                    .limiteInferior,
                 )}
               />
 
               <LinhaLaudo
-                titulo="Mediana"
+                titulo="Limite superior (+20%)"
+                valor={formatarValorUnitario(
+                  resultado.analise.saneamento
+                    .limiteSuperior,
+                )}
+              />
+
+              <LinhaLaudo
+                titulo="Média final"
+                valor={formatarValorUnitario(
+                  resultado.analise.saneamento
+                    .mediaFinal,
+                )}
+              />
+
+              <LinhaLaudo
+                titulo="Mediana final (informativa)"
                 valor={formatarValorUnitario(
                   estatisticas.mediana,
                 )}
               />
 
               <LinhaLaudo
-                titulo="Desvio-padrão amostral"
+                titulo="Desvio-padrão amostral (informativo)"
                 valor={formatarValorUnitario(
                   estatisticas.desvioPadraoAmostral,
                 )}
               />
 
               <LinhaLaudo
-                titulo="Coeficiente de variação"
+                titulo="Coeficiente de variação (informativo)"
                 valor={formatarPercentual(
                   estatisticas.coeficienteVariacao,
                 )}
               />
 
               <LinhaLaudo
-                titulo="Saneamento"
+                titulo="Tratamento por intervalo de ±20%"
                 valor={
                   resultado.houveSaneamento
-                    ? `Aplicado pelo critério de Chauvenet, com ${resultado.quantidadeExcluidas} amostra(s) excluída(s).`
-                    : "Não houve exclusão de amostras pelo critério de Chauvenet."
+                    ? `${resultado.quantidadeExcluidas} amostra(s) excluída(s) por estarem fora do intervalo de tolerância.`
+                    : "Todas as amostras válidas permaneceram dentro do intervalo de tolerância."
                 }
               />
 
@@ -854,7 +881,7 @@ export function MetodoComparativoLaudo({
               .length > 0 ? (
               <div className="border border-red-200 bg-red-50 p-4">
                 <p className="text-xs font-bold uppercase tracking-[0.14em] text-red-800">
-                  Amostras excluídas no saneamento
+                  Amostras excluídas pelo intervalo de ±20%
                 </p>
 
                 <div className="mt-3 space-y-2 text-xs text-red-950">
@@ -899,7 +926,7 @@ export function MetodoComparativoLaudo({
 
                           {amostraExcluida.motivo
                             ? ` — ${amostraExcluida.motivo}`
-                            : " — identificada como discrepante pelo critério de saneamento adotado."}
+                            : " — valor unitário fora do intervalo de tolerância de ±20% em relação à média aritmética inicial."}
                         </p>
                       );
                     },
@@ -910,18 +937,18 @@ export function MetodoComparativoLaudo({
 
             <div className="border border-blue-200 bg-blue-50 p-4 text-xs leading-5 text-blue-950">
               <p className="font-bold">
-                Leitura do tratamento estatístico
+                Leitura do tratamento matemático
               </p>
 
               <p className="mt-2 text-justify">
-                O tratamento estatístico é realizado sobre os valores unitários homogeneizados das amostras válidas. Quando o saneamento identifica elemento discrepante pelo critério de Chauvenet, esse elemento é retirado do conjunto utilizado para a determinação do valor unitário adotado. A estatística apresentada acima corresponde ao conjunto final utilizado no cálculo.
+                O tratamento matemático é realizado sobre os valores unitários homogeneizados das amostras válidas. Calcula-se a média aritmética inicial e, a partir dela, os limites inferior e superior de tolerância de ±20%. As amostras fora desse intervalo são excluídas em uma única etapa e a média é então recalculada com os elementos remanescentes. Essa média final corresponde ao valor unitário adotado. Mediana, desvio-padrão e coeficiente de variação são apresentados apenas como indicadores complementares e não comandam o resultado padrão.
               </p>
             </div>
           </div>
         ) : (
           <div className="space-y-3">
             <p className="text-justify">
-              Não houve tratamento estatístico automático nesta emissão, pois não existe pesquisa principal com dados suficientes vinculada à avaliação.
+              Não houve tratamento matemático automático nesta emissão, pois não existe pesquisa principal com dados suficientes vinculada à avaliação.
             </p>
 
             {valorUnitario !==

@@ -1152,15 +1152,19 @@ export async function finalizarPesquisaMercado(
   }
 
   /*
-   * O saneamento por Chauvenet é
-   * aplicado pelo motor somente
-   * quando houver quantidade
-   * suficiente de elementos.
-   *
-   * Não criamos aqui uma quantidade
-   * mínima arbitrária apenas para
-   * permitir ou impedir a conclusão.
-   */
+ * O tratamento matemático das amostras
+ * é realizado pelo motor comparativo.
+ *
+ * No fluxo padrão, o sistema calcula
+ * a média aritmética inicial, aplica
+ * o intervalo de tolerância de ±20%,
+ * exclui os elementos fora da faixa
+ * e recalcula a média final.
+ *
+ * Não criamos aqui uma quantidade
+ * mínima arbitrária apenas para
+ * permitir ou impedir a conclusão.
+ */
   if (
     analise.quantidadeFinal <
     1

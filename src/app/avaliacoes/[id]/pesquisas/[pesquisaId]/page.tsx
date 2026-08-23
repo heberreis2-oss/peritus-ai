@@ -482,7 +482,7 @@ export default async function PesquisaMercadoPage({
 
                 <p className="mt-1 text-sm text-slate-500">
                   Resultado automático da análise das amostras pelo
-                  critério de Chauvenet.
+                  intervalo de tolerância de ±20% em relação à média aritmética inicial.
                 </p>
               </div>
 
@@ -540,7 +540,7 @@ export default async function PesquisaMercadoPage({
                             ? "amostra"
                             : "amostras"
                         } considerada(s) discrepante(s).`
-                      : "Nenhuma amostra discrepante foi identificada pelo critério de Chauvenet."}
+                      : "Nenhuma amostra discrepante foi identificada pelo intervalo de tolerância de ±20% em relação à média aritmética inicial."}
                 </p>
 
                 {analiseComparativo.quantidadeIgnorada > 0 ? (

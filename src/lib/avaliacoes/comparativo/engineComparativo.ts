@@ -66,18 +66,20 @@ export function executarEngineComparativo(
         "SANEAMENTO_APLICADO",
       severidade: "informativo",
       mensagem:
-        `${analise.quantidadeExcluida} amostra(s) foram excluídas pelo critério de Chauvenet durante o saneamento estatístico.`,
+        `${analise.quantidadeExcluida} amostra(s) foram excluídas por estarem fora do intervalo de tolerância de ±20% em relação à média aritmética inicial.`,
     });
   }
 
-  const amostrasValidas: AmostraComparativoValida[] =
-    analise.amostrasAceitas.map(
-      (amostra) => ({
-        id: amostra.id,
-        valorHomogeneizado:
-          amostra.valor,
-      }),
-    );
+  const amostrasValidas:
+    AmostraComparativoValida[] =
+      analise.amostrasAceitas.map(
+        (amostra) => ({
+          id: amostra.id,
+
+          valorHomogeneizado:
+            amostra.valor,
+        }),
+      );
 
   return {
     amostrasRecebidas:

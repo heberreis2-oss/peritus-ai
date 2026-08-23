@@ -1958,7 +1958,7 @@ export default async function ResultadoPage({
                   )}/m²`
                 : "Não calculado"
             }
-            descricao="Após tratamento estatístico"
+            descricao="Após tratamento matemático (±20%)"
           />
 
           <CardIndicador
@@ -2255,12 +2255,72 @@ export default async function ResultadoPage({
               />
 
               <LinhaInformacao
-                titulo="Saneamento por Chauvenet"
+                titulo="Média aritmética inicial"
+                valor={
+                  resultado?.analise
+                    .saneamento
+                    .mediaInicial != null
+                    ? `${formatarMoeda(
+                        resultado?.analise
+                          .saneamento
+                          .mediaInicial ?? 0,
+                      )}/m²`
+                    : "Não calculada"
+                }
+              />
+
+              <LinhaInformacao
+                titulo="Limite inferior (-20%)"
+                valor={
+                  resultado?.analise
+                    .saneamento
+                    .limiteInferior != null
+                    ? `${formatarMoeda(
+                        resultado?.analise
+                          .saneamento
+                          .limiteInferior ?? 0,
+                      )}/m²`
+                    : "Não calculado"
+                }
+              />
+
+              <LinhaInformacao
+                titulo="Limite superior (+20%)"
+                valor={
+                  resultado?.analise
+                    .saneamento
+                    .limiteSuperior != null
+                    ? `${formatarMoeda(
+                        resultado?.analise
+                          .saneamento
+                          .limiteSuperior ?? 0,
+                      )}/m²`
+                    : "Não calculado"
+                }
+              />
+
+              <LinhaInformacao
+                titulo="Média final"
+                valor={
+                  resultado?.analise
+                    .saneamento
+                    .mediaFinal != null
+                    ? `${formatarMoeda(
+                        resultado?.analise
+                          .saneamento
+                          .mediaFinal ?? 0,
+                      )}/m²`
+                    : "Não calculada"
+                }
+              />
+
+              <LinhaInformacao
+                titulo="Tratamento por intervalo de ±20%"
                 valor={
                   resultado
                     ?.houveSaneamento
                     ? "Aplicado, com exclusões"
-                    : "Sem exclusões"
+                    : "Todas as amostras permaneceram na faixa"
                 }
               />
             </dl>
@@ -2396,7 +2456,7 @@ export default async function ResultadoPage({
             </h2>
 
             <p className="mt-1 text-sm text-zinc-500">
-              Elementos removidos durante o saneamento estatístico.
+              Elementos removidos por estarem fora do intervalo de ±20% em relação à média aritmética inicial.
             </p>
 
             <div className="mt-4 overflow-x-auto">

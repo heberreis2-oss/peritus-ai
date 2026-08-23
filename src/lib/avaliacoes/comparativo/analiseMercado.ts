@@ -2,239 +2,263 @@ import {
   calcularEstatisticas,
   type ResultadoEstatistico,
 } from "./estatistica";
-  
+
 import {
-  sanearAmostrasChauvenet,
-  type AmostraExcluida,
-  type AmostraSaneada,
-  type IteracaoSaneamento,
-  type ResultadoSaneamento,
+  sanearAmostrasIntervaloPercentual,
+  type AmostraAceitaIntervaloPercentual,
+  type AmostraExcluidaIntervaloPercentual,
+  type ResultadoSaneamentoIntervaloPercentual,
   type ValorAmostral,
 } from "./saneamento";
-  
-  type ValorDecimal = {
-    toString(): string;
-  };
-  
-  export type AmostraPesquisaMercado = {
-    id: string;
-  
-    valorHomogeneizado:
-      | number
-      | ValorDecimal
-      | null
-      | undefined;
-  };
-  
-  export type AmostraIgnorada = {
-    id: string;
-    motivo: string;
-  };
-  
-  export type ResultadoAnaliseMercado = {
-    quantidadeCadastrada: number;
-    quantidadeValida: number;
-    quantidadeIgnorada: number;
-  
-    quantidadeInicial: number;
-    quantidadeFinal: number;
-    quantidadeExcluida: number;
-  
-    houveSaneamento: boolean;
-  
-    valorUnitarioAdotado: number | null;
-  
-    estatisticasIniciais: ResultadoEstatistico;
-    estatisticasSaneadas: ResultadoEstatistico;
-  
-    amostrasValidas: ValorAmostral[];
-    amostrasAceitas: AmostraSaneada[];
-    amostrasExcluidas: AmostraExcluida[];
-    amostrasIgnoradas: AmostraIgnorada[];
-  
-    iteracoes: IteracaoSaneamento[];
-  
-    saneamento: ResultadoSaneamento;
-  };
-  
-  function converterParaNumero(
-    valor:
-      | number
-      | ValorDecimal
-      | null
-      | undefined,
-  ): number | null {
-    if (
-      valor === null ||
-      valor === undefined
-    ) {
-      return null;
-    }
-  
-    const numero =
-      typeof valor === "number"
-        ? valor
-        : Number(valor.toString());
-  
-    if (!Number.isFinite(numero)) {
-      return null;
-    }
-  
-    return numero;
-  }
-  
-  function obterAmostrasValidas(
-    amostras: AmostraPesquisaMercado[],
+
+type ValorDecimal = {
+  toString(): string;
+};
+
+export type AmostraPesquisaMercado = {
+  id: string;
+
+  valorHomogeneizado:
+    | number
+    | ValorDecimal
+    | null
+    | undefined;
+};
+
+export type AmostraIgnorada = {
+  id: string;
+  motivo: string;
+};
+
+export type ResultadoAnaliseMercado = {
+  quantidadeCadastrada: number;
+  quantidadeValida: number;
+  quantidadeIgnorada: number;
+
+  quantidadeInicial: number;
+  quantidadeFinal: number;
+  quantidadeExcluida: number;
+
+  houveSaneamento: boolean;
+
+  valorUnitarioAdotado: number | null;
+
+  estatisticasIniciais: ResultadoEstatistico;
+  estatisticasSaneadas: ResultadoEstatistico;
+
+  amostrasValidas: ValorAmostral[];
+
+  amostrasAceitas:
+    AmostraAceitaIntervaloPercentual[];
+
+  amostrasExcluidas:
+    AmostraExcluidaIntervaloPercentual[];
+
+  amostrasIgnoradas: AmostraIgnorada[];
+
+  iteracoes: [];
+
+  saneamento:
+    ResultadoSaneamentoIntervaloPercentual;
+};
+
+function converterParaNumero(
+  valor:
+    | number
+    | ValorDecimal
+    | null
+    | undefined,
+): number | null {
+  if (
+    valor === null ||
+    valor === undefined
   ) {
-    const amostrasValidas: ValorAmostral[] =
-      [];
-  
-    const amostrasIgnoradas: AmostraIgnorada[] =
-      [];
-  
-    const idsEncontrados =
-      new Set<string>();
-  
-    for (const amostra of amostras) {
-      if (!amostra.id) {
-        amostrasIgnoradas.push({
-          id: "",
-          motivo:
-            "A amostra não possui identificador válido.",
-        });
-  
-        continue;
-      }
-  
-      if (
-        idsEncontrados.has(
-          amostra.id,
-        )
-      ) {
-        amostrasIgnoradas.push({
-          id: amostra.id,
-          motivo:
-            "A amostra possui identificador duplicado.",
-        });
-  
-        continue;
-      }
-  
-      idsEncontrados.add(
-        amostra.id,
-      );
-  
-      const valorHomogeneizado =
-        converterParaNumero(
-          amostra.valorHomogeneizado,
-        );
-  
-      if (
-        valorHomogeneizado === null
-      ) {
-        amostrasIgnoradas.push({
-          id: amostra.id,
-          motivo:
-            "O valor homogeneizado não foi informado ou não é numérico.",
-        });
-  
-        continue;
-      }
-  
-      if (
-        valorHomogeneizado <= 0
-      ) {
-        amostrasIgnoradas.push({
-          id: amostra.id,
-          motivo:
-            "O valor homogeneizado deve ser maior que zero.",
-        });
-  
-        continue;
-      }
-  
-      amostrasValidas.push({
-        id: amostra.id,
-        valor:
-          valorHomogeneizado,
+    return null;
+  }
+
+  const numero =
+    typeof valor === "number"
+      ? valor
+      : Number(valor.toString());
+
+  if (!Number.isFinite(numero)) {
+    return null;
+  }
+
+  return numero;
+}
+
+function obterAmostrasValidas(
+  amostras: AmostraPesquisaMercado[],
+) {
+  const amostrasValidas:
+    ValorAmostral[] = [];
+
+  const amostrasIgnoradas:
+    AmostraIgnorada[] = [];
+
+  const idsEncontrados =
+    new Set<string>();
+
+  for (const amostra of amostras) {
+    if (!amostra.id) {
+      amostrasIgnoradas.push({
+        id: "",
+        motivo:
+          "A amostra não possui identificador válido.",
       });
+
+      continue;
     }
-  
-    return {
-      amostrasValidas,
-      amostrasIgnoradas,
-    };
-  }
-  
-  export function analisarPesquisaMercado(
-    amostras: AmostraPesquisaMercado[],
-    casasDecimais = 2,
-  ): ResultadoAnaliseMercado {
-    const {
-      amostrasValidas,
-      amostrasIgnoradas,
-    } = obterAmostrasValidas(
-      amostras,
+
+    if (
+      idsEncontrados.has(
+        amostra.id,
+      )
+    ) {
+      amostrasIgnoradas.push({
+        id: amostra.id,
+        motivo:
+          "A amostra possui identificador duplicado.",
+      });
+
+      continue;
+    }
+
+    idsEncontrados.add(
+      amostra.id,
     );
-  
-    const estatisticasIniciais =
-      calcularEstatisticas(
-        amostrasValidas.map(
-          (amostra) =>
-            amostra.valor,
-        ),
-        casasDecimais,
+
+    const valorHomogeneizado =
+      converterParaNumero(
+        amostra.valorHomogeneizado,
       );
-  
-    const saneamento =
-      sanearAmostrasChauvenet(
-        amostrasValidas,
-        casasDecimais,
-      );
-  
-    return {
-      quantidadeCadastrada:
-        amostras.length,
-  
-      quantidadeValida:
-        amostrasValidas.length,
-  
-      quantidadeIgnorada:
-        amostrasIgnoradas.length,
-  
-      quantidadeInicial:
-        saneamento.quantidadeInicial,
-  
-      quantidadeFinal:
-        saneamento.quantidadeFinal,
-  
-      quantidadeExcluida:
-        saneamento.quantidadeExcluida,
-  
-      houveSaneamento:
-        saneamento.houveSaneamento,
-  
-      valorUnitarioAdotado:
-        saneamento.valorUnitarioAdotado,
-  
-      estatisticasIniciais,
-  
-      estatisticasSaneadas:
-        saneamento.estatisticasSaneadas,
-  
-      amostrasValidas,
-  
-      amostrasAceitas:
-        saneamento.amostrasAceitas,
-  
-      amostrasExcluidas:
-        saneamento.amostrasExcluidas,
-  
-      amostrasIgnoradas,
-  
-      iteracoes:
-        saneamento.iteracoes,
-  
-      saneamento,
-    };
+
+    if (
+      valorHomogeneizado === null
+    ) {
+      amostrasIgnoradas.push({
+        id: amostra.id,
+        motivo:
+          "O valor homogeneizado não foi informado ou não é numérico.",
+      });
+
+      continue;
+    }
+
+    if (
+      valorHomogeneizado <= 0
+    ) {
+      amostrasIgnoradas.push({
+        id: amostra.id,
+        motivo:
+          "O valor homogeneizado deve ser maior que zero.",
+      });
+
+      continue;
+    }
+
+    amostrasValidas.push({
+      id: amostra.id,
+      valor:
+        valorHomogeneizado,
+    });
   }
+
+  return {
+    amostrasValidas,
+    amostrasIgnoradas,
+  };
+}
+
+export function analisarPesquisaMercado(
+  amostras: AmostraPesquisaMercado[],
+  casasDecimais = 2,
+): ResultadoAnaliseMercado {
+  const {
+    amostrasValidas,
+    amostrasIgnoradas,
+  } = obterAmostrasValidas(
+    amostras,
+  );
+
+  const estatisticasIniciais =
+    calcularEstatisticas(
+      amostrasValidas.map(
+        (amostra) =>
+          amostra.valor,
+      ),
+      casasDecimais,
+    );
+
+  /*
+   * Motor padrão do Método Comparativo.
+   *
+   * Tratamento matemático:
+   *
+   * média aritmética inicial
+   * → limite inferior -20%
+   * → limite superior +20%
+   * → exclusão das amostras fora do intervalo
+   * → recálculo da média
+   * → média final / valor unitário adotado
+   */
+  const saneamento =
+    sanearAmostrasIntervaloPercentual(
+      amostrasValidas,
+      20,
+      casasDecimais,
+    );
+
+  return {
+    quantidadeCadastrada:
+      amostras.length,
+
+    quantidadeValida:
+      amostrasValidas.length,
+
+    quantidadeIgnorada:
+      amostrasIgnoradas.length,
+
+    quantidadeInicial:
+      saneamento.quantidadeInicial,
+
+    quantidadeFinal:
+      saneamento.quantidadeFinal,
+
+    quantidadeExcluida:
+      saneamento.quantidadeExcluida,
+
+    houveSaneamento:
+      saneamento.houveSaneamento,
+
+    valorUnitarioAdotado:
+      saneamento.valorUnitarioAdotado,
+
+    estatisticasIniciais,
+
+    estatisticasSaneadas:
+      saneamento.estatisticasSaneadas,
+
+    amostrasValidas,
+
+    amostrasAceitas:
+      saneamento.amostrasAceitas,
+
+    amostrasExcluidas:
+      saneamento.amostrasExcluidas,
+
+    amostrasIgnoradas,
+
+    /*
+     * Compatibilidade temporária com a estrutura
+     * anterior baseada em Chauvenet.
+     *
+     * O tratamento por ±20% ocorre em uma única
+     * etapa e, portanto, não possui iterações.
+     */
+    iteracoes: [],
+
+    saneamento,
+  };
+}

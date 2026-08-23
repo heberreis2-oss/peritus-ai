@@ -19,7 +19,6 @@ import { SecaoLaudo } from "@/components/laudo/SecaoLaudo";
 import { SeloCofeciCreci } from "@/components/laudo/SeloCofeciCreci";
 import {
 analisarPesquisaMercado,
-sanearAmostrasChauvenet,
 } from "@/lib/avaliacoes/comparativo";
 import { concluirAvaliacao } from "@/lib/calculos/conclusaoAvaliacao";
 import { obterPendenciasEmissaoLaudo } from "@/lib/laudos/validarEmissaoLaudo";
@@ -875,28 +874,9 @@ vagas: true,
         )
       : null;
 
-  const saneamentoPesquisaLocacao =
-    pesquisaLocacao
-      ? sanearAmostrasChauvenet(
-          pesquisaLocacao.amostras
-            .map((amostra) => ({
-              id: amostra.id,
-              valor:
-                converterNumero(
-                  amostra.valorHomogeneizado,
-                ) ?? Number.NaN,
-            }))
-            .filter((amostra) =>
-              Number.isFinite(
-                amostra.valor,
-              ),
-            ),
-        )
-      : null;
-
   const idsAmostrasExcluidasLocacao =
     new Set(
-      saneamentoPesquisaLocacao
+      analisePesquisaLocacao
         ?.amostrasExcluidas.map(
           (amostra) => amostra.id,
         ) ?? [],
@@ -2772,7 +2752,7 @@ vagas: true,
                                       .filter(Boolean)
                                       .join(" — ");
 
-                                    const excluidaPorChauvenet =
+                                    const excluidaPorIntervalo =
                                       idsAmostrasExcluidasLocacao.has(
                                         amostra.id,
                                       );
@@ -2781,7 +2761,7 @@ vagas: true,
                                       <tr
                                         key={amostra.id}
                                         className={`align-top print:break-inside-avoid ${
-                                          excluidaPorChauvenet
+                                          excluidaPorIntervalo
                                             ? "bg-red-50/70"
                                             : ""
                                         }`}
@@ -2796,9 +2776,9 @@ vagas: true,
                                           </div>
 
                                           <div className="mt-1">
-                                            {excluidaPorChauvenet ? (
+                                            {excluidaPorIntervalo ? (
                                               <span className="inline-flex rounded border border-red-300 bg-red-100 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wide text-red-800">
-                                                Excluída — Chauvenet
+                                                Excluída — fora do intervalo ±20%
                                               </span>
                                             ) : (
                                               <span className="inline-flex rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-emerald-800">
@@ -2870,13 +2850,37 @@ vagas: true,
                               </strong>
                             </div>
                             <div className="flex justify-between gap-4 border-b border-zinc-200 pb-2">
-                              <span className="text-sm text-zinc-600">Excluídas por Chauvenet</span>
+                              <span className="text-sm text-zinc-600">Média aritmética inicial</span>
+                              <strong className="text-sm text-zinc-950">
+                                {formatarValorUnitarioLocativo(
+                                  analisePesquisaLocacao.saneamento.mediaInicial,
+                                )}
+                              </strong>
+                            </div>
+                            <div className="flex justify-between gap-4 border-b border-zinc-200 pb-2">
+                              <span className="text-sm text-zinc-600">Limite inferior (-20%)</span>
+                              <strong className="text-sm text-zinc-950">
+                                {formatarValorUnitarioLocativo(
+                                  analisePesquisaLocacao.saneamento.limiteInferior,
+                                )}
+                              </strong>
+                            </div>
+                            <div className="flex justify-between gap-4 border-b border-zinc-200 pb-2">
+                              <span className="text-sm text-zinc-600">Limite superior (+20%)</span>
+                              <strong className="text-sm text-zinc-950">
+                                {formatarValorUnitarioLocativo(
+                                  analisePesquisaLocacao.saneamento.limiteSuperior,
+                                )}
+                              </strong>
+                            </div>
+                            <div className="flex justify-between gap-4 border-b border-zinc-200 pb-2">
+                              <span className="text-sm text-zinc-600">Amostras excluídas (fora de ±20%)</span>
                               <strong className="text-sm text-zinc-950">
                                 {analisePesquisaLocacao.quantidadeExcluida}
                               </strong>
                             </div>
                             <div className="flex justify-between gap-4 border-b border-zinc-200 pb-2">
-                              <span className="text-sm text-zinc-600">Média saneada</span>
+                              <span className="text-sm text-zinc-600">Média final</span>
                               <strong className="text-sm text-zinc-950">
                                 {formatarValorUnitarioLocativo(
                                   analisePesquisaLocacao.estatisticasSaneadas.media,
@@ -2921,8 +2925,8 @@ vagas: true,
 
                           <p className="mt-4 text-sm leading-6 text-zinc-700">
                             {analisePesquisaLocacao.houveSaneamento
-                              ? `O critério de Chauvenet identificou e excluiu ${analisePesquisaLocacao.quantidadeExcluida} elemento(s) discrepante(s) antes da adoção do valor unitário de referência.`
-                              : "Não foram identificados elementos discrepantes pelo critério de Chauvenet."}
+                              ? `Foram excluídos ${analisePesquisaLocacao.quantidadeExcluida} elemento(s) com valor unitário fora do intervalo de tolerância de ±20% em relação à média aritmética inicial. A média final foi recalculada somente com as amostras restantes.`
+                              : "Todas as amostras válidas permaneceram dentro do intervalo de tolerância de ±20% em relação à média aritmética inicial; portanto, nenhuma amostra foi excluída."}
                           </p>
                         </div>
                       ) : null}

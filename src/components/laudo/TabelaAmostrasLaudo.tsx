@@ -18,7 +18,7 @@ type AmostraLaudo = {
   fonte?: string | null;
   dataColeta?: Date | string | null;
   fatores?: FatorAmostraLaudo[];
-  situacao?: "ACEITA" | "EXCLUIDA_CHAUVENET";
+  situacao?: "ACEITA" | "EXCLUIDA_CHAUVENET" | "EXCLUIDA_INTERVALO";
 };
 
 type TabelaAmostrasLaudoProps = {
@@ -95,7 +95,8 @@ export function TabelaAmostrasLaudo({
             <tbody>
               {amostras.map((amostra, indice) => {
                 const excluida =
-                  amostra.situacao === "EXCLUIDA_CHAUVENET";
+                  amostra.situacao === "EXCLUIDA_CHAUVENET" ||
+                  amostra.situacao === "EXCLUIDA_INTERVALO";
 
                 const fatoresAdicionais = amostra.fatores ?? [];
 
@@ -136,7 +137,9 @@ export function TabelaAmostrasLaudo({
                       <p className="mt-1">
                         {excluida ? (
                           <span className="inline-flex rounded border border-red-300 bg-red-100 px-1.5 py-0.5 text-[7px] font-black uppercase tracking-wide text-red-800">
-                            Excluída — Chauvenet
+                            {amostra.situacao === "EXCLUIDA_INTERVALO"
+                              ? "Excluída — fora do intervalo ±20%"
+                              : "Excluída — Chauvenet"}
                           </span>
                         ) : (
                           <span className="inline-flex rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[7px] font-bold uppercase tracking-wide text-emerald-800">

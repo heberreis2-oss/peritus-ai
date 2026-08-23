@@ -1,12 +1,16 @@
 export {
-    sanearAmostrasChauvenet,
-    calcularLimiteChauvenet,
-  } from "@/lib/calculos/saneamento";
-  
-  export type {
-    ValorAmostral,
-    AmostraSaneada,
-    AmostraExcluida,
-    IteracaoSaneamento,
-    ResultadoSaneamento,
-  } from "@/lib/calculos/saneamento";
+  sanearAmostrasChauvenet,
+  calcularLimiteChauvenet,
+  sanearAmostrasIntervaloPercentual,
+} from "@/lib/calculos/saneamento";
+
+export type {
+  ValorAmostral,
+  AmostraSaneada,
+  AmostraExcluida,
+  IteracaoSaneamento,
+  ResultadoSaneamento,
+  AmostraAceitaIntervaloPercentual,
+  AmostraExcluidaIntervaloPercentual,
+  ResultadoSaneamentoIntervaloPercentual,
+} from "@/lib/calculos/saneamento";
