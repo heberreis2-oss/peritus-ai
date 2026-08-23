@@ -2,8 +2,19 @@ export type EntradaDeterminacaoValor = {
   areaAvalianda: number;
   valorUnitarioAdotado: number | null;
 
-  percentualInferior?: number;
-  percentualSuperior?: number;
+  /*
+   * Faixa indicativa complementar.
+   *
+   * Não existe percentual automático.
+   * Quando nenhum percentual é informado,
+   * o valor do imóvel é calculado normalmente,
+   * mas os limites indicativos permanecem nulos.
+   *
+   * A definição da faixa deve ser consciente
+   * e tecnicamente justificada pelo avaliador.
+   */
+  percentualInferior?: number | null;
+  percentualSuperior?: number | null;
 
   casasDecimais?: number;
 };
@@ -19,8 +30,8 @@ export type ResultadoDeterminacaoValor = {
   valorArredondado: number | null;
   valorAdotado: number | null;
 
-  percentualInferior: number;
-  percentualSuperior: number;
+  percentualInferior: number | null;
+  percentualSuperior: number | null;
 
   limiteInferior: number | null;
   limiteSuperior: number | null;
@@ -53,7 +64,16 @@ function valorNumericoValido(
   );
 }
 
-function percentualValido(valor: number) {
+function percentualValido(
+  valor: number | null | undefined,
+) {
+  if (
+    valor === null ||
+    valor === undefined
+  ) {
+    return true;
+  }
+
   return (
     Number.isFinite(valor) &&
     valor >= 0 &&
@@ -62,11 +82,10 @@ function percentualValido(valor: number) {
 }
 
 /**
- * Arredonda o valor final de maneira comercial.
+ * Arredondamento comercial apenas informativo.
  *
- * Exemplos:
- *  R$ 348.245,78 → R$ 348.000,00
- *  R$ 1.263.840,00 → R$ 1.264.000,00
+ * Ele NÃO altera automaticamente o valor
+ * de mercado adotado.
  */
 export function arredondarValorAvaliacao(
   valor: number,
@@ -75,37 +94,47 @@ export function arredondarValorAvaliacao(
     return 0;
   }
 
-  const valorAbsoluto = Math.abs(valor);
+  const valorAbsoluto =
+    Math.abs(valor);
 
   let unidadeArredondamento = 1;
 
   if (valorAbsoluto >= 1_000_000) {
     unidadeArredondamento = 1_000;
-  } else if (valorAbsoluto >= 100_000) {
+  } else if (
+    valorAbsoluto >= 100_000
+  ) {
     unidadeArredondamento = 1_000;
-  } else if (valorAbsoluto >= 10_000) {
+  } else if (
+    valorAbsoluto >= 10_000
+  ) {
     unidadeArredondamento = 100;
-  } else if (valorAbsoluto >= 1_000) {
+  } else if (
+    valorAbsoluto >= 1_000
+  ) {
     unidadeArredondamento = 10;
   }
 
   return (
     Math.round(
-      valor / unidadeArredondamento,
-    ) * unidadeArredondamento
+      valor /
+        unidadeArredondamento,
+    ) *
+    unidadeArredondamento
   );
 }
 
 export function determinarValorImovel({
   areaAvalianda,
   valorUnitarioAdotado,
-  percentualInferior = 10,
-  percentualSuperior = 10,
+  percentualInferior = null,
+  percentualSuperior = null,
   casasDecimais = 2,
 }: EntradaDeterminacaoValor): ResultadoDeterminacaoValor {
   const resultadoBase = {
     areaAvalianda,
     valorUnitarioAdotado,
+
     percentualInferior,
     percentualSuperior,
 
@@ -117,13 +146,16 @@ export function determinarValorImovel({
   };
 
   if (
-    !valorNumericoValido(areaAvalianda) ||
+    !valorNumericoValido(
+      areaAvalianda,
+    ) ||
     areaAvalianda <= 0
   ) {
     return {
       ...resultadoBase,
 
       calculado: false,
+
       motivoNaoCalculado:
         "A área avalianda deve ser maior que zero.",
 
@@ -147,6 +179,7 @@ export function determinarValorImovel({
       ...resultadoBase,
 
       calculado: false,
+
       motivoNaoCalculado:
         "O valor unitário adotado deve ser maior que zero.",
 
@@ -160,15 +193,20 @@ export function determinarValorImovel({
   }
 
   if (
-    !percentualValido(percentualInferior) ||
-    !percentualValido(percentualSuperior)
+    !percentualValido(
+      percentualInferior,
+    ) ||
+    !percentualValido(
+      percentualSuperior,
+    )
   ) {
     return {
       ...resultadoBase,
 
       calculado: false,
+
       motivoNaoCalculado:
-        "Os percentuais dos limites devem estar entre 0% e 100%.",
+        "Os percentuais da faixa indicativa devem estar entre 0% e 100%.",
 
       valorCalculado: null,
       valorArredondado: null,
@@ -179,27 +217,92 @@ export function determinarValorImovel({
     };
   }
 
-  const valorCalculado = arredondar(
-    areaAvalianda * valorUnitarioAdotado,
-    casasDecimais,
-  );
+  /*
+   * Não permitimos apenas um dos lados da faixa.
+   *
+   * A faixa final deve ser simétrica e consciente.
+   */
+  const somenteUmPercentualInformado =
+    (percentualInferior === null) !==
+    (percentualSuperior === null);
+
+  if (somenteUmPercentualInformado) {
+    return {
+      ...resultadoBase,
+
+      calculado: false,
+
+      motivoNaoCalculado:
+        "Para utilizar a faixa indicativa, informe os percentuais inferior e superior.",
+
+      valorCalculado: null,
+      valorArredondado: null,
+      valorAdotado: null,
+
+      limiteInferior: null,
+      limiteSuperior: null,
+    };
+  }
+
+  const valorCalculado =
+    arredondar(
+      areaAvalianda *
+        valorUnitarioAdotado,
+      casasDecimais,
+    );
 
   const valorArredondado =
     arredondarValorAvaliacao(
       valorCalculado,
     );
 
-  const limiteInferior = arredondar(
-    valorCalculado *
-      (1 - percentualInferior / 100),
-    casasDecimais,
-  );
+  /*
+   * O valor matematicamente calculado permanece
+   * como valor adotado por padrão.
+   *
+   * O sistema não arredonda nem altera a
+   * conclusão silenciosamente.
+   */
+  const valorAdotado =
+    valorCalculado;
 
-  const limiteSuperior = arredondar(
-    valorCalculado *
-      (1 + percentualSuperior / 100),
-    casasDecimais,
-  );
+  let limiteInferior:
+    number | null = null;
+
+  let limiteSuperior:
+    number | null = null;
+
+  /*
+   * A faixa indicativa só é calculada quando
+   * o avaliador fornecer explicitamente
+   * os percentuais.
+   */
+  if (
+    percentualInferior !== null &&
+    percentualSuperior !== null
+  ) {
+    limiteInferior =
+      arredondar(
+        valorAdotado *
+          (
+            1 -
+            percentualInferior /
+              100
+          ),
+        casasDecimais,
+      );
+
+    limiteSuperior =
+      arredondar(
+        valorAdotado *
+          (
+            1 +
+            percentualSuperior /
+              100
+          ),
+        casasDecimais,
+      );
+  }
 
   return {
     ...resultadoBase,
@@ -209,11 +312,7 @@ export function determinarValorImovel({
 
     valorCalculado,
     valorArredondado,
-
-    // O valor exato calculado é o valor adotado por padrão.
-    // O arredondamento permanece apenas como referência informativa
-    // e não altera silenciosamente a conclusão da avaliação.
-    valorAdotado: valorCalculado,
+    valorAdotado,
 
     limiteInferior,
     limiteSuperior,
@@ -223,18 +322,24 @@ export function determinarValorImovel({
         "Valor do imóvel = Área avalianda × Valor unitário adotado",
 
       expressao:
-        `${areaAvalianda.toLocaleString("pt-BR", {
-          minimumFractionDigits:
-            casasDecimais,
-          maximumFractionDigits:
-            casasDecimais,
-        })} m² × ${valorUnitarioAdotado.toLocaleString(
+        `${areaAvalianda.toLocaleString(
+          "pt-BR",
+          {
+            minimumFractionDigits:
+              casasDecimais,
+
+            maximumFractionDigits:
+              casasDecimais,
+          },
+        )} m² × ${valorUnitarioAdotado.toLocaleString(
           "pt-BR",
           {
             style: "currency",
             currency: "BRL",
+
             minimumFractionDigits:
               casasDecimais,
+
             maximumFractionDigits:
               casasDecimais,
           },
@@ -243,8 +348,10 @@ export function determinarValorImovel({
           {
             style: "currency",
             currency: "BRL",
+
             minimumFractionDigits:
               casasDecimais,
+
             maximumFractionDigits:
               casasDecimais,
           },

@@ -101,8 +101,8 @@ type ResultadoComparativo = {
     valorAdotado?: number | null;
     limiteInferior?: number | null;
     limiteSuperior?: number | null;
-    percentualInferior?: number;
-    percentualSuperior?: number;
+    percentualInferior?: number | null;
+    percentualSuperior?: number | null;
 
     memoriaCalculo: {
       formula: string;
@@ -328,13 +328,11 @@ export function MetodoComparativoLaudo({
   const limiteInferior =
     resultado?.determinacao
       .limiteInferior ??
-    resultado?.limiteInferior ??
     null;
 
   const limiteSuperior =
     resultado?.determinacao
       .limiteSuperior ??
-    resultado?.limiteSuperior ??
     null;
 
   return (
@@ -1068,7 +1066,7 @@ export function MetodoComparativoLaudo({
           null ? (
           <div className="mt-5 border border-zinc-300 bg-white p-4">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-zinc-600">
-              Faixa indicativa calculada pelo sistema
+              Faixa indicativa complementar
             </p>
 
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
@@ -1110,7 +1108,7 @@ export function MetodoComparativoLaudo({
             </div>
 
             <p className="mt-3 text-[10px] leading-4 text-zinc-500">
-              A faixa é informativa e decorre dos percentuais configurados no motor de determinação do valor. O valor adotado permanece aquele indicado na conclusão da avaliação.
+              A faixa é complementar e somente é apresentada quando seus percentuais forem definidos de forma consciente para a avaliação. Ela não altera o valor de mercado adotado na conclusão.
             </p>
           </div>
         ) : null}

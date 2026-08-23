@@ -2374,21 +2374,24 @@ export default async function ResultadoPage({
                 )}
               />
 
-              <LinhaInformacao
-                titulo="Limite inferior"
-                valor={formatarMoeda(
-                  resultado
-                    ?.limiteInferior,
-                )}
-              />
+              {resultado?.limiteInferior != null &&
+              resultado?.limiteSuperior != null ? (
+                <>
+                  <LinhaInformacao
+                    titulo="Limite inferior"
+                    valor={formatarMoeda(
+                      resultado.limiteInferior,
+                    )}
+                  />
 
-              <LinhaInformacao
-                titulo="Limite superior"
-                valor={formatarMoeda(
-                  resultado
-                    ?.limiteSuperior,
-                )}
-              />
+                  <LinhaInformacao
+                    titulo="Limite superior"
+                    valor={formatarMoeda(
+                      resultado.limiteSuperior,
+                    )}
+                  />
+                </>
+              ) : null}
             </dl>
 
             {resultado
