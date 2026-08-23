@@ -1,4 +1,6 @@
 import chromium from "@sparticuz/chromium";
+import { existsSync } from "node:fs";
+import path from "node:path";
 import puppeteer, {
   type Browser,
   type CookieData,
@@ -377,6 +379,109 @@ function criarRodape(
   `;
 }
 
+type ConfiguracaoNavegador = {
+  executablePath: string;
+  args: string[];
+};
+
+async function obterConfiguracaoNavegador(): Promise<ConfiguracaoNavegador> {
+  /*
+   * @sparticuz/chromium é usado no ambiente Linux/serverless
+   * (Netlify). Em desenvolvimento local no Windows, ele não
+   * fornece um executável Windows válido; por isso utilizamos
+   * Chrome/Edge já instalado na máquina.
+   */
+  if (process.platform !== "win32") {
+    return {
+      executablePath:
+        await chromium.executablePath(),
+      args:
+        chromium.args,
+    };
+  }
+
+  const caminhosPossiveis = [
+    process.env.PUPPETEER_EXECUTABLE_PATH,
+    process.env.CHROME_PATH,
+
+    process.env.LOCALAPPDATA
+      ? path.join(
+          process.env.LOCALAPPDATA,
+          "Google",
+          "Chrome",
+          "Application",
+          "chrome.exe",
+        )
+      : null,
+
+    process.env.PROGRAMFILES
+      ? path.join(
+          process.env.PROGRAMFILES,
+          "Google",
+          "Chrome",
+          "Application",
+          "chrome.exe",
+        )
+      : null,
+
+    process.env["PROGRAMFILES(X86)"]
+      ? path.join(
+          process.env["PROGRAMFILES(X86)"],
+          "Google",
+          "Chrome",
+          "Application",
+          "chrome.exe",
+        )
+      : null,
+
+    process.env.PROGRAMFILES
+      ? path.join(
+          process.env.PROGRAMFILES,
+          "Microsoft",
+          "Edge",
+          "Application",
+          "msedge.exe",
+        )
+      : null,
+
+    process.env["PROGRAMFILES(X86)"]
+      ? path.join(
+          process.env["PROGRAMFILES(X86)"],
+          "Microsoft",
+          "Edge",
+          "Application",
+          "msedge.exe",
+        )
+      : null,
+  ].filter(
+    (valor): valor is string =>
+      Boolean(valor),
+  );
+
+  const executablePath =
+    caminhosPossiveis.find(
+      (caminho) =>
+        existsSync(caminho),
+    );
+
+  if (!executablePath) {
+    throw new Error(
+      [
+        "Não foi encontrado um navegador compatível para gerar o PDF no Windows.",
+        "Instale Google Chrome ou Microsoft Edge,",
+        "ou defina PUPPETEER_EXECUTABLE_PATH com o caminho do executável.",
+      ].join(" "),
+    );
+  }
+
+  return {
+    executablePath,
+    args: [
+      "--disable-dev-shm-usage",
+    ],
+  };
+}
+
 async function aguardarImagens(
   page: Page,
 ) {
@@ -500,13 +605,16 @@ export async function gerarLaudoPdf({
     chromium.setGraphicsMode =
       false;
 
+    const configuracaoNavegador =
+      await obterConfiguracaoNavegador();
+
     browser =
       await puppeteer.launch({
         args:
-          chromium.args,
+          configuracaoNavegador.args,
 
         executablePath:
-          await chromium.executablePath(),
+          configuracaoNavegador.executablePath,
 
         headless:
           true,
