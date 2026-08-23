@@ -7,14 +7,27 @@ export type EntradaDeterminacaoValor = {
    *
    * Não existe percentual automático.
    * Quando nenhum percentual é informado,
-   * o valor do imóvel é calculado normalmente,
-   * mas os limites indicativos permanecem nulos.
-   *
-   * A definição da faixa deve ser consciente
-   * e tecnicamente justificada pelo avaliador.
+   * os limites permanecem nulos.
    */
   percentualInferior?: number | null;
   percentualSuperior?: number | null;
+
+  /*
+   * Arredondamento opcional.
+   *
+   * O valor matemático é sempre o padrão.
+   * O avaliador pode informar conscientemente
+   * um valor de mercado pretendido.
+   */
+  valorPretendido?: number | null;
+
+  /*
+   * Limite máximo admitido para que uma
+   * alteração seja tratada como arredondamento.
+   *
+   * Padrão: ±1%.
+   */
+  limiteArredondamentoPercentual?: number;
 
   casasDecimais?: number;
 };
@@ -26,9 +39,43 @@ export type ResultadoDeterminacaoValor = {
   areaAvalianda: number;
   valorUnitarioAdotado: number | null;
 
+  /*
+   * Resultado matemático puro:
+   * área × valor unitário.
+   */
   valorCalculado: number | null;
+
+  /*
+   * Referência automática de arredondamento.
+   * Não é adotada silenciosamente.
+   */
   valorArredondado: number | null;
+
+  /*
+   * Valor efetivamente adotado.
+   *
+   * Sem solicitação de arredondamento:
+   * = valorCalculado.
+   *
+   * Com arredondamento válido:
+   * = valorPretendido.
+   *
+   * Com arredondamento inválido:
+   * continua = valorCalculado.
+   */
   valorAdotado: number | null;
+
+  valorPretendido: number | null;
+
+  arredondamentoSolicitado: boolean;
+  arredondamentoValido: boolean;
+
+  diferencaArredondamentoValor: number | null;
+  diferencaArredondamentoPercentual: number | null;
+
+  limiteArredondamentoPercentual: number;
+
+  motivoArredondamentoInvalido: string | null;
 
   percentualInferior: number | null;
   percentualSuperior: number | null;
@@ -82,10 +129,11 @@ function percentualValido(
 }
 
 /**
- * Arredondamento comercial apenas informativo.
+ * Referência de arredondamento comercial.
  *
- * Ele NÃO altera automaticamente o valor
- * de mercado adotado.
+ * IMPORTANTE:
+ * Esta função não altera automaticamente
+ * o valor de mercado adotado.
  */
 export function arredondarValorAvaliacao(
   valor: number,
@@ -99,11 +147,7 @@ export function arredondarValorAvaliacao(
 
   let unidadeArredondamento = 1;
 
-  if (valorAbsoluto >= 1_000_000) {
-    unidadeArredondamento = 1_000;
-  } else if (
-    valorAbsoluto >= 100_000
-  ) {
+  if (valorAbsoluto >= 100_000) {
     unidadeArredondamento = 1_000;
   } else if (
     valorAbsoluto >= 10_000
@@ -124,19 +168,58 @@ export function arredondarValorAvaliacao(
   );
 }
 
+function calcularDiferencaArredondamento(
+  valorCalculado: number,
+  valorPretendido: number,
+  casasDecimais: number,
+) {
+  const diferencaValor =
+    arredondar(
+      valorPretendido -
+        valorCalculado,
+      casasDecimais,
+    );
+
+  const diferencaPercentual =
+    valorCalculado === 0
+      ? 0
+      : arredondar(
+          (
+            diferencaValor /
+            valorCalculado
+          ) * 100,
+          4,
+        );
+
+  return {
+    diferencaValor,
+    diferencaPercentual,
+  };
+}
+
 export function determinarValorImovel({
   areaAvalianda,
   valorUnitarioAdotado,
+
   percentualInferior = null,
   percentualSuperior = null,
+
+  valorPretendido = null,
+
+  limiteArredondamentoPercentual = 1,
+
   casasDecimais = 2,
 }: EntradaDeterminacaoValor): ResultadoDeterminacaoValor {
   const resultadoBase = {
     areaAvalianda,
     valorUnitarioAdotado,
 
+    valorPretendido,
+
     percentualInferior,
     percentualSuperior,
+
+    limiteArredondamentoPercentual,
 
     memoriaCalculo: {
       formula:
@@ -163,6 +246,14 @@ export function determinarValorImovel({
       valorArredondado: null,
       valorAdotado: null,
 
+      arredondamentoSolicitado: false,
+      arredondamentoValido: false,
+
+      diferencaArredondamentoValor: null,
+      diferencaArredondamentoPercentual: null,
+
+      motivoArredondamentoInvalido: null,
+
       limiteInferior: null,
       limiteSuperior: null,
     };
@@ -186,6 +277,14 @@ export function determinarValorImovel({
       valorCalculado: null,
       valorArredondado: null,
       valorAdotado: null,
+
+      arredondamentoSolicitado: false,
+      arredondamentoValido: false,
+
+      diferencaArredondamentoValor: null,
+      diferencaArredondamentoPercentual: null,
+
+      motivoArredondamentoInvalido: null,
 
       limiteInferior: null,
       limiteSuperior: null,
@@ -212,16 +311,51 @@ export function determinarValorImovel({
       valorArredondado: null,
       valorAdotado: null,
 
+      arredondamentoSolicitado: false,
+      arredondamentoValido: false,
+
+      diferencaArredondamentoValor: null,
+      diferencaArredondamentoPercentual: null,
+
+      motivoArredondamentoInvalido: null,
+
       limiteInferior: null,
       limiteSuperior: null,
     };
   }
 
-  /*
-   * Não permitimos apenas um dos lados da faixa.
-   *
-   * A faixa final deve ser simétrica e consciente.
-   */
+  if (
+    !Number.isFinite(
+      limiteArredondamentoPercentual,
+    ) ||
+    limiteArredondamentoPercentual < 0 ||
+    limiteArredondamentoPercentual > 100
+  ) {
+    return {
+      ...resultadoBase,
+
+      calculado: false,
+
+      motivoNaoCalculado:
+        "O limite percentual de arredondamento é inválido.",
+
+      valorCalculado: null,
+      valorArredondado: null,
+      valorAdotado: null,
+
+      arredondamentoSolicitado: false,
+      arredondamentoValido: false,
+
+      diferencaArredondamentoValor: null,
+      diferencaArredondamentoPercentual: null,
+
+      motivoArredondamentoInvalido: null,
+
+      limiteInferior: null,
+      limiteSuperior: null,
+    };
+  }
+
   const somenteUmPercentualInformado =
     (percentualInferior === null) !==
     (percentualSuperior === null);
@@ -238,6 +372,14 @@ export function determinarValorImovel({
       valorCalculado: null,
       valorArredondado: null,
       valorAdotado: null,
+
+      arredondamentoSolicitado: false,
+      arredondamentoValido: false,
+
+      diferencaArredondamentoValor: null,
+      diferencaArredondamentoPercentual: null,
+
+      motivoArredondamentoInvalido: null,
 
       limiteInferior: null,
       limiteSuperior: null,
@@ -256,15 +398,79 @@ export function determinarValorImovel({
       valorCalculado,
     );
 
+  const arredondamentoSolicitado =
+    valorPretendido !== null;
+
+  let arredondamentoValido = true;
+
+  let diferencaArredondamentoValor:
+    number | null = null;
+
+  let diferencaArredondamentoPercentual:
+    number | null = null;
+
+  let motivoArredondamentoInvalido:
+    string | null = null;
+
   /*
-   * O valor matematicamente calculado permanece
-   * como valor adotado por padrão.
-   *
-   * O sistema não arredonda nem altera a
-   * conclusão silenciosamente.
+   * Valor exato é sempre o padrão.
    */
-  const valorAdotado =
+  let valorAdotado =
     valorCalculado;
+
+  if (arredondamentoSolicitado) {
+    if (
+      !valorNumericoValido(
+        valorPretendido,
+      ) ||
+      valorPretendido === null ||
+      valorPretendido <= 0
+    ) {
+      arredondamentoValido = false;
+
+      motivoArredondamentoInvalido =
+        "O valor pretendido para arredondamento deve ser maior que zero.";
+    } else {
+      const diferenca =
+        calcularDiferencaArredondamento(
+          valorCalculado,
+          valorPretendido,
+          casasDecimais,
+        );
+
+      diferencaArredondamentoValor =
+        diferenca.diferencaValor;
+
+      diferencaArredondamentoPercentual =
+        diferenca.diferencaPercentual;
+
+      const percentualAbsoluto =
+        Math.abs(
+          diferenca.diferencaPercentual,
+        );
+
+      if (
+        percentualAbsoluto >
+        limiteArredondamentoPercentual
+      ) {
+        arredondamentoValido = false;
+
+        motivoArredondamentoInvalido =
+          `O valor pretendido ultrapassa o limite de ±${limiteArredondamentoPercentual}% admitido para arredondamento.`;
+      } else {
+        /*
+         * Só adotamos o valor pretendido
+         * depois de confirmar que está
+         * dentro da trava percentual.
+         */
+        valorAdotado =
+          arredondar(
+            valorPretendido,
+            casasDecimais,
+          );
+      }
+    }
+  }
 
   let limiteInferior:
     number | null = null;
@@ -272,11 +478,6 @@ export function determinarValorImovel({
   let limiteSuperior:
     number | null = null;
 
-  /*
-   * A faixa indicativa só é calculada quando
-   * o avaliador fornecer explicitamente
-   * os percentuais.
-   */
   if (
     percentualInferior !== null &&
     percentualSuperior !== null
@@ -313,6 +514,14 @@ export function determinarValorImovel({
     valorCalculado,
     valorArredondado,
     valorAdotado,
+
+    arredondamentoSolicitado,
+    arredondamentoValido,
+
+    diferencaArredondamentoValor,
+    diferencaArredondamentoPercentual,
+
+    motivoArredondamentoInvalido,
 
     limiteInferior,
     limiteSuperior,

@@ -11,6 +11,15 @@ import {
 export type EntradaConclusaoAvaliacao = {
   areaAvalianda: number;
   amostras: AmostraPesquisaMercado[];
+
+  /*
+   * Valor opcional escolhido conscientemente pelo
+   * avaliador para fins de arredondamento.
+   *
+   * Quando não informado, o valor matemático
+   * permanece como valor adotado.
+   */
+  valorPretendido?: number | null;
 };
 
 export type ResultadoConclusaoAvaliacao = {
@@ -21,6 +30,18 @@ export type ResultadoConclusaoAvaliacao = {
   valorCalculado: number | null;
   valorArredondado: number | null;
   valorFinal: number | null;
+
+  valorPretendido: number | null;
+
+  arredondamentoSolicitado: boolean;
+  arredondamentoValido: boolean;
+
+  diferencaArredondamentoValor: number | null;
+  diferencaArredondamentoPercentual: number | null;
+
+  limiteArredondamentoPercentual: number;
+
+  motivoArredondamentoInvalido: string | null;
 
   limiteInferior: number | null;
   limiteSuperior: number | null;
@@ -43,6 +64,32 @@ export type ResultadoConclusaoAvaliacao = {
   conclusaoTextual: string;
 };
 
+function formatarMoeda(
+  valor: number,
+) {
+  return valor.toLocaleString(
+    "pt-BR",
+    {
+      style: "currency",
+      currency: "BRL",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    },
+  );
+}
+
+function formatarNumero(
+  valor: number,
+) {
+  return valor.toLocaleString(
+    "pt-BR",
+    {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    },
+  );
+}
+
 function gerarConclusao(
   resultado: ResultadoDeterminacaoValor,
   quantidadeAceitas: number,
@@ -50,7 +97,10 @@ function gerarConclusao(
   houveSaneamento: boolean,
 ) {
   if (!resultado.calculado) {
-    return resultado.motivoNaoCalculado ?? "";
+    return (
+      resultado.motivoNaoCalculado ??
+      ""
+    );
   }
 
   const partes: string[] = [];
@@ -69,31 +119,68 @@ function gerarConclusao(
     );
   }
 
-  partes.push(
-    `O valor unitário adotado, correspondente à média final das amostras aceitas, foi de R$ ${resultado.valorUnitarioAdotado?.toLocaleString(
-      "pt-BR",
-      {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      },
-    )}/m².`,
-  );
+  if (
+    resultado.valorUnitarioAdotado !==
+    null
+  ) {
+    partes.push(
+      `O valor unitário adotado, correspondente à média final das amostras aceitas, foi de ${formatarMoeda(
+        resultado.valorUnitarioAdotado,
+      )}/m².`,
+    );
+  }
 
-  partes.push(
-    `Aplicando-se este valor à área avalianda de ${resultado.areaAvalianda.toLocaleString(
-      "pt-BR",
-      {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      },
-    )} m², obtém-se o valor matematicamente calculado de R$ ${resultado.valorAdotado?.toLocaleString(
-      "pt-BR",
-      {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      },
-    )}.`,
-  );
+  if (
+    resultado.valorCalculado !== null
+  ) {
+    partes.push(
+      `Aplicando-se este valor à área avalianda de ${formatarNumero(
+        resultado.areaAvalianda,
+      )} m², obtém-se o valor matematicamente calculado de ${formatarMoeda(
+        resultado.valorCalculado,
+      )}.`,
+    );
+  }
+
+  if (
+    resultado.arredondamentoSolicitado
+  ) {
+    if (
+      resultado.arredondamentoValido &&
+      resultado.valorAdotado !== null &&
+      resultado.diferencaArredondamentoPercentual !==
+        null
+    ) {
+      const sinal =
+        resultado
+          .diferencaArredondamentoPercentual >
+        0
+          ? "+"
+          : "";
+
+      partes.push(
+        `Por decisão do avaliador, foi adotado o valor arredondado de ${formatarMoeda(
+          resultado.valorAdotado,
+        )}, correspondente a uma diferença de ${sinal}${resultado.diferencaArredondamentoPercentual.toLocaleString(
+          "pt-BR",
+          {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          },
+        )}% em relação ao valor matematicamente calculado, dentro do limite de ±${resultado.limiteArredondamentoPercentual.toLocaleString(
+          "pt-BR",
+          {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 2,
+          },
+        )}%.`,
+      );
+    } else {
+      partes.push(
+        "O valor pretendido para arredondamento não foi adotado por ultrapassar os critérios de validação do sistema; permaneceu como valor de mercado o resultado matematicamente calculado.",
+      );
+    }
+  }
 
   return partes.join(" ");
 }
@@ -101,15 +188,21 @@ function gerarConclusao(
 export function concluirAvaliacao({
   areaAvalianda,
   amostras,
+  valorPretendido = null,
 }: EntradaConclusaoAvaliacao): ResultadoConclusaoAvaliacao {
   const analise =
-    analisarPesquisaMercado(amostras);
+    analisarPesquisaMercado(
+      amostras,
+    );
 
   const determinacao =
     determinarValorImovel({
       areaAvalianda,
+
       valorUnitarioAdotado:
         analise.valorUnitarioAdotado,
+
+      valorPretendido,
     });
 
   return {
@@ -126,6 +219,31 @@ export function concluirAvaliacao({
 
     valorFinal:
       determinacao.valorAdotado,
+
+    valorPretendido:
+      determinacao.valorPretendido,
+
+    arredondamentoSolicitado:
+      determinacao.arredondamentoSolicitado,
+
+    arredondamentoValido:
+      determinacao.arredondamentoValido,
+
+    diferencaArredondamentoValor:
+      determinacao
+        .diferencaArredondamentoValor,
+
+    diferencaArredondamentoPercentual:
+      determinacao
+        .diferencaArredondamentoPercentual,
+
+    limiteArredondamentoPercentual:
+      determinacao
+        .limiteArredondamentoPercentual,
+
+    motivoArredondamentoInvalido:
+      determinacao
+        .motivoArredondamentoInvalido,
 
     limiteInferior:
       determinacao.limiteInferior,

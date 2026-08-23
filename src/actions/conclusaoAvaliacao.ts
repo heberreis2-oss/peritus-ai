@@ -36,6 +36,73 @@ function converterNumero(
     : null;
 }
 
+function converterValorFormulario(
+  valor: FormDataEntryValue | null,
+) {
+  if (
+    valor === null ||
+    typeof valor !== "string"
+  ) {
+    return null;
+  }
+
+  const texto = valor
+    .trim()
+    .replace(/\s/g, "");
+
+  if (!texto) {
+    return null;
+  }
+
+  /*
+   * Aceita formatos comuns:
+   * 377221.66
+   * 377221,66
+   * 377.221,66
+   * R$ 377.221,66
+   */
+  const somenteNumero = texto
+    .replace(/R\$/gi, "")
+    .replace(/[^\d,.-]/g, "");
+
+  let normalizado =
+    somenteNumero;
+
+  const possuiVirgula =
+    normalizado.includes(",");
+
+  const possuiPonto =
+    normalizado.includes(".");
+
+  if (
+    possuiVirgula &&
+    possuiPonto
+  ) {
+    /*
+     * No formato brasileiro,
+     * ponto é milhar e vírgula
+     * é separador decimal.
+     */
+    normalizado =
+      normalizado
+        .replace(/\./g, "")
+        .replace(",", ".");
+  } else if (possuiVirgula) {
+    normalizado =
+      normalizado.replace(
+        ",",
+        ".",
+      );
+  }
+
+  const numero =
+    Number(normalizado);
+
+  return Number.isFinite(numero)
+    ? numero
+    : null;
+}
+
 function normalizarMetodo(
   metodo: string | null | undefined,
 ) {
@@ -117,6 +184,7 @@ async function exigirUsuarioAutenticado() {
 
 export async function salvarResultadoAvaliacao(
   avaliacaoId: string,
+  formData?: FormData,
 ) {
   await exigirUsuarioAutenticado();
   if (!avaliacaoId) {
@@ -124,6 +192,13 @@ export async function salvarResultadoAvaliacao(
       "Avaliação não informada.",
     );
   }
+
+  const valorPretendido =
+    converterValorFormulario(
+      formData?.get(
+        "valorPretendido",
+      ) ?? null,
+    );
 
   const avaliacao =
     await prisma.avaliacao.findUnique({
@@ -394,7 +469,22 @@ export async function salvarResultadoAvaliacao(
               amostra.valorHomogeneizado,
           }),
         ),
+
+      valorPretendido,
     });
+
+  if (
+    resultado
+      .arredondamentoSolicitado &&
+    !resultado
+      .arredondamentoValido
+  ) {
+    throw new Error(
+      resultado
+        .motivoArredondamentoInvalido ??
+        "O valor pretendido não pode ser adotado como arredondamento.",
+    );
+  }
 
   if (
     !resultado.determinacao

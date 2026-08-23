@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { BaixarLaudoPdfButton } from "@/components/avaliacoes/BaixarLaudoPdfButton";
+import { ArredondamentoValorForm } from "@/components/avaliacoes/ArredondamentoValorForm";
 
 import { salvarResultadoAvaliacao } from "@/actions/conclusaoAvaliacao";
 import { obterPesquisaPrincipal } from "@/actions/pesquisaMercado";
@@ -325,23 +326,64 @@ export default async function ResultadoPage({
    * Evolutivo e Quantificação possuem
    * memórias próprias.
    */
-  const resultado =
+  const amostrasComparativas =
+    pesquisa
+      ? pesquisa.amostras.map(
+          (amostra) => ({
+            id: amostra.id,
+            valorHomogeneizado:
+              amostra.valorHomogeneizado,
+          }),
+        )
+      : [];
+
+  /*
+   * Primeiro calculamos o resultado matemático puro.
+   * Depois, se já existir um valor adotado persistido
+   * no banco e ele for diferente do resultado exato,
+   * reidratamos a escolha do avaliador como
+   * arredondamento consciente.
+   */
+  const resultadoExato =
     !metodoEvolutivo &&
     !metodoQuantificacaoCusto &&
     pesquisa &&
     avaliacao.imovel
       ? concluirAvaliacao({
-          areaAvalianda: area.valor,
-
-          amostras: pesquisa.amostras.map(
-            (amostra) => ({
-              id: amostra.id,
-              valorHomogeneizado:
-                amostra.valorHomogeneizado,
-            }),
-          ),
+          areaAvalianda:
+            area.valor,
+          amostras:
+            amostrasComparativas,
         })
       : null;
+
+  const valorAvaliadoPersistido =
+    converterNumero(
+      avaliacao.valorAvaliado,
+    );
+
+  const arredondamentoPersistido =
+    resultadoExato?.valorCalculado !=
+      null &&
+    valorAvaliadoPersistido !=
+      null &&
+    Math.abs(
+      valorAvaliadoPersistido -
+        resultadoExato.valorCalculado,
+    ) > 0.005;
+
+  const resultado =
+    resultadoExato &&
+    arredondamentoPersistido
+      ? concluirAvaliacao({
+          areaAvalianda:
+            area.valor,
+          amostras:
+            amostrasComparativas,
+          valorPretendido:
+            valorAvaliadoPersistido,
+        })
+      : resultadoExato;
 
   /*
    * =========================================================
@@ -1878,21 +1920,7 @@ export default async function ResultadoPage({
               </Link>
             )}
 
-            {calculoDisponivel ? (
-              <form
-                action={salvarResultadoAvaliacao.bind(
-                  null,
-                  id,
-                )}
-              >
-                <button
-                  type="submit"
-                  className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800"
-                >
-                  Concluir avaliação de mercado
-                </button>
-              </form>
-            ) : null}
+
           </div>
         </header>
 
@@ -1968,7 +1996,10 @@ export default async function ResultadoPage({
             )}
             descricao={
               calculoDisponivel
-                ? "Valor comercialmente arredondado"
+                ? resultado?.arredondamentoSolicitado &&
+                  resultado?.arredondamentoValido
+                  ? "Valor adotado pelo avaliador após arredondamento"
+                  : "Valor matematicamente calculado"
                 : "Aguardando dados válidos"
             }
           />
@@ -2367,12 +2398,39 @@ export default async function ResultadoPage({
               />
 
               <LinhaInformacao
-                titulo="Valor arredondado"
+                titulo="Valor de mercado adotado"
                 valor={formatarMoeda(
                   resultado
-                    ?.valorArredondado,
+                    ?.valorFinal,
                 )}
               />
+
+              {resultado
+                ?.arredondamentoSolicitado &&
+              resultado
+                .arredondamentoValido &&
+              resultado
+                .diferencaArredondamentoPercentual !=
+                null ? (
+                <LinhaInformacao
+                  titulo="Ajuste de arredondamento"
+                  valor={`${
+                    resultado
+                      .diferencaArredondamentoPercentual >
+                    0
+                      ? "+"
+                      : ""
+                  }${resultado.diferencaArredondamentoPercentual.toLocaleString(
+                    "pt-BR",
+                    {
+                      minimumFractionDigits:
+                        2,
+                      maximumFractionDigits:
+                        2,
+                    },
+                  )}%`}
+                />
+              ) : null}
 
               {resultado?.limiteInferior != null &&
               resultado?.limiteSuperior != null ? (
@@ -2393,6 +2451,23 @@ export default async function ResultadoPage({
                 </>
               ) : null}
             </dl>
+
+            {resultado?.valorCalculado != null ? (
+              <ArredondamentoValorForm
+                avaliacaoId={id}
+                valorCalculado={
+                  resultado.valorCalculado
+                }
+                valorAdotadoAtual={
+                  resultado.valorFinal
+                }
+                arredondamentoAtivoInicial={
+                  resultado.arredondamentoSolicitado &&
+                  resultado.arredondamentoValido
+                }
+                limitePercentual={1}
+              />
+            ) : null}
 
             {resultado
               ?.determinacao
