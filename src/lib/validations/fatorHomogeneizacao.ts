@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+import {
+  CATALOGO_FATORES_HOMOGENEIZACAO,
+  obterFatorHomogeneizacaoPorCodigo,
+} from "@/lib/avaliacoes/homogeneizacao/catalogo";
+
 function textoObrigatorio(
   nomeCampo: string,
 ) {
@@ -104,6 +109,13 @@ function numeroInteiroOpcional(
   );
 }
 
+const codigosPermitidos =
+  new Set<string>(
+    CATALOGO_FATORES_HOMOGENEIZACAO.map(
+      (fator) => fator.codigo,
+    ),
+  );
+
 const codigoSchema = textoObrigatorio(
   "O código",
 )
@@ -128,49 +140,110 @@ const codigoSchema = textoObrigatorio(
     (valor) =>
       valor.length > 0,
     "Informe um código válido.",
+  )
+  .refine(
+    (valor) =>
+      codigosPermitidos.has(
+        valor,
+      ),
+    "O fator informado não existe no catálogo oficial do PERITUS.",
   );
 
 export const fatorHomogeneizacaoSchema =
-  z.object({
-    avaliacaoId: textoObrigatorio(
-      "A avaliação",
-    ),
-
-    pesquisaId: textoObrigatorio(
-      "A pesquisa de mercado",
-    ),
-
-    amostraId: textoObrigatorio(
-      "A amostra de mercado",
-    ),
-
-    codigo: codigoSchema,
-
-    nome: textoObrigatorio(
-      "O nome do fator",
-    ),
-
-    valor:
-      numeroBrasileiroObrigatorio(
-        "O valor do fator",
+  z
+    .object({
+      avaliacaoId: textoObrigatorio(
+        "A avaliação",
       ),
 
-    ordem:
-      numeroInteiroOpcional(
-        "A ordem",
-      ).default(0),
-
-    /*
-     * Todo fator adicional altera a
-     * homogeneização da amostra.
-     * Por isso, sua adoção deve ficar
-     * tecnicamente justificada.
-     */
-    observacoes:
-      textoObrigatorio(
-        "A justificativa técnica",
+      pesquisaId: textoObrigatorio(
+        "A pesquisa de mercado",
       ),
-  });
+
+      amostraId: textoObrigatorio(
+        "A amostra de mercado",
+      ),
+
+      codigo: codigoSchema,
+
+      nome: textoObrigatorio(
+        "O nome do fator",
+      ),
+
+      valor:
+        numeroBrasileiroObrigatorio(
+          "O valor do fator",
+        ),
+
+      ordem:
+        numeroInteiroOpcional(
+          "A ordem",
+        ).default(0),
+
+      /*
+       * Todo fator adicional altera a
+       * homogeneização da amostra.
+       * Por isso, sua adoção deve ficar
+       * tecnicamente justificada.
+       */
+      observacoes:
+        textoObrigatorio(
+          "A justificativa técnica",
+        ),
+    })
+    .superRefine(
+      (dados, contexto) => {
+        /*
+         * O código não pode ser criado
+         * livremente pelo navegador ou
+         * por uma requisição manual.
+         *
+         * Além disso, o nome recebido
+         * deve corresponder exatamente
+         * ao fator oficial do catálogo.
+         *
+         * Isso impede combinações como:
+         * codigo = VAGAS
+         * nome = Piscina
+         */
+        const fatorCatalogo =
+          obterFatorHomogeneizacaoPorCodigo(
+            dados.codigo,
+          );
+
+        if (!fatorCatalogo) {
+          /*
+           * Normalmente esta condição já
+           * será capturada pelo refine do
+           * codigoSchema. Mantemos esta
+           * proteção também no objeto
+           * completo por segurança.
+           */
+          contexto.addIssue({
+            code:
+              z.ZodIssueCode.custom,
+            path: ["codigo"],
+            message:
+              "O fator informado não existe no catálogo oficial do PERITUS.",
+          });
+
+          return;
+        }
+
+        if (
+          dados.nome.trim() !==
+          fatorCatalogo.nome
+        ) {
+          contexto.addIssue({
+            code:
+              z.ZodIssueCode.custom,
+            path: ["nome"],
+            message:
+              "O nome do fator não corresponde ao catálogo oficial do PERITUS.",
+          });
+        }
+      },
+    );
 
 export type FatorHomogeneizacaoInput =
   z.infer<
