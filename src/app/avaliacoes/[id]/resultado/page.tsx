@@ -349,6 +349,10 @@ export default async function ResultadoPage({
                 amostra.valorHomogeneizado,
             }),
           ),
+
+          valorPretendido: converterNumero(
+            avaliacao.valorAvaliado,
+          ),
         })
       : null;
 
