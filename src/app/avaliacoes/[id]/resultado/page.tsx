@@ -2,12 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { BaixarLaudoPdfButton } from "@/components/avaliacoes/BaixarLaudoPdfButton";
-import { ArredondamentoValorForm } from "@/components/avaliacoes/ArredondamentoValorForm";
 
 import { salvarResultadoAvaliacao } from "@/actions/conclusaoAvaliacao";
 import { obterPesquisaPrincipal } from "@/actions/pesquisaMercado";
 import { prisma } from "@/lib/prisma";
 import { concluirAvaliacao } from "@/lib/calculos/conclusaoAvaliacao";
+import { classificarFundamentacaoFatores } from "@/lib/avaliacoes/classificacao/fundamentacaoFatores";
+import { classificarPrecisao } from "@/lib/avaliacoes/classificacao/precisao";
 
 type ResultadoPageProps = {
   params: Promise<{
@@ -235,6 +236,13 @@ export default async function ResultadoPage({
               areaTerreno: true,
               areaConstruida: true,
               areaPrivativa: true,
+              quartos: true,
+              suites: true,
+              banheiros: true,
+              vagas: true,
+              anoConstrucao: true,
+              padraoConstrutivo: true,
+              conservacao: true,
             },
           },
 
@@ -326,64 +334,23 @@ export default async function ResultadoPage({
    * Evolutivo e Quantificação possuem
    * memórias próprias.
    */
-  const amostrasComparativas =
-    pesquisa
-      ? pesquisa.amostras.map(
-          (amostra) => ({
-            id: amostra.id,
-            valorHomogeneizado:
-              amostra.valorHomogeneizado,
-          }),
-        )
-      : [];
-
-  /*
-   * Primeiro calculamos o resultado matemático puro.
-   * Depois, se já existir um valor adotado persistido
-   * no banco e ele for diferente do resultado exato,
-   * reidratamos a escolha do avaliador como
-   * arredondamento consciente.
-   */
-  const resultadoExato =
+  const resultado =
     !metodoEvolutivo &&
     !metodoQuantificacaoCusto &&
     pesquisa &&
     avaliacao.imovel
       ? concluirAvaliacao({
-          areaAvalianda:
-            area.valor,
-          amostras:
-            amostrasComparativas,
+          areaAvalianda: area.valor,
+
+          amostras: pesquisa.amostras.map(
+            (amostra) => ({
+              id: amostra.id,
+              valorHomogeneizado:
+                amostra.valorHomogeneizado,
+            }),
+          ),
         })
       : null;
-
-  const valorAvaliadoPersistido =
-    converterNumero(
-      avaliacao.valorAvaliado,
-    );
-
-  const arredondamentoPersistido =
-    resultadoExato?.valorCalculado !=
-      null &&
-    valorAvaliadoPersistido !=
-      null &&
-    Math.abs(
-      valorAvaliadoPersistido -
-        resultadoExato.valorCalculado,
-    ) > 0.005;
-
-  const resultado =
-    resultadoExato &&
-    arredondamentoPersistido
-      ? concluirAvaliacao({
-          areaAvalianda:
-            area.valor,
-          amostras:
-            amostrasComparativas,
-          valorPretendido:
-            valorAvaliadoPersistido,
-        })
-      : resultadoExato;
 
   /*
    * =========================================================
@@ -1843,6 +1810,184 @@ export default async function ResultadoPage({
 
   /*
    * =========================================================
+   * CLASSIFICAÇÃO TÉCNICA — TRATAMENTO POR FATORES
+   * =========================================================
+   *
+   * A classificação usa somente as amostras efetivamente
+   * aceitas após o saneamento estatístico. Requisitos que o
+   * sistema ainda não consegue comprovar são mantidos como
+   * não comprovados, sem presunção automática.
+   */
+
+  const idsAmostrasAceitas = new Set(
+    resultado?.analise.amostrasAceitas.map(
+      (amostra) => amostra.id,
+    ) ?? [],
+  );
+
+  const amostrasAceitasCompletas =
+    pesquisa?.amostras.filter((amostra) =>
+      idsAmostrasAceitas.has(amostra.id),
+    ) ?? [];
+
+  const codigosFatoresUtilizados = new Set(
+    amostrasAceitasCompletas.flatMap((amostra) =>
+      amostra.fatoresHomogeneizacao.map(
+        (fator) => fator.codigo,
+      ),
+    ),
+  );
+
+  function possuiCaracterizacaoFator(codigo: string) {
+    const imovel = avaliacao?.imovel;
+
+    if (!imovel) {
+      return false;
+    }
+
+    switch (codigo) {
+      case "LOCALIZACAO":
+        return Boolean(
+          imovel.logradouro?.trim() &&
+            imovel.bairro?.trim() &&
+            imovel.cidade?.trim() &&
+            imovel.estado?.trim(),
+        );
+
+      case "AREA":
+        return area.valor > 0;
+
+      case "QUARTOS":
+        return imovel.quartos !== null;
+
+      case "SUITES":
+        return imovel.suites !== null;
+
+      case "BANHEIROS":
+        return imovel.banheiros !== null;
+
+      case "VAGAS":
+        return imovel.vagas !== null;
+
+      case "PADRAO_CONSTRUTIVO":
+        return Boolean(
+          imovel.padraoConstrutivo?.trim(),
+        );
+
+      case "CONSERVACAO":
+        return Boolean(
+          imovel.conservacao?.trim(),
+        );
+
+      default:
+        return false;
+    }
+  }
+
+  const fatoresUtilizados = Array.from(
+    codigosFatoresUtilizados,
+  );
+
+  const caracterizacaoCompletaFatoresUtilizados =
+    fatoresUtilizados.length > 0 &&
+    fatoresUtilizados.every(
+      possuiCaracterizacaoFator,
+    );
+
+  const fatoresSemComprovacaoNoAvaliando =
+    fatoresUtilizados.filter(
+      (codigo) =>
+        !possuiCaracterizacaoFator(codigo),
+    );
+
+  const amostrasParaClassificacao =
+    amostrasAceitasCompletas.map((amostra) => ({
+      id: amostra.id,
+      fonte: amostra.fonte,
+      dataColeta: amostra.dataColeta,
+      endereco: amostra.endereco,
+      bairro: amostra.bairro,
+      cidade: amostra.cidade,
+      estado: amostra.estado,
+      tipoImovel: amostra.tipoImovel,
+      quartos: amostra.quartos,
+      suites: amostra.suites,
+      banheiros: amostra.banheiros,
+      vagas: amostra.vagas,
+      area: converterNumero(amostra.area),
+      valorOferta: converterNumero(
+        amostra.valorOferta,
+      ),
+      valorMetroQuadrado: converterNumero(
+        amostra.valorMetroQuadrado,
+      ),
+      fatorOferta: converterNumero(
+        amostra.fatorOferta,
+      ),
+      valorHomogeneizado: converterNumero(
+        amostra.valorHomogeneizado,
+      ),
+      link: amostra.link,
+      telefoneContato: amostra.telefoneContato,
+      observacoes: amostra.observacoes,
+      fatoresHomogeneizacao:
+        amostra.fatoresHomogeneizacao.map(
+          (fator) => ({
+            codigo: fator.codigo,
+            valor: converterNumero(fator.valor),
+            observacoes: fator.observacoes,
+          }),
+        ),
+    }));
+
+  const enderecosFontesCompletos =
+    amostrasAceitasCompletas.length > 0 &&
+    amostrasAceitasCompletas.every(
+      (amostra) =>
+        Boolean(
+          amostra.fonte?.trim() &&
+            amostra.endereco?.trim() &&
+            amostra.bairro?.trim() &&
+            amostra.cidade?.trim() &&
+            amostra.estado?.trim(),
+        ),
+    );
+
+  const valorAdotadoCoincideEstimativaCentral =
+    resultado?.valorFinal !== null &&
+    resultado?.valorFinal !== undefined &&
+    resultado?.valorCalculado !== null &&
+    resultado?.valorCalculado !== undefined
+      ? Math.abs(
+          resultado.valorFinal -
+            resultado.valorCalculado,
+        ) < 0.005
+      : false;
+
+  const fundamentacao =
+    resultado && amostrasParaClassificacao.length > 0
+      ? classificarFundamentacaoFatores({
+          amostras: amostrasParaClassificacao,
+          caracterizacaoCompletaTodosFatores: false,
+          caracterizacaoCompletaFatoresUtilizados,
+          possuiFotosTodasAmostras: false,
+          laudoCompleto: false,
+          enderecosFontesCompletos,
+          valorAdotadoCoincideEstimativaCentral,
+        })
+      : null;
+
+  const precisao = resultado
+    ? classificarPrecisao({
+        valores:
+          resultado.analise.amostrasAceitas.map(
+            (amostra) => amostra.valor,
+          ),
+      })
+    : null;
+
+  /*
+   * =========================================================
    * RESULTADO — MÉTODOS BASEADOS DIRETAMENTE NA PESQUISA
    * =========================================================
    */
@@ -1920,7 +2065,21 @@ export default async function ResultadoPage({
               </Link>
             )}
 
-
+            {calculoDisponivel ? (
+              <form
+                action={salvarResultadoAvaliacao.bind(
+                  null,
+                  id,
+                )}
+              >
+                <button
+                  type="submit"
+                  className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800"
+                >
+                  Concluir avaliação de mercado
+                </button>
+              </form>
+            ) : null}
           </div>
         </header>
 
@@ -1996,10 +2155,7 @@ export default async function ResultadoPage({
             )}
             descricao={
               calculoDisponivel
-                ? resultado?.arredondamentoSolicitado &&
-                  resultado?.arredondamentoValido
-                  ? "Valor adotado pelo avaliador após arredondamento"
-                  : "Valor matematicamente calculado"
+                ? "Valor comercialmente arredondado"
                 : "Aguardando dados válidos"
             }
           />
@@ -2012,6 +2168,134 @@ export default async function ResultadoPage({
             )}
             descricao="Dispersão das amostras aceitas"
           />
+        </section>
+
+        <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2 className="text-lg font-bold text-zinc-900">
+                Classificação técnica
+              </h2>
+
+              <p className="mt-1 text-sm text-zinc-500">
+                Enquadramento automático com base nos requisitos que o PERITUS consegue comprovar pelos dados estruturados da avaliação.
+              </p>
+            </div>
+
+            <span className="w-fit rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+              Classificação provisória
+            </span>
+          </div>
+
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-4">
+              <p className="text-sm font-medium text-zinc-500">
+                Grau de Fundamentação
+              </p>
+              <p className="mt-2 text-2xl font-bold text-zinc-900">
+                {fundamentacao?.grau ??
+                  "Não classificado"}
+              </p>
+              <p className="mt-1 text-sm text-zinc-600">
+                {fundamentacao
+                  ? `${fundamentacao.pontuacaoTotal} pontos`
+                  : "Aguardando dados suficientes"}
+              </p>
+            </div>
+
+            <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-4">
+              <p className="text-sm font-medium text-zinc-500">
+                Grau de Precisão
+              </p>
+              <p className="mt-2 text-2xl font-bold text-zinc-900">
+                {precisao?.grau ??
+                  "Não classificado"}
+              </p>
+              <p className="mt-1 text-sm text-zinc-600">
+                {precisao?.amplitudePercentual !==
+                null &&
+                precisao?.amplitudePercentual !==
+                  undefined
+                  ? `Amplitude do intervalo de confiança: ${formatarPercentual(precisao.amplitudePercentual)}`
+                  : precisao?.justificativa ??
+                    "Aguardando dados suficientes"}
+              </p>
+            </div>
+          </div>
+
+          {fundamentacao ? (
+            <div className="mt-5 overflow-x-auto">
+              <table className="min-w-full divide-y divide-zinc-200">
+                <thead>
+                  <tr>
+                    <th className="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                      Critério
+                    </th>
+                    <th className="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                      Enquadramento
+                    </th>
+                    <th className="px-3 py-3 text-right text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                      Pontos
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-100">
+                  {fundamentacao.criterios.map(
+                    (criterio) => (
+                      <tr key={criterio.codigo}>
+                        <td className="px-3 py-3 text-sm text-zinc-800">
+                          <p className="font-medium">
+                            {criterio.nome}
+                          </p>
+                          <p className="mt-1 text-xs leading-5 text-zinc-500">
+                            {criterio.justificativa}
+                          </p>
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3 text-sm font-semibold text-zinc-800">
+                          {criterio.grau ??
+                            "Não atendido"}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3 text-right text-sm font-semibold text-zinc-800">
+                          {criterio.pontos}
+                        </td>
+                      </tr>
+                    ),
+                  )}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+
+          {fatoresSemComprovacaoNoAvaliando.length >
+          0 ? (
+            <div className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-4">
+              <p className="text-sm font-semibold text-amber-900">
+                Características ainda não comprovadas automaticamente no imóvel avaliando
+              </p>
+              <p className="mt-1 text-sm leading-6 text-amber-800">
+                {fatoresSemComprovacaoNoAvaliando.join(
+                  ", ",
+                )}
+              </p>
+            </div>
+          ) : null}
+
+          {fundamentacao?.observacoes.length ? (
+            <div className="mt-5 rounded-lg border border-zinc-200 bg-zinc-50 p-4">
+              <p className="text-sm font-semibold text-zinc-800">
+                Observações do enquadramento
+              </p>
+              <ul className="mt-2 space-y-1 text-sm leading-6 text-zinc-600">
+                {fundamentacao.observacoes.map(
+                  (observacao) => (
+                    <li key={observacao}>
+                      • {observacao}
+                    </li>
+                  ),
+                )}
+              </ul>
+            </div>
+          ) : null}
         </section>
 
         <div className="mt-6 grid gap-6 lg:grid-cols-2">
@@ -2398,76 +2682,29 @@ export default async function ResultadoPage({
               />
 
               <LinhaInformacao
-                titulo="Valor de mercado adotado"
+                titulo="Valor arredondado"
                 valor={formatarMoeda(
                   resultado
-                    ?.valorFinal,
+                    ?.valorArredondado,
                 )}
               />
 
-              {resultado
-                ?.arredondamentoSolicitado &&
-              resultado
-                .arredondamentoValido &&
-              resultado
-                .diferencaArredondamentoPercentual !=
-                null ? (
-                <LinhaInformacao
-                  titulo="Ajuste de arredondamento"
-                  valor={`${
-                    resultado
-                      .diferencaArredondamentoPercentual >
-                    0
-                      ? "+"
-                      : ""
-                  }${resultado.diferencaArredondamentoPercentual.toLocaleString(
-                    "pt-BR",
-                    {
-                      minimumFractionDigits:
-                        2,
-                      maximumFractionDigits:
-                        2,
-                    },
-                  )}%`}
-                />
-              ) : null}
-
-              {resultado?.limiteInferior != null &&
-              resultado?.limiteSuperior != null ? (
-                <>
-                  <LinhaInformacao
-                    titulo="Limite inferior"
-                    valor={formatarMoeda(
-                      resultado.limiteInferior,
-                    )}
-                  />
-
-                  <LinhaInformacao
-                    titulo="Limite superior"
-                    valor={formatarMoeda(
-                      resultado.limiteSuperior,
-                    )}
-                  />
-                </>
-              ) : null}
-            </dl>
-
-            {resultado?.valorCalculado != null ? (
-              <ArredondamentoValorForm
-                avaliacaoId={id}
-                valorCalculado={
-                  resultado.valorCalculado
-                }
-                valorAdotadoAtual={
-                  resultado.valorFinal
-                }
-                arredondamentoAtivoInicial={
-                  resultado.arredondamentoSolicitado &&
-                  resultado.arredondamentoValido
-                }
-                limitePercentual={1}
+              <LinhaInformacao
+                titulo="Limite inferior"
+                valor={formatarMoeda(
+                  resultado
+                    ?.limiteInferior,
+                )}
               />
-            ) : null}
+
+              <LinhaInformacao
+                titulo="Limite superior"
+                valor={formatarMoeda(
+                  resultado
+                    ?.limiteSuperior,
+                )}
+              />
+            </dl>
 
             {resultado
               ?.determinacao

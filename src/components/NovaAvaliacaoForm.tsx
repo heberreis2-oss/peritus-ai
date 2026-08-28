@@ -1342,75 +1342,133 @@ export default function NovaAvaliacaoForm({
               ) : null}
             </div>
 
-            <div>
-              <FormField
-                label="Grau de fundamentação"
-                htmlFor="grauFundamentacao"
-              >
-                <SelectInput
-                  id="grauFundamentacao"
+            {modo === "novo" ? (
+              <>
+                <input
+                  type="hidden"
                   name="grauFundamentacao"
-                  value={
-                    formData
-                      .grauFundamentacao
-                  }
-                  onChange={(
-                    valor,
-                  ) =>
-                    atualizarCampo(
-                      "grauFundamentacao",
-                      valor,
-                    )
-                  }
-                  options={
-                    grausFundamentacao
-                  }
-                  placeholder="Selecione o grau"
+                  value=""
                 />
-              </FormField>
 
-              <MensagemErro
-                mensagens={
-                  estado.erros
-                    ?.grauFundamentacao
-                }
-              />
-            </div>
-
-            <div>
-              <FormField
-                label="Grau de precisão"
-                htmlFor="grauPrecisao"
-              >
-                <SelectInput
-                  id="grauPrecisao"
+                <input
+                  type="hidden"
                   name="grauPrecisao"
-                  value={
-                    formData
-                      .grauPrecisao
-                  }
-                  onChange={(
-                    valor,
-                  ) =>
-                    atualizarCampo(
-                      "grauPrecisao",
-                      valor,
-                    )
-                  }
-                  options={
-                    grausPrecisao
-                  }
-                  placeholder="Selecione o grau"
+                  value=""
                 />
-              </FormField>
 
-              <MensagemErro
-                mensagens={
-                  estado.erros
-                    ?.grauPrecisao
-                }
-              />
-            </div>
+                <div>
+                  <FormField
+                    label="Grau de fundamentação"
+                    htmlFor="grauFundamentacaoInformativo"
+                  >
+                    <div
+                      id="grauFundamentacaoInformativo"
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3"
+                    >
+                      <p className="text-sm font-semibold text-slate-800">
+                        A determinar ao final do tratamento técnico
+                      </p>
+
+                      <p className="mt-1 text-xs leading-5 text-slate-500">
+                        O grau não é definido na abertura da avaliação. Ele deve ser apurado após a aplicação do método e a verificação dos requisitos técnicos pertinentes.
+                      </p>
+                    </div>
+                  </FormField>
+                </div>
+
+                <div>
+                  <FormField
+                    label="Grau de precisão"
+                    htmlFor="grauPrecisaoInformativo"
+                  >
+                    <div
+                      id="grauPrecisaoInformativo"
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3"
+                    >
+                      <p className="text-sm font-semibold text-slate-800">
+                        A determinar ao final do tratamento técnico
+                      </p>
+
+                      <p className="mt-1 text-xs leading-5 text-slate-500">
+                        O grau de precisão depende dos resultados obtidos e não é declarado antecipadamente na criação da avaliação.
+                      </p>
+                    </div>
+                  </FormField>
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <FormField
+                    label="Grau de fundamentação"
+                    htmlFor="grauFundamentacao"
+                  >
+                    <SelectInput
+                      id="grauFundamentacao"
+                      name="grauFundamentacao"
+                      value={
+                        formData
+                          .grauFundamentacao
+                      }
+                      onChange={(
+                        valor,
+                      ) =>
+                        atualizarCampo(
+                          "grauFundamentacao",
+                          valor,
+                        )
+                      }
+                      options={
+                        grausFundamentacao
+                      }
+                      placeholder="Selecione o grau"
+                    />
+                  </FormField>
+
+                  <MensagemErro
+                    mensagens={
+                      estado.erros
+                        ?.grauFundamentacao
+                    }
+                  />
+                </div>
+
+                <div>
+                  <FormField
+                    label="Grau de precisão"
+                    htmlFor="grauPrecisao"
+                  >
+                    <SelectInput
+                      id="grauPrecisao"
+                      name="grauPrecisao"
+                      value={
+                        formData
+                          .grauPrecisao
+                      }
+                      onChange={(
+                        valor,
+                      ) =>
+                        atualizarCampo(
+                          "grauPrecisao",
+                          valor,
+                        )
+                      }
+                      options={
+                        grausPrecisao
+                      }
+                      placeholder="Selecione o grau"
+                    />
+                  </FormField>
+
+                  <MensagemErro
+                    mensagens={
+                      estado.erros
+                        ?.grauPrecisao
+                    }
+                  />
+                </div>
+              </>
+            )}
 
             <div className="sm:col-span-2">
               <FormField
