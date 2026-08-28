@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { BaixarLaudoPdfButton } from "@/components/avaliacoes/BaixarLaudoPdfButton";
+import { ArredondamentoValorForm } from "@/components/avaliacoes/ArredondamentoValorForm";
 
 import { salvarResultadoAvaliacao } from "@/actions/conclusaoAvaliacao";
 import { obterPesquisaPrincipal } from "@/actions/pesquisaMercado";
@@ -1968,6 +1969,17 @@ export default async function ResultadoPage({
         ) < 0.005
       : false;
 
+  const arredondamentoAdotado =
+    resultado?.valorFinal !== null &&
+    resultado?.valorFinal !== undefined &&
+    resultado?.valorCalculado !== null &&
+    resultado?.valorCalculado !== undefined
+      ? Math.abs(
+          resultado.valorFinal -
+            resultado.valorCalculado,
+        ) >= 0.005
+      : false;
+
   const fundamentacao =
     resultado && amostrasParaClassificacao.length > 0
       ? classificarFundamentacaoFatores({
@@ -2159,7 +2171,7 @@ export default async function ResultadoPage({
             )}
             descricao={
               calculoDisponivel
-                ? resultado?.valorArredondado
+                ? arredondamentoAdotado
                   ? "Valor comercialmente arredondado"
                   : "Valor matematicamente calculado"
                 : "Aguardando dados válidos"
@@ -2711,6 +2723,20 @@ export default async function ResultadoPage({
                 )}
               />
             </dl>
+
+            {resultado?.valorCalculado ? (
+              <ArredondamentoValorForm
+                avaliacaoId={avaliacao.id}
+                valorCalculado={resultado.valorCalculado}
+                valorAdotadoAtual={resultado.valorFinal}
+                arredondamentoAtivoInicial={
+                  arredondamentoAdotado
+                }
+                limitePercentual={
+                  resultado.limiteArredondamentoPercentual
+                }
+              />
+            ) : null}
 
             {resultado
               ?.determinacao
