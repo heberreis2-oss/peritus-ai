@@ -1015,7 +1015,7 @@ export default function AmostraForm({
               htmlFor="fatorOferta"
               className="block text-sm font-medium text-slate-700"
             >
-              Fator de oferta
+              Fator de oferta (opcional)
             </label>
 
             <input
@@ -1032,7 +1032,6 @@ export default function AmostraForm({
                     .value,
                 )
               }
-              placeholder="Ex.: 0,9000"
               className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
             />
 
@@ -1044,11 +1043,11 @@ export default function AmostraForm({
             />
 
             <p className="mt-2 text-xs leading-5 text-slate-500">
-              Informe apenas quando
-              houver fundamento
-              técnico para o ajuste
-              entre preço ofertado e
-              preço de mercado.
+              Deixe em branco para utilizar
+              o preço anunciado sem ajuste.
+              Preencha somente quando houver
+              fundamento técnico para aplicar
+              um fator de oferta.
             </p>
           </div>
 
