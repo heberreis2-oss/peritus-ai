@@ -2155,7 +2155,9 @@ export default async function ResultadoPage({
             )}
             descricao={
               calculoDisponivel
-                ? "Valor comercialmente arredondado"
+                ? resultado?.valorArredondado
+                  ? "Valor comercialmente arredondado"
+                  : "Valor matematicamente calculado"
                 : "Aguardando dados válidos"
             }
           />
