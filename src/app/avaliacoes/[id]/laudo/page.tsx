@@ -934,6 +934,10 @@ vagas: true,
                   amostra.valorHomogeneizado,
               }),
             ),
+
+          valorPretendido: converterNumero(
+            avaliacao.valorAvaliado,
+          ),
         })
       : null;
 
@@ -1186,7 +1190,9 @@ vagas: true,
                 valorUnitario,
               )} e a área avalianda de ${formatarArea(
                 area.valor,
-              )}, conclui-se que o valor de mercado do imóvel avaliando, na data de referência, corresponde a ${formatarMoeda(
+              )}, obteve-se o valor matematicamente calculado de ${formatarMoeda(
+                resultado.valorCalculado,
+              )}. Para fins de conclusão da avaliação, adota-se o valor de mercado de ${formatarMoeda(
                 valorFinal,
               )}.`
             : gerarConclusaoAlternativa({
