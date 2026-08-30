@@ -1,4 +1,5 @@
 import AppLayout from "@/components/AppLayout";
+import { pesquisarAmostrasIa } from "@/lib/ia/pesquisaAmostras/servico";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -36,6 +37,29 @@ function formatarDecimal(
   }).format(numero);
 
   return sufixo ? `${texto} ${sufixo}` : texto;
+}
+
+function converterParaNumero(
+  valor:
+    | {
+        toString(): string;
+      }
+    | number
+    | null
+    | undefined,
+) {
+  if (valor === null || valor === undefined) {
+    return null;
+  }
+
+  const numero =
+    typeof valor === "number"
+      ? valor
+      : Number(valor.toString());
+
+  return Number.isFinite(numero)
+    ? numero
+    : null;
 }
 
 export default async function PesquisaInteligentePage({
@@ -94,6 +118,32 @@ export default async function PesquisaInteligentePage({
   const pesquisaUrl =
     `/avaliacoes/${avaliacaoId}` +
     `/pesquisas/${pesquisaId}`;
+
+  const resultadoPesquisaIa =
+    await pesquisarAmostrasIa({
+      tipo: imovel?.tipo ?? null,
+
+      bairro: imovel?.bairro ?? null,
+      cidade: imovel?.cidade ?? null,
+      estado: imovel?.estado ?? null,
+
+      areaTerreno: converterParaNumero(
+        imovel?.areaTerreno,
+      ),
+
+      areaConstruida: converterParaNumero(
+        imovel?.areaConstruida,
+      ),
+
+      areaPrivativa: converterParaNumero(
+        imovel?.areaPrivativa,
+      ),
+
+      quartos: imovel?.quartos ?? null,
+      suites: imovel?.suites ?? null,
+      banheiros: imovel?.banheiros ?? null,
+      vagas: imovel?.vagas ?? null,
+    });
 
   return (
     <AppLayout
@@ -273,7 +323,13 @@ export default async function PesquisaInteligentePage({
           </div>
 
           <div className="mt-6">
-            <ResultadosAmostrasIa />
+            <ResultadosAmostrasIa
+              candidatos={resultadoPesquisaIa.candidatos}
+              mensagemPesquisa={resultadoPesquisaIa.mensagem}
+              tipoImovelReferencia={
+                imovel?.tipo ?? undefined
+              }
+            />
           </div>
         </section>
       </div>
