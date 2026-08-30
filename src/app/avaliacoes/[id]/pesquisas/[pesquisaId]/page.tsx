@@ -325,6 +325,11 @@ export default async function PesquisaMercadoPage({
     `/pesquisas/${pesquisaId}` +
     `/amostras/nova`;
 
+  const pesquisaInteligenteUrl =
+    `/avaliacoes/${avaliacaoId}` +
+    `/pesquisas/${pesquisaId}` +
+    `/amostras/ia`;
+
   const analiseComparativo =
     analisarPesquisaMercado(
       pesquisa.amostras,
@@ -923,12 +928,23 @@ export default async function PesquisaMercadoPage({
               </p>
             </div>
 
-            <Link
-              href={novaAmostraUrl}
-              className="inline-flex h-11 items-center justify-center rounded-lg bg-blue-700 px-5 text-sm font-semibold text-white transition hover:bg-blue-800"
-            >
-              {ehInvolutivo ? "Novo elemento" : "Nova amostra"}
-            </Link>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              {!ehInvolutivo && (
+                <Link
+                  href={pesquisaInteligenteUrl}
+                  className="inline-flex h-11 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 px-5 text-sm font-semibold text-blue-700 transition hover:border-blue-300 hover:bg-blue-100"
+                >
+                  Buscar com PERITUS AI
+                </Link>
+              )}
+
+              <Link
+                href={novaAmostraUrl}
+                className="inline-flex h-11 items-center justify-center rounded-lg bg-blue-700 px-5 text-sm font-semibold text-white transition hover:bg-blue-800"
+              >
+                {ehInvolutivo ? "Novo elemento" : "Nova amostra"}
+              </Link>
+            </div>
           </div>
 
           {pesquisa.amostras.length === 0 ? (

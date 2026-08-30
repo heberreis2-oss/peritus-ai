@@ -1328,3 +1328,254 @@ export async function obterAmostraMercado(
 
   return amostra;
 }
+export type AmostraIaParaImportacao = {
+  fonte?: string;
+  dataColeta?: string;
+  endereco?: string;
+  bairro?: string;
+  cidade?: string;
+  estado?: string;
+  tipoImovel?: string;
+
+  quartos?: number | null;
+  suites?: number | null;
+  banheiros?: number | null;
+  vagas?: number | null;
+
+  area?: number | null;
+  valorOferta?: number | null;
+
+  link?: string;
+  telefoneContato?: string;
+  observacoes?: string;
+};
+
+export type ImportarAmostrasIaResultado = {
+  sucesso: boolean;
+  mensagem: string;
+  quantidadeImportada?: number;
+  erros?: string[];
+  pesquisaUrl?: string;
+};
+
+export async function importarAmostrasIa(
+  avaliacaoId: string,
+  pesquisaId: string,
+  amostras: AmostraIaParaImportacao[],
+): Promise<ImportarAmostrasIaResultado> {
+  await exigirUsuarioAutenticado();
+
+  const idAvaliacao = avaliacaoId.trim();
+  const idPesquisa = pesquisaId.trim();
+
+  if (!idAvaliacao || !idPesquisa) {
+    return {
+      sucesso: false,
+      mensagem:
+        "A avaliação e a pesquisa são obrigatórias.",
+    };
+  }
+
+  if (!Array.isArray(amostras) || amostras.length === 0) {
+    return {
+      sucesso: false,
+      mensagem:
+        "Selecione pelo menos uma amostra para adicionar à pesquisa.",
+    };
+  }
+
+  if (amostras.length > 50) {
+    return {
+      sucesso: false,
+      mensagem:
+        "Não é possível importar mais de 50 amostras por vez.",
+    };
+  }
+
+  const pesquisa =
+    await prisma.pesquisaMercado.findFirst({
+      where: {
+        id: idPesquisa,
+        avaliacaoId: idAvaliacao,
+      },
+
+      select: {
+        id: true,
+
+        avaliacao: {
+          select: {
+            metodoAvaliacao: true,
+          },
+        },
+      },
+    });
+
+  if (!pesquisa) {
+    return {
+      sucesso: false,
+      mensagem:
+        "A pesquisa de mercado não foi encontrada.",
+    };
+  }
+
+  /*
+   * A Pesquisa Inteligente de Amostras
+   * pertence ao fluxo comparativo.
+   *
+   * A proteção também fica no servidor,
+   * mesmo que a interface já esconda o
+   * recurso no Método Involutivo.
+   */
+  if (
+    ehMetodoInvolutivo(
+      pesquisa.avaliacao?.metodoAvaliacao,
+    )
+  ) {
+    return {
+      sucesso: false,
+      mensagem:
+        "A Pesquisa Inteligente de Amostras não está disponível para o Método Involutivo.",
+    };
+  }
+
+  const amostrasValidadas: AmostraMercadoInput[] = [];
+  const erros: string[] = [];
+
+  for (
+    let indice = 0;
+    indice < amostras.length;
+    indice += 1
+  ) {
+    const amostra = amostras[indice];
+
+    const valores = {
+      avaliacaoId: idAvaliacao,
+      pesquisaId: idPesquisa,
+
+      fonte: amostra.fonte ?? "",
+      dataColeta: amostra.dataColeta ?? "",
+      endereco: amostra.endereco ?? "",
+      bairro: amostra.bairro ?? "",
+      cidade: amostra.cidade ?? "",
+      estado: amostra.estado ?? "",
+      tipoImovel: amostra.tipoImovel ?? "",
+
+      quartos: amostra.quartos ?? "",
+      suites: amostra.suites ?? "",
+      banheiros: amostra.banheiros ?? "",
+      vagas: amostra.vagas ?? "",
+
+      area: amostra.area ?? "",
+      valorOferta: amostra.valorOferta ?? "",
+
+      /*
+       * Estes valores não entram como
+       * decisão técnica produzida pela IA.
+       *
+       * O próprio PERITUS calcula o valor
+       * unitário e o homogeneizado pelas
+       * regras já existentes.
+       *
+       * O fator de oferta permanece neutro
+       * quando não informado pelo avaliador.
+       */
+      valorMetroQuadrado: "",
+      fatorOferta: "",
+      valorHomogeneizado: "",
+
+      link: amostra.link ?? "",
+      telefoneContato:
+        amostra.telefoneContato ?? "",
+      observacoes:
+        amostra.observacoes ?? "",
+    };
+
+    const validacao =
+      amostraMercadoSchema.safeParse(
+        valores,
+      );
+
+    if (!validacao.success) {
+      const mensagens =
+        validacao.error.issues.map(
+          (erro) => erro.message,
+        );
+
+      erros.push(
+        `Amostra ${indice + 1}: ${mensagens.join(" ")}`,
+      );
+
+      continue;
+    }
+
+    amostrasValidadas.push(
+      validacao.data,
+    );
+  }
+
+  /*
+   * Importação atômica:
+   * se qualquer candidata for inválida,
+   * nenhuma delas é gravada.
+   */
+  if (
+    erros.length > 0 ||
+    amostrasValidadas.length !== amostras.length
+  ) {
+    return {
+      sucesso: false,
+      mensagem:
+        "Uma ou mais amostras possuem dados inválidos. Nenhuma amostra foi adicionada.",
+      erros,
+    };
+  }
+
+  try {
+    await prisma.$transaction(
+      amostrasValidadas.map(
+        (dados) =>
+          prisma.amostraMercado.create({
+            data: {
+              pesquisaId: pesquisa.id,
+              ...montarDadosAmostra(
+                dados,
+              ),
+            },
+          }),
+      ),
+    );
+  } catch (error) {
+    console.error(
+      "Erro ao importar amostras da PERITUS IA:",
+      error,
+    );
+
+    return {
+      sucesso: false,
+      mensagem:
+        "Não foi possível adicionar as amostras selecionadas à pesquisa.",
+    };
+  }
+
+  await invalidarConclusaoPesquisaMercado(
+    idPesquisa,
+    idAvaliacao,
+  );
+
+  const pesquisaUrl =
+    revalidarPaginasAmostra(
+      idAvaliacao,
+      idPesquisa,
+    );
+
+  return {
+    sucesso: true,
+    mensagem:
+      amostrasValidadas.length === 1
+        ? "1 amostra foi adicionada à pesquisa."
+        : `${amostrasValidadas.length} amostras foram adicionadas à pesquisa.`,
+    quantidadeImportada:
+      amostrasValidadas.length,
+    pesquisaUrl,
+  };
+}
