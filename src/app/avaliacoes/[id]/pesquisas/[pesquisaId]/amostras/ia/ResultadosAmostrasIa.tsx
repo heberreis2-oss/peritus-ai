@@ -127,12 +127,12 @@ function transformarParaImportacao(
     fonte: amostra.fonte,
 
     dataColeta: converterDataParaIso(
-      amostra.dataColeta,
+      amostra.dataColeta ?? undefined,
     ),
 
-    bairro: amostra.bairro,
-    cidade: amostra.cidade,
-    estado: amostra.estado,
+    bairro: amostra.bairro ?? undefined,
+    cidade: amostra.cidade ?? undefined,
+    estado: amostra.estado ?? undefined,
 
     tipoImovel: amostra.tipoImovel ?? undefined,
 

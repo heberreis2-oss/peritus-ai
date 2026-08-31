@@ -4,30 +4,69 @@ export type CompatibilidadeAmostraIa =
   | "Baixa";
 
 export type AmostraCandidataIa = {
+  /*
+   * Identificador temporário do candidato.
+   *
+   * Este ID existe apenas durante a pesquisa da IA.
+   * A amostra só receberá um ID definitivo do banco
+   * depois que o avaliador decidir importá-la.
+   */
   id: string;
+
+  /*
+   * Grau de compatibilidade estimado entre o imóvel
+   * encontrado e o imóvel avaliando.
+   *
+   * A compatibilidade serve apenas como apoio ao
+   * avaliador e não representa aprovação automática.
+   */
   compatibilidade: CompatibilidadeAmostraIa;
+
+  /*
+   * Título ou identificação resumida do anúncio.
+   */
   titulo: string;
 
   /*
    * Tipo do imóvel efetivamente encontrado na fonte.
    *
-   * Não deve ser deduzido automaticamente a partir
-   * do imóvel avaliando.
+   * Nunca deve ser copiado automaticamente do imóvel
+   * avaliando.
    *
-   * Na integração real, a PERITUS IA deverá preencher
-   * este campo somente quando houver evidência
-   * suficiente na fonte pesquisada.
+   * Caso a fonte não permita identificar a tipologia
+   * com segurança, o valor deverá permanecer null.
    */
   tipoImovel?: string | null;
 
-  bairro?: string;
-  cidade?: string;
-  estado?: string;
+  /*
+   * Localização efetivamente encontrada na fonte.
+   *
+   * Nenhuma parte da localização deve ser completada
+   * por suposição da IA.
+   */
+  endereco?: string | null;
+  condominio?: string | null;
+  bairro?: string | null;
+  cidade?: string | null;
+  estado?: string | null;
 
+  /*
+   * Áreas devem permanecer separadas.
+   *
+   * A IA não deve converter uma área em outra nem
+   * presumir que área privativa, construída ou de
+   * terreno representam o mesmo conceito.
+   */
   areaTerreno?: number | null;
   areaConstruida?: number | null;
   areaPrivativa?: number | null;
 
+  /*
+   * Características físicas encontradas na fonte.
+   *
+   * Quando a informação não estiver disponível,
+   * o campo deverá permanecer null.
+   */
   quartos?: number | null;
   suites?: number | null;
   banheiros?: number | null;
@@ -35,17 +74,64 @@ export type AmostraCandidataIa = {
 
   possuiPiscina?: boolean | null;
 
+  /*
+   * Valor anunciado pela fonte.
+   *
+   * Este é o preço de oferta encontrado no anúncio,
+   * não o valor de mercado calculado pelo PERITUS.
+   *
+   * A IA não aplica fator de oferta automaticamente.
+   */
   valorOferta?: number | null;
 
+  /*
+   * Informações da fonte.
+   *
+   * fonte:
+   * nome do portal, imobiliária ou site.
+   *
+   * origem:
+   * descrição do tipo de origem, quando disponível.
+   *
+   * url:
+   * endereço da página original utilizada como
+   * evidência da amostra.
+   *
+   * A URL é obrigatória para que o avaliador possa
+   * conferir a informação encontrada.
+   */
   fonte: string;
-  origem?: string;
+  origem?: string | null;
   url: string;
-  dataColeta?: string;
 
-  observacoesFonte?: string;
+  /*
+   * Datas relacionadas à coleta.
+   *
+   * dataPublicacao:
+   * data do anúncio, apenas quando informada pela fonte.
+   *
+   * dataColeta:
+   * data em que a PERITUS IA encontrou/coletou
+   * a informação.
+   */
+  dataPublicacao?: string | null;
+  dataColeta?: string | null;
+
+  /*
+   * Texto factual encontrado na fonte que possa ajudar
+   * o avaliador a compreender o imóvel.
+   *
+   * Este campo NÃO representa justificativa técnica,
+   * fator de homogeneização ou decisão do avaliador.
+   */
+  observacoesFonte?: string | null;
 };
 
 export type ImovelReferenciaPesquisaIa = {
+  /*
+   * Dados do imóvel avaliando utilizados apenas como
+   * referência para localizar possíveis comparáveis.
+   */
   tipo?: string | null;
 
   bairro?: string | null;
@@ -63,7 +149,25 @@ export type ImovelReferenciaPesquisaIa = {
 };
 
 export type ResultadoPesquisaAmostrasIa = {
+  /*
+   * Indica se o provedor conseguiu executar a pesquisa.
+   *
+   * sucesso=true não significa que candidatos
+   * obrigatoriamente foram encontrados.
+   */
   sucesso: boolean;
+
+  /*
+   * Mensagem informativa para a interface.
+   */
   mensagem?: string;
+
+  /*
+   * Candidatos encontrados.
+   *
+   * Permanecem temporários até que o avaliador
+   * escolha quais serão incorporados à pesquisa
+   * de mercado do PERITUS.
+   */
   candidatos: AmostraCandidataIa[];
 };
