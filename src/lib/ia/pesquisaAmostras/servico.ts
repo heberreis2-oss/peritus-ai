@@ -1,5 +1,6 @@
 import { AMOSTRAS_SIMULADAS } from "./mock";
 import { pesquisarAmostrasComOpenAi } from "./openai";
+import { validarResultadoPesquisaAmostrasIa } from "./validacao";
 
 import type {
   ImovelReferenciaPesquisaIa,
@@ -23,6 +24,31 @@ function obterProvedorPesquisaIa(): ProvedorPesquisaAmostrasIa {
   return "mock";
 }
 
+function validarRespostaDoProvedor(
+  dados: unknown,
+): ResultadoPesquisaAmostrasIa {
+  const resultado =
+    validarResultadoPesquisaAmostrasIa(
+      dados,
+    );
+
+  if (!resultado.success) {
+    console.error(
+      "Resposta inválida do provedor da PERITUS IA:",
+      resultado.error.flatten(),
+    );
+
+    return {
+      sucesso: false,
+      mensagem:
+        "A PERITUS IA recebeu uma resposta inválida do provedor e bloqueou os dados por segurança.",
+      candidatos: [],
+    };
+  }
+
+  return resultado.data;
+}
+
 async function pesquisarComMock(
   imovel: ImovelReferenciaPesquisaIa,
 ): Promise<ResultadoPesquisaAmostrasIa> {
@@ -36,12 +62,12 @@ async function pesquisarComMock(
 
   void imovel;
 
-  return {
+  return validarRespostaDoProvedor({
     sucesso: true,
     mensagem:
       "Resultados simulados utilizados para desenvolvimento da PERITUS IA.",
     candidatos: AMOSTRAS_SIMULADAS,
-  };
+  });
 }
 
 export async function pesquisarAmostrasIa(
@@ -51,8 +77,13 @@ export async function pesquisarAmostrasIa(
     obterProvedorPesquisaIa();
 
   if (provedor === "openai") {
-    return pesquisarAmostrasComOpenAi(
-      imovel,
+    const resultadoOpenAi =
+      await pesquisarAmostrasComOpenAi(
+        imovel,
+      );
+
+    return validarRespostaDoProvedor(
+      resultadoOpenAi,
     );
   }
 
