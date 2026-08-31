@@ -323,13 +323,10 @@ export default async function PesquisaInteligentePage({
           </div>
 
           <div className="mt-6">
-            <ResultadosAmostrasIa
-              candidatos={resultadoPesquisaIa.candidatos}
-              mensagemPesquisa={resultadoPesquisaIa.mensagem}
-              tipoImovelReferencia={
-                imovel?.tipo ?? undefined
-              }
-            />
+          <ResultadosAmostrasIa
+  candidatos={resultadoPesquisaIa.candidatos}
+  mensagemPesquisa={resultadoPesquisaIa.mensagem}
+/>
           </div>
         </section>
       </div>

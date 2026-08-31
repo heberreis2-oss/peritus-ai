@@ -8,6 +8,18 @@ export type AmostraCandidataIa = {
   compatibilidade: CompatibilidadeAmostraIa;
   titulo: string;
 
+  /*
+   * Tipo do imóvel efetivamente encontrado na fonte.
+   *
+   * Não deve ser deduzido automaticamente a partir
+   * do imóvel avaliando.
+   *
+   * Na integração real, a PERITUS IA deverá preencher
+   * este campo somente quando houver evidência
+   * suficiente na fonte pesquisada.
+   */
+  tipoImovel?: string | null;
+
   bairro?: string;
   cidade?: string;
   estado?: string;

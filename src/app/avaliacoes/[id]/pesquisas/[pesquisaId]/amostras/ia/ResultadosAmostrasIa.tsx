@@ -16,7 +16,6 @@ import type {
 type ResultadosAmostrasIaProps = {
   candidatos: AmostraCandidataIa[];
   mensagemPesquisa?: string;
-  tipoImovelReferencia?: string;
 };
 
 function formatarMoeda(
@@ -123,7 +122,6 @@ function formatarLocalizacao(
 
 function transformarParaImportacao(
   amostra: AmostraCandidataIa,
-  tipoImovelReferencia?: string,
 ): AmostraIaParaImportacao {
   return {
     fonte: amostra.fonte,
@@ -136,7 +134,7 @@ function transformarParaImportacao(
     cidade: amostra.cidade,
     estado: amostra.estado,
 
-    tipoImovel: tipoImovelReferencia,
+    tipoImovel: amostra.tipoImovel ?? undefined,
 
     quartos: amostra.quartos,
     suites: amostra.suites,
@@ -179,7 +177,6 @@ function transformarParaImportacao(
 export default function ResultadosAmostrasIa({
   candidatos,
   mensagemPesquisa,
-  tipoImovelReferencia,
 }: ResultadosAmostrasIaProps) {
   const router = useRouter();
 
@@ -258,10 +255,7 @@ export default function ResultadosAmostrasIa({
           ),
         )
         .map((amostra) =>
-          transformarParaImportacao(
-            amostra,
-            tipoImovelReferencia,
-          ),
+          transformarParaImportacao(amostra),
         );
 
     setMensagem(null);
