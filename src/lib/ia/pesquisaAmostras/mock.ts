@@ -1,8 +1,7 @@
-import type { AmostraCandidataIa } from "./tipos";
+import type { DadosAmostraEncontradaIa } from "./tipos";
 
-export const AMOSTRAS_SIMULADAS: AmostraCandidataIa[] = [
+export const AMOSTRAS_SIMULADAS: DadosAmostraEncontradaIa[] = [
   {
-    id: "simulada-1",
     compatibilidade: "Alta",
     titulo: "Casa em condomínio",
     tipoImovel: "CASA",
@@ -20,10 +19,8 @@ export const AMOSTRAS_SIMULADAS: AmostraCandidataIa[] = [
     fonte: "Imobiliária de exemplo",
     origem: "Site da imobiliária",
     url: "https://exemplo.com/amostra-1",
-    dataColeta: "28/08/2026",
   },
   {
-    id: "simulada-2",
     compatibilidade: "Alta",
     titulo: "Casa em condomínio",
     tipoImovel: "CASA",
@@ -41,10 +38,8 @@ export const AMOSTRAS_SIMULADAS: AmostraCandidataIa[] = [
     fonte: "Portal imobiliário de exemplo",
     origem: "Portal imobiliário",
     url: "https://exemplo.com/amostra-2",
-    dataColeta: "28/08/2026",
   },
   {
-    id: "simulada-3",
     compatibilidade: "Alta",
     titulo: "Casa em condomínio",
     tipoImovel: "CASA",
@@ -62,10 +57,8 @@ export const AMOSTRAS_SIMULADAS: AmostraCandidataIa[] = [
     fonte: "Imobiliária de exemplo",
     origem: "Site da imobiliária",
     url: "https://exemplo.com/amostra-3",
-    dataColeta: "28/08/2026",
   },
   {
-    id: "simulada-4",
     compatibilidade: "Média",
     titulo: "Casa em condomínio",
     tipoImovel: "CASA",
@@ -83,10 +76,8 @@ export const AMOSTRAS_SIMULADAS: AmostraCandidataIa[] = [
     fonte: "Portal imobiliário de exemplo",
     origem: "Portal imobiliário",
     url: "https://exemplo.com/amostra-4",
-    dataColeta: "28/08/2026",
   },
   {
-    id: "simulada-5",
     compatibilidade: "Média",
     titulo: "Casa em condomínio",
     tipoImovel: "CASA",
@@ -104,6 +95,5 @@ export const AMOSTRAS_SIMULADAS: AmostraCandidataIa[] = [
     fonte: "Imobiliária de exemplo",
     origem: "Site da imobiliária",
     url: "https://exemplo.com/amostra-5",
-    dataColeta: "28/08/2026",
   },
 ];

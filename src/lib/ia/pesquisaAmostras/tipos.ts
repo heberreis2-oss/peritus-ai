@@ -3,16 +3,7 @@ export type CompatibilidadeAmostraIa =
   | "Média"
   | "Baixa";
 
-export type AmostraCandidataIa = {
-  /*
-   * Identificador temporário do candidato.
-   *
-   * Este ID existe apenas durante a pesquisa da IA.
-   * A amostra só receberá um ID definitivo do banco
-   * depois que o avaliador decidir importá-la.
-   */
-  id: string;
-
+export type DadosAmostraEncontradaIa = {
   /*
    * Grau de compatibilidade estimado entre o imóvel
    * encontrado e o imóvel avaliando.
@@ -105,17 +96,13 @@ export type AmostraCandidataIa = {
   url: string;
 
   /*
-   * Datas relacionadas à coleta.
+   * Data de publicação do anúncio, apenas quando
+   * informada pela própria fonte.
    *
-   * dataPublicacao:
-   * data do anúncio, apenas quando informada pela fonte.
-   *
-   * dataColeta:
-   * data em que a PERITUS IA encontrou/coletou
-   * a informação.
+   * A data de coleta NÃO pertence ao provedor.
+   * Ela será registrada pelo PERITUS.
    */
   dataPublicacao?: string | null;
-  dataColeta?: string | null;
 
   /*
    * Texto factual encontrado na fonte que possa ajudar
@@ -126,6 +113,24 @@ export type AmostraCandidataIa = {
    */
   observacoesFonte?: string | null;
 };
+
+export type AmostraCandidataIa =
+  DadosAmostraEncontradaIa & {
+    /*
+     * Identificador temporário gerado pelo PERITUS.
+     *
+     * Não é fornecido pela IA.
+     */
+    id: string;
+
+    /*
+     * Data em que o PERITUS recebeu e validou
+     * o candidato encontrado.
+     *
+     * Não é fornecida pela IA.
+     */
+    dataColeta: string;
+  };
 
 export type ImovelReferenciaPesquisaIa = {
   /*
@@ -163,11 +168,25 @@ export type ResultadoPesquisaAmostrasIa = {
   mensagem?: string;
 
   /*
-   * Candidatos encontrados.
+   * Candidatos já preparados pelo PERITUS.
    *
    * Permanecem temporários até que o avaliador
    * escolha quais serão incorporados à pesquisa
-   * de mercado do PERITUS.
+   * de mercado.
    */
   candidatos: AmostraCandidataIa[];
+};
+
+export type ResultadoProvedorPesquisaAmostrasIa = {
+  /*
+   * Resultado bruto aceito de um provedor externo.
+   *
+   * O provedor não controla IDs internos nem
+   * a data de coleta do PERITUS.
+   */
+  sucesso: boolean;
+
+  mensagem?: string;
+
+  candidatos: DadosAmostraEncontradaIa[];
 };

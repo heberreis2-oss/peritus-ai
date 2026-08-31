@@ -1,8 +1,13 @@
 import { AMOSTRAS_SIMULADAS } from "./mock";
 import { pesquisarAmostrasComOpenAi } from "./openai";
-import { validarResultadoPesquisaAmostrasIa } from "./validacao";
+
+import {
+  validarResultadoPesquisaAmostrasIa,
+  validarResultadoProvedorPesquisaAmostrasIa,
+} from "./validacao";
 
 import type {
+  DadosAmostraEncontradaIa,
   ImovelReferenciaPesquisaIa,
   ResultadoPesquisaAmostrasIa,
 } from "./tipos";
@@ -24,18 +29,63 @@ function obterProvedorPesquisaIa(): ProvedorPesquisaAmostrasIa {
   return "mock";
 }
 
-function validarRespostaDoProvedor(
+function gerarIdTemporario(): string {
+  return crypto.randomUUID();
+}
+
+function gerarDataColeta(): string {
+  const agora = new Date();
+
+  const dia = String(
+    agora.getDate(),
+  ).padStart(2, "0");
+
+  const mes = String(
+    agora.getMonth() + 1,
+  ).padStart(2, "0");
+
+  const ano = agora.getFullYear();
+
+  return `${dia}/${mes}/${ano}`;
+}
+
+function prepararCandidatosParaPeritus(
+  candidatos: DadosAmostraEncontradaIa[],
+) {
+  const dataColeta = gerarDataColeta();
+
+  return candidatos.map((candidato) => ({
+    ...candidato,
+
+    /*
+     * Estes campos são controlados pelo PERITUS.
+     *
+     * O provedor externo não participa da geração
+     * do identificador nem da data de coleta.
+     */
+    id: gerarIdTemporario(),
+    dataColeta,
+  }));
+}
+
+function prepararRespostaDoProvedor(
   dados: unknown,
 ): ResultadoPesquisaAmostrasIa {
-  const resultado =
-    validarResultadoPesquisaAmostrasIa(
+  /*
+   * Primeira barreira:
+   *
+   * valida exclusivamente os dados que um provedor
+   * externo tem permissão para fornecer.
+   */
+  const resultadoProvedor =
+    validarResultadoProvedorPesquisaAmostrasIa(
       dados,
     );
 
-  if (!resultado.success) {
+  if (!resultadoProvedor.success) {
     console.error(
       "Resposta inválida do provedor da PERITUS IA:",
-      resultado.error.flatten(),
+      resultadoProvedor.error.flatten(),
     );
 
     return {
@@ -46,7 +96,49 @@ function validarRespostaDoProvedor(
     };
   }
 
-  return resultado.data;
+  /*
+   * Depois da validação externa, o PERITUS adiciona
+   * seus próprios campos internos.
+   */
+  const respostaPreparada = {
+    sucesso:
+      resultadoProvedor.data.sucesso,
+
+    mensagem:
+      resultadoProvedor.data.mensagem,
+
+    candidatos:
+      prepararCandidatosParaPeritus(
+        resultadoProvedor.data.candidatos,
+      ),
+  };
+
+  /*
+   * Segunda barreira:
+   *
+   * valida o objeto já preparado internamente antes
+   * de permitir que ele chegue à interface.
+   */
+  const resultadoInterno =
+    validarResultadoPesquisaAmostrasIa(
+      respostaPreparada,
+    );
+
+  if (!resultadoInterno.success) {
+    console.error(
+      "Resposta interna inválida da PERITUS IA:",
+      resultadoInterno.error.flatten(),
+    );
+
+    return {
+      sucesso: false,
+      mensagem:
+        "A PERITUS IA não conseguiu preparar os candidatos encontrados com segurança.",
+      candidatos: [],
+    };
+  }
+
+  return resultadoInterno.data;
 }
 
 async function pesquisarComMock(
@@ -62,7 +154,7 @@ async function pesquisarComMock(
 
   void imovel;
 
-  return validarRespostaDoProvedor({
+  return prepararRespostaDoProvedor({
     sucesso: true,
     mensagem:
       "Resultados simulados utilizados para desenvolvimento da PERITUS IA.",
@@ -82,7 +174,7 @@ export async function pesquisarAmostrasIa(
         imovel,
       );
 
-    return validarRespostaDoProvedor(
+    return prepararRespostaDoProvedor(
       resultadoOpenAi,
     );
   }
