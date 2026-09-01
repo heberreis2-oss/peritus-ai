@@ -25,13 +25,22 @@ export default function PesquisaAmostrasIa({
   const [candidatos, setCandidatos] =
     useState<AmostraCandidataIa[]>([]);
 
-  const [mensagemPesquisa, setMensagemPesquisa] =
-    useState<string | undefined>(
-      undefined,
-    );
+  const [
+    mensagemPesquisa,
+    setMensagemPesquisa,
+  ] = useState<string | undefined>(
+    undefined,
+  );
 
-  const [pesquisaExecutada, setPesquisaExecutada] =
-    useState(false);
+  const [
+    pesquisaExecutada,
+    setPesquisaExecutada,
+  ] = useState(false);
+
+  const [
+    versaoPesquisa,
+    setVersaoPesquisa,
+  ] = useState(0);
 
   const [isPending, startTransition] =
     useTransition();
@@ -52,12 +61,26 @@ export default function PesquisaAmostrasIa({
           );
 
         setPesquisaExecutada(true);
+
         setCandidatos(
           resultado.candidatos,
         );
 
         setMensagemPesquisa(
           resultado.mensagem,
+        );
+
+        /*
+         * Cada nova pesquisa recria o componente
+         * de resultados.
+         *
+         * Isso impede que candidatos selecionados
+         * na pesquisa anterior permaneçam marcados
+         * depois de clicar em "Pesquisar novamente".
+         */
+        setVersaoPesquisa(
+          (versaoAtual) =>
+            versaoAtual + 1,
         );
       } catch (erro) {
         console.error(
@@ -70,6 +93,16 @@ export default function PesquisaAmostrasIa({
 
         setMensagemPesquisa(
           "Não foi possível executar a pesquisa da PERITUS IA neste momento.",
+        );
+
+        /*
+         * Também limpa qualquer estado interno
+         * dos resultados quando uma nova tentativa
+         * termina com erro.
+         */
+        setVersaoPesquisa(
+          (versaoAtual) =>
+            versaoAtual + 1,
         );
       }
     });
@@ -115,6 +148,7 @@ export default function PesquisaAmostrasIa({
         </div>
       ) : (
         <ResultadosAmostrasIa
+          key={versaoPesquisa}
           candidatos={candidatos}
           mensagemPesquisa={
             mensagemPesquisa
