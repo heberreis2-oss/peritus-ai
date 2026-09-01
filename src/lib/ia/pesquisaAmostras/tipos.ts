@@ -136,17 +136,42 @@ export type ImovelReferenciaPesquisaIa = {
   /*
    * Dados do imóvel avaliando utilizados apenas como
    * referência para localizar possíveis comparáveis.
+   *
+   * Estes dados pertencem ao cadastro do PERITUS.
+   * O provedor externo não deve completar informações
+   * ausentes por suposição.
    */
   tipo?: string | null;
+
+  /*
+   * Endereço do imóvel avaliando.
+   *
+   * Os componentes permanecem separados para preservar
+   * exatamente os dados cadastrados no PERITUS.
+   */
+  logradouro?: string | null;
+  numero?: string | null;
+  complemento?: string | null;
+  cep?: string | null;
 
   bairro?: string | null;
   cidade?: string | null;
   estado?: string | null;
 
+  /*
+   * Áreas do imóvel avaliando.
+   *
+   * Permanecem separadas porque representam conceitos
+   * diferentes e não devem ser convertidas entre si.
+   */
   areaTerreno?: number | null;
   areaConstruida?: number | null;
   areaPrivativa?: number | null;
 
+  /*
+   * Características físicas utilizadas como referência
+   * para localizar imóveis potencialmente comparáveis.
+   */
   quartos?: number | null;
   suites?: number | null;
   banheiros?: number | null;

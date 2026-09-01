@@ -1,9 +1,9 @@
 import AppLayout from "@/components/AppLayout";
-import { pesquisarAmostrasIa } from "@/lib/ia/pesquisaAmostras/servico";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import ResultadosAmostrasIa from "./ResultadosAmostrasIa";
+
+import PesquisaAmostrasIa from "./PesquisaAmostrasIa";
 
 type PesquisaInteligentePageProps = {
   params: Promise<{
@@ -21,45 +21,30 @@ function formatarDecimal(
     | undefined,
   sufixo = "",
 ) {
-  if (valor === null || valor === undefined) {
+  if (
+    valor === null ||
+    valor === undefined
+  ) {
     return "Não informado";
   }
 
-  const numero = Number(valor.toString());
+  const numero = Number(
+    valor.toString(),
+  );
 
   if (!Number.isFinite(numero)) {
     return "Não informado";
   }
 
-  const texto = new Intl.NumberFormat("pt-BR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(numero);
+  const texto =
+    new Intl.NumberFormat("pt-BR", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(numero);
 
-  return sufixo ? `${texto} ${sufixo}` : texto;
-}
-
-function converterParaNumero(
-  valor:
-    | {
-        toString(): string;
-      }
-    | number
-    | null
-    | undefined,
-) {
-  if (valor === null || valor === undefined) {
-    return null;
-  }
-
-  const numero =
-    typeof valor === "number"
-      ? valor
-      : Number(valor.toString());
-
-  return Number.isFinite(numero)
-    ? numero
-    : null;
+  return sufixo
+    ? `${texto} ${sufixo}`
+    : texto;
 }
 
 export default async function PesquisaInteligentePage({
@@ -91,12 +76,20 @@ export default async function PesquisaInteligentePage({
             imovel: {
               select: {
                 tipo: true,
+
+                cep: true,
+                logradouro: true,
+                numero: true,
+                complemento: true,
+
                 bairro: true,
                 cidade: true,
                 estado: true,
+
                 areaTerreno: true,
                 areaConstruida: true,
                 areaPrivativa: true,
+
                 quartos: true,
                 suites: true,
                 banheiros: true,
@@ -108,42 +101,32 @@ export default async function PesquisaInteligentePage({
       },
     });
 
-  if (!pesquisa || !pesquisa.avaliacao) {
+  if (
+    !pesquisa ||
+    !pesquisa.avaliacao
+  ) {
     notFound();
   }
 
-  const avaliacao = pesquisa.avaliacao;
-  const imovel = avaliacao.imovel;
+  const avaliacao =
+    pesquisa.avaliacao;
+
+  const imovel =
+    avaliacao.imovel;
 
   const pesquisaUrl =
     `/avaliacoes/${avaliacaoId}` +
     `/pesquisas/${pesquisaId}`;
 
-  const resultadoPesquisaIa =
-    await pesquisarAmostrasIa({
-      tipo: imovel?.tipo ?? null,
-
-      bairro: imovel?.bairro ?? null,
-      cidade: imovel?.cidade ?? null,
-      estado: imovel?.estado ?? null,
-
-      areaTerreno: converterParaNumero(
-        imovel?.areaTerreno,
-      ),
-
-      areaConstruida: converterParaNumero(
-        imovel?.areaConstruida,
-      ),
-
-      areaPrivativa: converterParaNumero(
-        imovel?.areaPrivativa,
-      ),
-
-      quartos: imovel?.quartos ?? null,
-      suites: imovel?.suites ?? null,
-      banheiros: imovel?.banheiros ?? null,
-      vagas: imovel?.vagas ?? null,
-    });
+  const endereco = imovel
+    ? [
+        imovel.logradouro,
+        imovel.numero,
+        imovel.complemento,
+      ]
+        .filter(Boolean)
+        .join(", ")
+    : "";
 
   return (
     <AppLayout
@@ -201,7 +184,8 @@ export default async function PesquisaInteligentePage({
                   </p>
 
                   <p className="mt-2 font-semibold text-slate-900">
-                    {imovel.tipo ?? "Não informada"}
+                    {imovel.tipo ??
+                      "Não informada"}
                   </p>
                 </div>
 
@@ -217,8 +201,26 @@ export default async function PesquisaInteligentePage({
                       imovel.estado,
                     ]
                       .filter(Boolean)
-                      .join(" — ") || "Não informada"}
+                      .join(" — ") ||
+                      "Não informada"}
                   </p>
+                </div>
+
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Endereço
+                  </p>
+
+                  <p className="mt-2 font-semibold text-slate-900">
+                    {endereco ||
+                      "Não informado"}
+                  </p>
+
+                  {imovel.cep && (
+                    <p className="mt-1 text-xs text-slate-500">
+                      CEP {imovel.cep}
+                    </p>
+                  )}
                 </div>
 
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -266,7 +268,8 @@ export default async function PesquisaInteligentePage({
                   </p>
 
                   <p className="mt-2 font-semibold text-slate-900">
-                    {imovel.suites ?? "Não informado"}
+                    {imovel.suites ??
+                      "Não informado"}
                   </p>
                 </div>
 
@@ -276,7 +279,8 @@ export default async function PesquisaInteligentePage({
                   </p>
 
                   <p className="mt-2 font-semibold text-slate-900">
-                    {imovel.banheiros ?? "Não informado"}
+                    {imovel.banheiros ??
+                      "Não informado"}
                   </p>
                 </div>
 
@@ -286,7 +290,8 @@ export default async function PesquisaInteligentePage({
                   </p>
 
                   <p className="mt-2 font-semibold text-slate-900">
-                    {imovel.vagas ?? "Não informado"}
+                    {imovel.vagas ??
+                      "Não informado"}
                   </p>
                 </div>
               </div>
@@ -299,35 +304,10 @@ export default async function PesquisaInteligentePage({
         </section>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-slate-900">
-                Buscar imóveis comparáveis
-              </h2>
-
-              <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">
-                A PERITUS IA pesquisará possíveis amostras e
-                apresentará as fontes encontradas para conferência.
-                Nenhum imóvel será incluído na pesquisa sem a sua
-                seleção.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              disabled
-              className="inline-flex h-11 shrink-0 cursor-not-allowed items-center justify-center rounded-lg bg-blue-700 px-5 text-sm font-semibold text-white opacity-60"
-            >
-              Buscar amostras semelhantes
-            </button>
-          </div>
-
-          <div className="mt-6">
-          <ResultadosAmostrasIa
-  candidatos={resultadoPesquisaIa.candidatos}
-  mensagemPesquisa={resultadoPesquisaIa.mensagem}
-/>
-          </div>
+          <PesquisaAmostrasIa
+            avaliacaoId={avaliacaoId}
+            pesquisaId={pesquisaId}
+          />
         </section>
       </div>
     </AppLayout>
