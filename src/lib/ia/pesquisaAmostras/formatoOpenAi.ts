@@ -18,26 +18,28 @@ import { dadosAmostraEncontradaIaSchema } from "./validacao";
  * Esses elementos continuam sob controle exclusivo do PERITUS
  * e/ou do avaliador.
  *
- * Para Structured Outputs, os campos são exigidos na resposta.
- * Informações que não forem encontradas devem retornar null,
- * nunca ser inventadas.
+ * Para Structured Outputs, todos os campos da amostra são exigidos
+ * na resposta. Informações que não forem encontradas devem retornar
+ * null, nunca ser inventadas.
  */
 export const dadosAmostraOpenAiSchema =
   dadosAmostraEncontradaIaSchema.required();
 
 /**
- * Estrutura que o modelo deverá devolver após a pesquisa.
+ * Estrutura raiz devolvida pela OpenAI.
  *
- * Mesmo depois da validação automática feita pelo SDK da OpenAI,
- * a resposta continuará passando pela barreira de validação
- * independente do PERITUS antes de chegar à interface.
+ * Usamos um objeto como raiz para manter o contrato explícito
+ * e permitir evolução futura sem alterar o formato fundamental
+ * da resposta.
  */
-export const resultadoPesquisaOpenAiSchema = dadosAmostraOpenAiSchema
-  .array()
-  .max(50);
+export const resultadoPesquisaOpenAiSchema = z
+  .object({
+    candidatos: z.array(dadosAmostraOpenAiSchema).max(50),
+  })
+  .strict();
 
 /**
- * Formato utilizado futuramente em:
+ * Formato utilizado em:
  *
  * client.responses.parse({
  *   ...
@@ -46,14 +48,15 @@ export const resultadoPesquisaOpenAiSchema = dadosAmostraOpenAiSchema
  *   },
  * });
  *
- * Nenhuma chamada à API acontece neste arquivo.
+ * Este arquivo apenas define o contrato.
+ * Nenhuma chamada à API acontece aqui.
  */
 export const FORMATO_PESQUISA_AMOSTRAS_OPENAI = zodTextFormat(
   resultadoPesquisaOpenAiSchema,
   "peritus_pesquisa_amostras",
   {
     description:
-      "Amostras imobiliárias encontradas em fontes públicas para análise posterior pelo PERITUS e pelo avaliador.",
+      "Resultado da pesquisa de amostras imobiliárias encontradas em fontes públicas para análise posterior pelo PERITUS e pelo avaliador.",
   },
 );
 

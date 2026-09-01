@@ -1,44 +1,327 @@
+import OpenAI from "openai";
+
+import { FORMATO_PESQUISA_AMOSTRAS_OPENAI } from "./formatoOpenAi";
 import type {
   ImovelReferenciaPesquisaIa,
   ResultadoProvedorPesquisaAmostrasIa,
 } from "./tipos";
 
+function montarDescricaoImovel(
+  imovel: ImovelReferenciaPesquisaIa,
+): string {
+  const partes = [
+    imovel.tipo
+      ? `Tipo do imóvel: ${imovel.tipo}`
+      : null,
+    imovel.bairro
+      ? `Bairro: ${imovel.bairro}`
+      : null,
+    imovel.cidade
+      ? `Cidade: ${imovel.cidade}`
+      : null,
+    imovel.estado
+      ? `Estado: ${imovel.estado}`
+      : null,
+    imovel.areaTerreno != null
+      ? `Área do terreno: ${imovel.areaTerreno} m²`
+      : null,
+    imovel.areaConstruida != null
+      ? `Área construída: ${imovel.areaConstruida} m²`
+      : null,
+    imovel.areaPrivativa != null
+      ? `Área privativa: ${imovel.areaPrivativa} m²`
+      : null,
+    imovel.quartos != null
+      ? `Quartos: ${imovel.quartos}`
+      : null,
+    imovel.suites != null
+      ? `Suítes: ${imovel.suites}`
+      : null,
+    imovel.banheiros != null
+      ? `Banheiros: ${imovel.banheiros}`
+      : null,
+    imovel.vagas != null
+      ? `Vagas: ${imovel.vagas}`
+      : null,
+  ];
+
+  return partes
+    .filter((parte): parte is string => Boolean(parte))
+    .join("\n");
+}
+
+function extrairUrlsDasFontes(
+  output: unknown[],
+): Set<string> {
+  const urls = new Set<string>();
+
+  for (const item of output) {
+    if (
+      typeof item !== "object" ||
+      item === null ||
+      !("type" in item) ||
+      item.type !== "web_search_call"
+    ) {
+      continue;
+    }
+
+    if (!("action" in item)) {
+      continue;
+    }
+
+    const action = item.action;
+
+    if (
+      typeof action !== "object" ||
+      action === null ||
+      !("type" in action)
+    ) {
+      continue;
+    }
+
+    if (
+      action.type === "search" &&
+      "sources" in action &&
+      Array.isArray(action.sources)
+    ) {
+      for (const source of action.sources) {
+        if (
+          typeof source === "object" &&
+          source !== null &&
+          "type" in source &&
+          source.type === "url" &&
+          "url" in source &&
+          typeof source.url === "string"
+        ) {
+          urls.add(source.url);
+        }
+      }
+
+      continue;
+    }
+
+    if (
+      action.type === "open_page" &&
+      "url" in action &&
+      typeof action.url === "string"
+    ) {
+      urls.add(action.url);
+      continue;
+    }
+
+    if (
+      action.type === "find_in_page" &&
+      "url" in action &&
+      typeof action.url === "string"
+    ) {
+      urls.add(action.url);
+    }
+  }
+
+  return urls;
+}
+
 export async function pesquisarAmostrasComOpenAi(
   imovel: ImovelReferenciaPesquisaIa,
 ): Promise<ResultadoProvedorPesquisaAmostrasIa> {
-  /*
-   * PROVEDOR OPENAI - PREPARAÇÃO
-   *
-   * Esta função ainda NÃO chama a API da OpenAI.
-   *
-   * A ideia é deixar a arquitetura pronta para,
-   * futuramente, integrar:
-   *
-   * OpenAI Responses API
-   * + Web Search
-   * + retorno estruturado de amostras
-   *
-   * Importante:
-   *
-   * O provedor externo NÃO controla:
-   *
-   * - ID temporário
-   * - data de coleta do PERITUS
-   *
-   * Esses campos serão acrescentados posteriormente
-   * pela camada interna do PERITUS.
-   *
-   * Enquanto a integração real não estiver ativada,
-   * este provedor retorna uma resposta controlada
-   * e não consome nenhum crédito.
-   */
+  const apiKey =
+    process.env.OPENAI_API_KEY?.trim();
 
-  void imovel;
+  if (!apiKey) {
+    return {
+      sucesso: false,
+      mensagem:
+        "A integração com a OpenAI não está configurada. Defina OPENAI_API_KEY no ambiente do PERITUS.",
+      candidatos: [],
+    };
+  }
 
-  return {
-    sucesso: false,
-    mensagem:
-      "O provedor OpenAI ainda não está ativado. A PERITUS IA permanece em modo de desenvolvimento.",
-    candidatos: [],
-  };
+  const client = new OpenAI({
+    apiKey,
+  });
+
+  const descricaoImovel =
+    montarDescricaoImovel(imovel);
+
+  try {
+    const response =
+      await client.responses.parse({
+        model:
+          process.env.PERITUS_AI_MODEL?.trim() ||
+          "gpt-5.6-luna",
+
+        store: false,
+
+        tools: [
+          {
+            type: "web_search",
+            external_web_access: true,
+          },
+        ],
+
+        include: [
+          "web_search_call.action.sources",
+        ],
+
+        input: [
+          {
+            role: "system",
+            content: [
+              {
+                type: "input_text",
+                text: `
+Você é o mecanismo de pesquisa imobiliária da PERITUS IA.
+
+Sua função é localizar na internet anúncios e fontes públicas
+de imóveis potencialmente comparáveis ao imóvel de referência.
+
+REGRAS OBRIGATÓRIAS:
+
+1. Nunca invente dados.
+
+2. Todo dado cadastral ou comercial deve estar explicitamente
+   evidenciado na fonte consultada.
+
+3. Quando uma informação não estiver disponível na fonte,
+   retorne null.
+
+4. Priorize imóveis:
+   - da mesma tipologia;
+   - do mesmo condomínio, quando aplicável;
+   - do mesmo bairro ou região;
+   - com características físicas semelhantes.
+
+5. Imóveis de tipologia diferente podem ser apresentados apenas
+   quando forem potencialmente comparáveis. Nesse caso, mantenha
+   obrigatoriamente a tipologia real encontrada na fonte.
+
+6. Não faça homogeneização.
+
+7. Não escolha fator de oferta.
+
+8. Não aplique fatores de avaliação.
+
+9. Não determine valor de mercado.
+
+10. Não faça julgamento técnico que pertença ao avaliador.
+
+11. O campo compatibilidade deve representar apenas uma indicação
+    preliminar de proximidade entre o anúncio encontrado e o imóvel
+    de referência:
+    - Alta
+    - Média
+    - Baixa
+
+12. A URL informada deve apontar para a fonte pública efetivamente
+    consultada.
+
+13. Prefira anúncios individuais ou páginas que permitam identificar
+    claramente o imóvel encontrado.
+
+14. Evite páginas genéricas de busca quando houver uma página
+    específica do anúncio.
+
+15. Não inclua duplicatas do mesmo imóvel.
+
+16. Retorne no máximo 20 candidatos úteis.
+
+O PERITUS fará validações independentes após sua resposta.
+O avaliador decidirá quais amostras poderão efetivamente integrar
+a pesquisa de mercado.
+                `.trim(),
+              },
+            ],
+          },
+          {
+            role: "user",
+            content: [
+              {
+                type: "input_text",
+                text: `
+Pesquise amostras imobiliárias públicas potencialmente comparáveis
+ao seguinte imóvel de referência:
+
+${descricaoImovel}
+
+Localize anúncios ou outras fontes públicas adequadas para uma
+análise posterior pelo avaliador.
+                `.trim(),
+              },
+            ],
+          },
+        ],
+
+        text: {
+          format:
+            FORMATO_PESQUISA_AMOSTRAS_OPENAI,
+        },
+      });
+
+    const dadosEstruturados =
+      response.output_parsed;
+
+    if (!dadosEstruturados) {
+      return {
+        sucesso: false,
+        mensagem:
+          "A OpenAI não retornou um resultado estruturado válido para a pesquisa.",
+        candidatos: [],
+      };
+    }
+
+    const urlsConsultadas =
+      extrairUrlsDasFontes(
+        response.output,
+      );
+
+    const candidatosComFonteValida =
+      dadosEstruturados.candidatos.filter(
+        (candidato) =>
+          urlsConsultadas.has(
+            candidato.url,
+          ),
+      );
+
+    const quantidadeDescartada =
+      dadosEstruturados.candidatos.length -
+      candidatosComFonteValida.length;
+
+    if (
+      candidatosComFonteValida.length === 0
+    ) {
+      return {
+        sucesso: false,
+        mensagem:
+          "A pesquisa foi concluída, mas nenhuma amostra pôde ser confirmada com uma fonte web efetivamente consultada.",
+        candidatos: [],
+      };
+    }
+
+    const complemento =
+      quantidadeDescartada > 0
+        ? ` ${quantidadeDescartada} candidato(s) foram bloqueados porque a fonte informada não pôde ser confirmada entre as páginas consultadas pela pesquisa.`
+        : "";
+
+    return {
+      sucesso: true,
+      mensagem:
+        `${candidatosComFonteValida.length} candidato(s) encontrado(s) pela PERITUS IA e confirmado(s) com fontes públicas consultadas.${complemento}`,
+      candidatos:
+        candidatosComFonteValida,
+    };
+  } catch (erro) {
+    console.error(
+      "Erro na pesquisa OpenAI da PERITUS IA:",
+      erro instanceof Error
+        ? erro.message
+        : "Erro desconhecido",
+    );
+
+    return {
+      sucesso: false,
+      mensagem:
+        "Não foi possível concluir a pesquisa com a OpenAI neste momento.",
+      candidatos: [],
+    };
+  }
 }
