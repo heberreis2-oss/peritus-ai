@@ -1,66 +1,214 @@
 import OpenAI from "openai";
 
 import { FORMATO_PESQUISA_AMOSTRAS_OPENAI } from "./formatoOpenAi";
+
 import type {
   ImovelReferenciaPesquisaIa,
   ResultadoProvedorPesquisaAmostrasIa,
 } from "./tipos";
 
+const PARAMETROS_RASTREAMENTO =
+  new Set([
+    "fbclid",
+    "gclid",
+    "dclid",
+    "msclkid",
+    "mc_cid",
+    "mc_eid",
+  ]);
+
 function montarDescricaoImovel(
   imovel: ImovelReferenciaPesquisaIa,
 ): string {
+  const endereco = [
+    imovel.logradouro,
+    imovel.numero,
+    imovel.complemento,
+  ]
+    .filter(
+      (parte): parte is string =>
+        Boolean(parte?.trim()),
+    )
+    .join(", ");
+
   const partes = [
     imovel.tipo
       ? `Tipo do imóvel: ${imovel.tipo}`
       : null,
+
+    endereco
+      ? `Endereço do imóvel avaliando: ${endereco}`
+      : null,
+
+    imovel.cep
+      ? `CEP: ${imovel.cep}`
+      : null,
+
     imovel.bairro
       ? `Bairro: ${imovel.bairro}`
       : null,
+
     imovel.cidade
       ? `Cidade: ${imovel.cidade}`
       : null,
+
     imovel.estado
       ? `Estado: ${imovel.estado}`
       : null,
+
     imovel.areaTerreno != null
       ? `Área do terreno: ${imovel.areaTerreno} m²`
       : null,
+
     imovel.areaConstruida != null
       ? `Área construída: ${imovel.areaConstruida} m²`
       : null,
+
     imovel.areaPrivativa != null
       ? `Área privativa: ${imovel.areaPrivativa} m²`
       : null,
+
     imovel.quartos != null
       ? `Quartos: ${imovel.quartos}`
       : null,
+
     imovel.suites != null
       ? `Suítes: ${imovel.suites}`
       : null,
+
     imovel.banheiros != null
       ? `Banheiros: ${imovel.banheiros}`
       : null,
+
     imovel.vagas != null
       ? `Vagas: ${imovel.vagas}`
       : null,
   ];
 
   return partes
-    .filter((parte): parte is string => Boolean(parte))
+    .filter(
+      (parte): parte is string =>
+        Boolean(parte),
+    )
     .join("\n");
+}
+
+function ehParametroRastreamento(
+  nome: string,
+) {
+  const nomeNormalizado =
+    nome.toLowerCase();
+
+  return (
+    nomeNormalizado.startsWith(
+      "utm_",
+    ) ||
+    PARAMETROS_RASTREAMENTO.has(
+      nomeNormalizado,
+    )
+  );
+}
+
+function normalizarUrl(
+  valor: string,
+): string | null {
+  try {
+    const url =
+      new URL(valor.trim());
+
+    if (
+      url.protocol !== "http:" &&
+      url.protocol !== "https:"
+    ) {
+      return null;
+    }
+
+    /*
+     * Fragmentos (#...) não alteram a página
+     * efetivamente consultada.
+     */
+    url.hash = "";
+
+    /*
+     * Remove somente parâmetros conhecidos
+     * de rastreamento.
+     *
+     * Parâmetros funcionais do anúncio são
+     * preservados para não tornar a validação
+     * permissiva demais.
+     */
+    for (
+      const nome
+      of Array.from(
+        url.searchParams.keys(),
+      )
+    ) {
+      if (
+        ehParametroRastreamento(nome)
+      ) {
+        url.searchParams.delete(nome);
+      }
+    }
+
+    let caminho =
+      url.pathname;
+
+    /*
+     * /imovel/123 e /imovel/123/
+     * são normalmente a mesma página.
+     *
+     * A raiz "/" é preservada.
+     */
+    if (
+      caminho.length > 1 &&
+      caminho.endsWith("/")
+    ) {
+      caminho =
+        caminho.slice(0, -1);
+    }
+
+    /*
+     * A chave ignora somente a diferença
+     * entre HTTP e HTTPS.
+     *
+     * Host, porta, caminho e parâmetros
+     * funcionais continuam fazendo parte
+     * da identidade da página.
+     */
+    return (
+      `${url.host}` +
+      `${caminho}` +
+      `${url.search}`
+    );
+  } catch {
+    return null;
+  }
 }
 
 function extrairUrlsDasFontes(
   output: unknown[],
 ): Set<string> {
-  const urls = new Set<string>();
+  const urls =
+    new Set<string>();
+
+  function adicionarUrl(
+    valor: string,
+  ) {
+    const normalizada =
+      normalizarUrl(valor);
+
+    if (normalizada) {
+      urls.add(normalizada);
+    }
+  }
 
   for (const item of output) {
     if (
       typeof item !== "object" ||
       item === null ||
       !("type" in item) ||
-      item.type !== "web_search_call"
+      item.type !==
+        "web_search_call"
     ) {
       continue;
     }
@@ -69,7 +217,8 @@ function extrairUrlsDasFontes(
       continue;
     }
 
-    const action = item.action;
+    const action =
+      item.action;
 
     if (
       typeof action !== "object" ||
@@ -82,18 +231,27 @@ function extrairUrlsDasFontes(
     if (
       action.type === "search" &&
       "sources" in action &&
-      Array.isArray(action.sources)
+      Array.isArray(
+        action.sources,
+      )
     ) {
-      for (const source of action.sources) {
+      for (
+        const source
+        of action.sources
+      ) {
         if (
-          typeof source === "object" &&
+          typeof source ===
+            "object" &&
           source !== null &&
           "type" in source &&
           source.type === "url" &&
           "url" in source &&
-          typeof source.url === "string"
+          typeof source.url ===
+            "string"
         ) {
-          urls.add(source.url);
+          adicionarUrl(
+            source.url,
+          );
         }
       }
 
@@ -101,20 +259,29 @@ function extrairUrlsDasFontes(
     }
 
     if (
-      action.type === "open_page" &&
+      action.type ===
+        "open_page" &&
       "url" in action &&
-      typeof action.url === "string"
+      typeof action.url ===
+        "string"
     ) {
-      urls.add(action.url);
+      adicionarUrl(
+        action.url,
+      );
+
       continue;
     }
 
     if (
-      action.type === "find_in_page" &&
+      action.type ===
+        "find_in_page" &&
       "url" in action &&
-      typeof action.url === "string"
+      typeof action.url ===
+        "string"
     ) {
-      urls.add(action.url);
+      adicionarUrl(
+        action.url,
+      );
     }
   }
 
@@ -136,9 +303,10 @@ export async function pesquisarAmostrasComOpenAi(
     };
   }
 
-  const client = new OpenAI({
-    apiKey,
-  });
+  const client =
+    new OpenAI({
+      apiKey,
+    });
 
   const descricaoImovel =
     montarDescricaoImovel(imovel);
@@ -166,9 +334,11 @@ export async function pesquisarAmostrasComOpenAi(
         input: [
           {
             role: "system",
+
             content: [
               {
                 type: "input_text",
+
                 text: `
 Você é o mecanismo de pesquisa imobiliária da PERITUS IA.
 
@@ -225,6 +395,17 @@ REGRAS OBRIGATÓRIAS:
 
 16. Retorne no máximo 20 candidatos úteis.
 
+17. O endereço e o CEP do imóvel avaliando servem exclusivamente
+    como referência geográfica para a pesquisa. Nunca copie o
+    endereço do imóvel avaliando para um candidato. O endereço do
+    candidato somente poderá ser preenchido quando estiver
+    evidenciado na própria fonte encontrada.
+
+18. Não complete bairro, cidade, estado, condomínio, áreas,
+    características ou endereço do candidato utilizando os dados
+    do imóvel avaliando. Cada informação do candidato deve vir
+    da fonte correspondente.
+
 O PERITUS fará validações independentes após sua resposta.
 O avaliador decidirá quais amostras poderão efetivamente integrar
 a pesquisa de mercado.
@@ -232,11 +413,14 @@ a pesquisa de mercado.
               },
             ],
           },
+
           {
             role: "user",
+
             content: [
               {
                 type: "input_text",
+
                 text: `
 Pesquise amostras imobiliárias públicas potencialmente comparáveis
 ao seguinte imóvel de referência:
@@ -276,18 +460,30 @@ análise posterior pelo avaliador.
 
     const candidatosComFonteValida =
       dadosEstruturados.candidatos.filter(
-        (candidato) =>
-          urlsConsultadas.has(
-            candidato.url,
-          ),
+        (candidato) => {
+          const urlCandidato =
+            normalizarUrl(
+              candidato.url,
+            );
+
+          if (!urlCandidato) {
+            return false;
+          }
+
+          return urlsConsultadas.has(
+            urlCandidato,
+          );
+        },
       );
 
     const quantidadeDescartada =
-      dadosEstruturados.candidatos.length -
+      dadosEstruturados
+        .candidatos.length -
       candidatosComFonteValida.length;
 
     if (
-      candidatosComFonteValida.length === 0
+      candidatosComFonteValida.length ===
+      0
     ) {
       return {
         sucesso: false,
@@ -304,8 +500,10 @@ análise posterior pelo avaliador.
 
     return {
       sucesso: true,
+
       mensagem:
         `${candidatosComFonteValida.length} candidato(s) encontrado(s) pela PERITUS IA e confirmado(s) com fontes públicas consultadas.${complemento}`,
+
       candidatos:
         candidatosComFonteValida,
     };
