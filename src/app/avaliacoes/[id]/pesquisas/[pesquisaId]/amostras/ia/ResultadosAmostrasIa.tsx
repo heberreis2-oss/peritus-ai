@@ -130,6 +130,8 @@ function transformarParaImportacao(
       amostra.dataColeta ?? undefined,
     ),
 
+    endereco: amostra.endereco ?? undefined,
+
     bairro: amostra.bairro ?? undefined,
     cidade: amostra.cidade ?? undefined,
     estado: amostra.estado ?? undefined,
