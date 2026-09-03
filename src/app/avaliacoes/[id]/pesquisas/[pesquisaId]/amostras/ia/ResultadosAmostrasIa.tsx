@@ -110,6 +110,7 @@ function formatarLocalizacao(
     .join("/");
 
   const partes = [
+    amostra.endereco,
     amostra.bairro,
     cidadeEstado,
   ].filter(Boolean);
