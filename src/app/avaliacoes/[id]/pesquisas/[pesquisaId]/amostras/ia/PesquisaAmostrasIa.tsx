@@ -134,7 +134,7 @@ export default function PesquisaAmostrasIa({
             ? "Pesquisando..."
             : pesquisaExecutada
               ? "Pesquisar novamente"
-              : "Buscar amostras semelhantes"}
+              : "Buscar com PERITUS AI"}
         </button>
       </div>
 
@@ -142,7 +142,7 @@ export default function PesquisaAmostrasIa({
         <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-sm text-slate-600">
           Clique em{" "}
           <strong>
-            Buscar amostras semelhantes
+            Buscar com PERITUS AI
           </strong>{" "}
           para iniciar a pesquisa inteligente.
         </div>
