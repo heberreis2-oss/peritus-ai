@@ -264,6 +264,17 @@ export default async function PesquisaInteligentePage({
 
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Quartos
+                  </p>
+
+                  <p className="mt-2 font-semibold text-slate-900">
+                    {imovel.quartos ??
+                      "Não informado"}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                     Suítes
                   </p>
 
