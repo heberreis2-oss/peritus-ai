@@ -403,7 +403,7 @@ export default function ResultadosAmostrasIa({
                       )}
                     </p>
 
-                    <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                       <div className="rounded-lg bg-slate-50 p-3">
                         <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
                           Terreno
@@ -424,6 +424,18 @@ export default function ResultadosAmostrasIa({
                         <p className="mt-1 font-semibold text-slate-900">
                           {formatarArea(
                             amostra.areaConstruida,
+                          )}
+                        </p>
+                      </div>
+
+                      <div className="rounded-lg bg-slate-50 p-3">
+                        <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                          Área privativa
+                        </p>
+
+                        <p className="mt-1 font-semibold text-slate-900">
+                          {formatarArea(
+                            amostra.areaPrivativa,
                           )}
                         </p>
                       </div>
