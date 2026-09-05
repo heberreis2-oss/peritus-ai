@@ -397,6 +397,12 @@ export default function ResultadosAmostrasIa({
                       </p>
                     )}
 
+                    {amostra.condominio && (
+                      <p className="mt-1 text-sm font-semibold text-slate-700">
+                        Condomínio: {amostra.condominio}
+                      </p>
+                    )}
+
                     <p className="mt-1 text-sm font-medium text-slate-600">
                       {formatarLocalizacao(
                         amostra,
