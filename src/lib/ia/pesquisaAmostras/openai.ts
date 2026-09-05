@@ -406,6 +406,12 @@ REGRAS OBRIGATÓRIAS:
     do imóvel avaliando. Cada informação do candidato deve vir
     da fonte correspondente.
 
+19. O campo dataPublicacao somente poderá ser preenchido quando a
+    própria fonte informar explicitamente a data de publicação do
+    anúncio. Não utilize como dataPublicacao a data atual, a data da
+    pesquisa, a data de coleta, a data de atualização da página ou
+    qualquer data inferida. Se a data de publicação não estiver
+    explicitamente disponível, retorne null.
 O PERITUS fará validações independentes após sua resposta.
 O avaliador decidirá quais amostras poderão efetivamente integrar
 a pesquisa de mercado.
