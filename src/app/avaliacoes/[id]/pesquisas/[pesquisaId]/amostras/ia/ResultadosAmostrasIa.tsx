@@ -391,6 +391,12 @@ export default function ResultadosAmostrasIa({
                       {amostra.titulo}
                     </h3>
 
+                    {amostra.tipoImovel && (
+                      <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-blue-700">
+                        {amostra.tipoImovel}
+                      </p>
+                    )}
+
                     <p className="mt-1 text-sm font-medium text-slate-600">
                       {formatarLocalizacao(
                         amostra,
