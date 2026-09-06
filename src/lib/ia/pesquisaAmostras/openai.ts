@@ -482,13 +482,48 @@ análise posterior pelo avaliador.
         },
       );
 
-    const quantidadeDescartada =
+    const urlsCandidatosUnicos =
+      new Set<string>();
+
+    const candidatosSemDuplicatas =
+      candidatosComFonteValida.filter(
+        (candidato) => {
+          const urlCandidato =
+            normalizarUrl(
+              candidato.url,
+            );
+
+          if (!urlCandidato) {
+            return false;
+          }
+
+          if (
+            urlsCandidatosUnicos.has(
+              urlCandidato,
+            )
+          ) {
+            return false;
+          }
+
+          urlsCandidatosUnicos.add(
+            urlCandidato,
+          );
+
+          return true;
+        },
+      );
+
+    const quantidadeSemFonteConfirmada =
       dadosEstruturados
         .candidatos.length -
       candidatosComFonteValida.length;
 
+    const quantidadeDuplicada =
+      candidatosComFonteValida.length -
+      candidatosSemDuplicatas.length;
+
     if (
-      candidatosComFonteValida.length ===
+      candidatosSemDuplicatas.length ===
       0
     ) {
       return {
@@ -499,19 +534,33 @@ análise posterior pelo avaliador.
       };
     }
 
+    const complementos: string[] = [];
+
+    if (
+      quantidadeSemFonteConfirmada > 0
+    ) {
+      complementos.push(
+        ` ${quantidadeSemFonteConfirmada} candidato(s) foram bloqueados porque a fonte informada não pôde ser confirmada entre as páginas consultadas pela pesquisa.`,
+      );
+    }
+
+    if (quantidadeDuplicada > 0) {
+      complementos.push(
+        ` ${quantidadeDuplicada} candidato(s) duplicado(s) foram removido(s) por apontarem para a mesma fonte.`,
+      );
+    }
+
     const complemento =
-      quantidadeDescartada > 0
-        ? ` ${quantidadeDescartada} candidato(s) foram bloqueados porque a fonte informada não pôde ser confirmada entre as páginas consultadas pela pesquisa.`
-        : "";
+      complementos.join("");
 
     return {
       sucesso: true,
 
       mensagem:
-        `${candidatosComFonteValida.length} candidato(s) encontrado(s) pela PERITUS IA e confirmado(s) com fontes públicas consultadas.${complemento}`,
+        `${candidatosSemDuplicatas.length} candidato(s) encontrado(s) pela PERITUS IA e confirmado(s) com fontes públicas consultadas.${complemento}`,
 
       candidatos:
-        candidatosComFonteValida,
+        candidatosSemDuplicatas,
     };
   } catch (erro) {
     console.error(
