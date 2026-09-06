@@ -377,12 +377,20 @@ REGRAS OBRIGATÓRIAS:
 
 10. Não faça julgamento técnico que pertença ao avaliador.
 
-11. O campo compatibilidade deve representar apenas uma indicação
+11. O campo compatibilidade deve representar somente uma indicação
     preliminar de proximidade entre o anúncio encontrado e o imóvel
-    de referência:
-    - Alta
-    - Média
-    - Baixa
+    de referência. Não representa aprovação técnica da amostra.
+    Considere conjuntamente localização, tipologia, áreas e
+    características físicas disponíveis:
+    - Alta: candidato com forte proximidade geográfica e boa
+      semelhança de tipologia e características físicas;
+    - Média: candidato potencialmente comparável, mas com diferenças
+      relevantes de localização, tipologia, área ou características;
+    - Baixa: candidato com diferenças significativas, mantido apenas
+      por ainda poder ser útil para análise do avaliador;
+    - não classifique como Alta um imóvel apenas porque área, quartos
+      ou preço são semelhantes quando sua localização for claramente
+      menos comparável e existirem alternativas geograficamente melhores.
 
 12. A URL informada deve apontar para a fonte pública efetivamente
     consultada.
