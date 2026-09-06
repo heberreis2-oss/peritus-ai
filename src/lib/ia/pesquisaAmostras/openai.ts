@@ -355,11 +355,13 @@ REGRAS OBRIGATÓRIAS:
 3. Quando uma informação não estiver disponível na fonte,
    retorne null.
 
-4. Priorize imóveis:
-   - da mesma tipologia;
-   - do mesmo condomínio, quando aplicável;
-   - do mesmo bairro ou região;
-   - com características físicas semelhantes.
+4. Adote uma busca geográfica progressiva:
+   - priorize imóveis da mesma tipologia e do mesmo bairro do imóvel de referência;
+   - quando não houver quantidade ou qualidade suficiente, amplie a busca gradualmente para regiões próximas;
+   - somente depois amplie para outras regiões da mesma cidade;
+   - preserve, tanto quanto possível, características físicas semelhantes durante essa ampliação;
+   - quando existirem alternativas semelhantes em regiões mais próximas, imóveis de regiões mais distantes não devem receber compatibilidade superior apenas por terem características físicas parecidas;
+   - o CEP e o endereço do imóvel de referência servem somente como referência geográfica e não devem ser tratados como exigência de correspondência exata.
 
 5. Imóveis de tipologia diferente podem ser apresentados apenas
    quando forem potencialmente comparáveis. Nesse caso, mantenha
