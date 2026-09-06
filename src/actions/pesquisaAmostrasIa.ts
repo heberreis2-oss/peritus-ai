@@ -1,6 +1,7 @@
 "use server";
 
 import { obterUsuarioSessao } from "@/lib/auth";
+import { METODO_INVOLUTIVO } from "@/lib/avaliacoes/metodosPermitidos";
 import { pesquisarAmostrasIa } from "@/lib/ia/pesquisaAmostras/servico";
 import { prisma } from "@/lib/prisma";
 
@@ -162,6 +163,7 @@ export async function executarPesquisaAmostrasIa(
           avaliacao: {
             select: {
               id: true,
+              metodoAvaliacao: true,
 
               imovel: {
                 select: {
@@ -205,6 +207,18 @@ export async function executarPesquisaAmostrasIa(
         sucesso: false,
         mensagem:
           "A avaliação vinculada à pesquisa não foi encontrada.",
+        candidatos: [],
+      };
+    }
+
+    if (
+      pesquisa.avaliacao.metodoAvaliacao?.trim() ===
+      METODO_INVOLUTIVO
+    ) {
+      return {
+        sucesso: false,
+        mensagem:
+          "A pesquisa inteligente de amostras não é utilizada no Método Involutivo.",
         candidatos: [],
       };
     }
