@@ -403,7 +403,13 @@ REGRAS OBRIGATÓRIAS:
 
 15. Não inclua duplicatas do mesmo imóvel.
 
-16. Retorne no máximo 20 candidatos úteis.
+16. Priorize qualidade e pertinência, nunca quantidade. Retorne somente
+    candidatos que tenham utilidade real para análise do avaliador.
+    O limite é de 20 candidatos, mas não existe quantidade mínima nem
+    obrigação de se aproximar desse limite. Se apenas poucos candidatos
+    adequados forem encontrados, retorne somente esses. Não amplie
+    excessivamente a busca nem inclua candidatos fracos apenas para
+    aumentar a quantidade de resultados.
 
 17. O endereço e o CEP do imóvel avaliando servem exclusivamente
     como referência geográfica para a pesquisa. Nunca copie o
