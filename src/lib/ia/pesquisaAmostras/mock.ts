@@ -19,6 +19,7 @@ export const AMOSTRAS_SIMULADAS: DadosAmostraEncontradaIa[] = [
     valorOferta: 3100000,
     fonte: "Imobiliária de exemplo",
     origem: "Site da imobiliária",
+    dataPublicacao: "03/09/2026",
     url: "https://exemplo.com/amostra-1",
   },
   {

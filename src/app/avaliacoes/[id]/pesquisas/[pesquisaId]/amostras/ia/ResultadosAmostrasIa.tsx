@@ -519,6 +519,12 @@ export default function ResultadosAmostrasIa({
                               }
                             </p>
                           )}
+
+                          {amostra.dataPublicacao && (
+                            <p className="mt-1 text-xs text-slate-500">
+                              Publicado em {amostra.dataPublicacao}
+                            </p>
+                          )}
                         </div>
 
                         <div className="lg:text-right">
