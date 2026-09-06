@@ -525,6 +525,17 @@ export default function ResultadosAmostrasIa({
                               Publicado em {amostra.dataPublicacao}
                             </p>
                           )}
+
+                          {amostra.observacoesFonte && (
+                            <div className="mt-3 rounded-lg bg-slate-50 px-3 py-2">
+                              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                Informação da fonte
+                              </p>
+                              <p className="mt-1 text-sm text-slate-700">
+                                {amostra.observacoesFonte}
+                              </p>
+                            </div>
+                          )}
                         </div>
 
                         <div className="lg:text-right">

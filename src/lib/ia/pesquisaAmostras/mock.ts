@@ -20,6 +20,7 @@ export const AMOSTRAS_SIMULADAS: DadosAmostraEncontradaIa[] = [
     fonte: "Imobiliária de exemplo",
     origem: "Site da imobiliária",
     dataPublicacao: "03/09/2026",
+    observacoesFonte: "Anúncio informa imóvel mobiliado e piscina aquecida.",
     url: "https://exemplo.com/amostra-1",
   },
   {
