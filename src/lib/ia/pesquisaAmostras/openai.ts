@@ -428,6 +428,13 @@ REGRAS OBRIGATÓRIAS:
     pesquisa, a data de coleta, a data de atualização da página ou
     qualquer data inferida. Se a data de publicação não estiver
     explicitamente disponível, retorne null.
+
+20. Priorize anúncios que apresentem indícios de disponibilidade atual.
+    Quando a própria fonte indicar claramente que o imóvel foi vendido,
+    alugado, removido, expirou ou está indisponível, não o utilize como
+    candidato. A ausência de data de publicação ou de informação explícita
+    sobre disponibilidade, por si só, não torna o anúncio inválido.
+    Não presuma nem invente o status de disponibilidade do imóvel.
 O PERITUS fará validações independentes após sua resposta.
 O avaliador decidirá quais amostras poderão efetivamente integrar
 a pesquisa de mercado.
