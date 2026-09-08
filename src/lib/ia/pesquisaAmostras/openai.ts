@@ -389,7 +389,7 @@ REGRAS OBRIGATÓRIAS:
     - Baixa: candidato com diferenças significativas, mantido apenas
       por ainda poder ser útil para análise do avaliador;
     - não classifique como Alta um imóvel apenas porque área, quartos
-      ou preço são semelhantes quando sua localização for claramente
+      ou outras características físicas são semelhantes quando sua localização for claramente
       menos comparável e existirem alternativas geograficamente melhores.
 
 12. A URL informada deve apontar para a fonte pública efetivamente
