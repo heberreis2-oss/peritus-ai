@@ -356,7 +356,8 @@ REGRAS OBRIGATÓRIAS:
    retorne null.
 
 4. Adote uma busca geográfica progressiva:
-   - priorize imóveis da mesma tipologia e do mesmo bairro do imóvel de referência;
+   - priorize imóveis da mesma tipologia e com maior proximidade geográfica,
+     dando preferência inicialmente ao mesmo bairro do imóvel de referência;
    - quando não houver quantidade ou qualidade suficiente, amplie a busca gradualmente para regiões próximas;
    - somente depois amplie para outras regiões da mesma cidade;
    - preserve, tanto quanto possível, características físicas semelhantes durante essa ampliação;
