@@ -343,6 +343,40 @@ export async function pesquisarAmostrasComOpenAi(
     };
   }
 
+  const camposReferenciaAusentes: string[] =
+    [];
+
+  if (!imovel.tipo?.trim()) {
+    camposReferenciaAusentes.push(
+      "tipo do imóvel",
+    );
+  }
+
+  if (!imovel.cidade?.trim()) {
+    camposReferenciaAusentes.push(
+      "cidade",
+    );
+  }
+
+  if (!imovel.estado?.trim()) {
+    camposReferenciaAusentes.push(
+      "estado",
+    );
+  }
+
+  if (
+    camposReferenciaAusentes.length > 0
+  ) {
+    return {
+      sucesso: false,
+      mensagem:
+        "Complete os seguintes dados do imóvel antes de utilizar a PERITUS IA: " +
+        camposReferenciaAusentes.join(", ") +
+        ".",
+      candidatos: [],
+    };
+  }
+
   const client =
     new OpenAI({
       apiKey,
