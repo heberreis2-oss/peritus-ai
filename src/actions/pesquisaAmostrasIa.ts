@@ -6,6 +6,7 @@ import { pesquisarAmostrasIa } from "@/lib/ia/pesquisaAmostras/servico";
 import { prisma } from "@/lib/prisma";
 
 import type {
+  ContextoPesquisaAmostrasIa,
   ImovelReferenciaPesquisaIa,
   ResultadoPesquisaAmostrasIa,
 } from "@/lib/ia/pesquisaAmostras/tipos";
@@ -123,6 +124,44 @@ function montarImovelReferencia(
   };
 }
 
+function montarContextoPesquisa(
+  finalidadePesquisa: string | null,
+  finalidadeAvaliacao: string | null,
+): ContextoPesquisaAmostrasIa {
+  const finalidade =
+    finalidadePesquisa?.trim() ||
+    finalidadeAvaliacao?.trim() ||
+    null;
+
+  if (finalidade === "LOCACAO") {
+    return {
+      finalidade,
+      tipoOferta: "LOCACAO",
+    };
+  }
+
+  if (
+    finalidade &&
+    [
+      "COMPRA_VENDA",
+      "FINANCIAMENTO",
+      "GARANTIA",
+      "JUDICIAL",
+      "INVENTARIO",
+      "DESAPROPRIACAO",
+    ].includes(finalidade)
+  ) {
+    return {
+      finalidade,
+      tipoOferta: "VENDA",
+    };
+  }
+
+  return {
+    finalidade,
+    tipoOferta: null,
+  };
+}
 export async function executarPesquisaAmostrasIa(
   avaliacaoId: string,
   pesquisaId: string,
@@ -159,10 +198,12 @@ export async function executarPesquisaAmostrasIa(
         select: {
           id: true,
           avaliacaoId: true,
+          finalidade: true,
 
           avaliacao: {
             select: {
               id: true,
+              finalidade: true,
               metodoAvaliacao: true,
 
               imovel: {
@@ -238,8 +279,15 @@ export async function executarPesquisaAmostrasIa(
     const imovelReferencia =
       montarImovelReferencia(imovel);
 
+    const contextoPesquisa =
+      montarContextoPesquisa(
+        pesquisa.finalidade,
+        pesquisa.avaliacao.finalidade,
+      );
+
     return await pesquisarAmostrasIa(
       imovelReferencia,
+      contextoPesquisa,
     );
   } catch (erro) {
     console.error(

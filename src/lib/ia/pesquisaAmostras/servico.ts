@@ -7,6 +7,7 @@ import {
 } from "./validacao";
 
 import type {
+  ContextoPesquisaAmostrasIa,
   DadosAmostraEncontradaIa,
   ImovelReferenciaPesquisaIa,
   ResultadoPesquisaAmostrasIa,
@@ -143,6 +144,7 @@ function prepararRespostaDoProvedor(
 
 async function pesquisarComMock(
   imovel: ImovelReferenciaPesquisaIa,
+  contexto: ContextoPesquisaAmostrasIa,
 ): Promise<ResultadoPesquisaAmostrasIa> {
   /*
    * O mock permanece como provedor padrão.
@@ -153,6 +155,7 @@ async function pesquisarComMock(
    */
 
   void imovel;
+  void contexto;
 
   return prepararRespostaDoProvedor({
     sucesso: true,
@@ -164,6 +167,7 @@ async function pesquisarComMock(
 
 export async function pesquisarAmostrasIa(
   imovel: ImovelReferenciaPesquisaIa,
+  contexto: ContextoPesquisaAmostrasIa,
 ): Promise<ResultadoPesquisaAmostrasIa> {
   const provedor =
     obterProvedorPesquisaIa();
@@ -172,6 +176,7 @@ export async function pesquisarAmostrasIa(
     const resultadoOpenAi =
       await pesquisarAmostrasComOpenAi(
         imovel,
+        contexto,
       );
 
     return prepararRespostaDoProvedor(
@@ -179,5 +184,8 @@ export async function pesquisarAmostrasIa(
     );
   }
 
-  return pesquisarComMock(imovel);
+  return pesquisarComMock(
+    imovel,
+    contexto,
+  );
 }

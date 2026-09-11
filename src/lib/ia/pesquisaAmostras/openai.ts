@@ -3,6 +3,7 @@ import OpenAI from "openai";
 import { FORMATO_PESQUISA_AMOSTRAS_OPENAI } from "./formatoOpenAi";
 
 import type {
+  ContextoPesquisaAmostrasIa,
   ImovelReferenciaPesquisaIa,
   ResultadoProvedorPesquisaAmostrasIa,
 } from "./tipos";
@@ -91,6 +92,44 @@ function montarDescricaoImovel(
         Boolean(parte),
     )
     .join("\n");
+}
+
+function montarInstrucaoTipoOferta(
+  contexto: ContextoPesquisaAmostrasIa,
+): string {
+  if (contexto.tipoOferta === "LOCACAO") {
+    return `
+Tipo de oferta obrigatório: LOCAÇÃO.
+
+Localize somente imóveis efetivamente ofertados para locação.
+Não inclua anúncios de venda.
+
+Quando valorOferta estiver disponível, ele deve representar
+exclusivamente o valor de locação explicitamente anunciado
+pela própria fonte.
+    `.trim();
+  }
+
+  if (contexto.tipoOferta === "VENDA") {
+    return `
+Tipo de oferta obrigatório: VENDA.
+
+Localize somente imóveis efetivamente ofertados para venda.
+Não inclua anúncios de locação.
+
+Quando valorOferta estiver disponível, ele deve representar
+exclusivamente o preço de venda explicitamente anunciado
+pela própria fonte.
+    `.trim();
+  }
+
+  return `
+O tipo de oferta não foi definido pelo PERITUS.
+
+Não presuma se a pesquisa deve utilizar imóveis para venda
+ou para locação e não misture valores de naturezas comerciais
+diferentes.
+  `.trim();
 }
 
 function ehParametroRastreamento(
@@ -290,6 +329,7 @@ function extrairUrlsDasFontes(
 
 export async function pesquisarAmostrasComOpenAi(
   imovel: ImovelReferenciaPesquisaIa,
+  contexto: ContextoPesquisaAmostrasIa,
 ): Promise<ResultadoProvedorPesquisaAmostrasIa> {
   const apiKey =
     process.env.OPENAI_API_KEY?.trim();
@@ -310,6 +350,11 @@ export async function pesquisarAmostrasComOpenAi(
 
   const descricaoImovel =
     montarDescricaoImovel(imovel);
+
+  const instrucaoTipoOferta =
+    montarInstrucaoTipoOferta(
+      contexto,
+    );
 
   try {
     const response =
@@ -456,6 +501,10 @@ Pesquise amostras imobiliárias públicas potencialmente comparáveis
 ao seguinte imóvel de referência:
 
 ${descricaoImovel}
+
+INSTRUÇÃO SOBRE A NATUREZA DA OFERTA:
+
+${instrucaoTipoOferta}
 
 Localize anúncios ou outras fontes públicas adequadas para uma
 análise posterior pelo avaliador.

@@ -178,6 +178,31 @@ export type ImovelReferenciaPesquisaIa = {
   vagas?: number | null;
 };
 
+export type TipoOfertaPesquisaIa =
+  | "VENDA"
+  | "LOCACAO";
+
+export type ContextoPesquisaAmostrasIa = {
+  /*
+   * Finalidade efetivamente utilizada pela pesquisa.
+   *
+   * A finalidade da própria PesquisaMercado tem
+   * prioridade. A finalidade da Avaliacao pode ser
+   * utilizada como fallback quando necessário.
+   */
+  finalidade: string | null;
+
+  /*
+   * Natureza comercial dos anúncios que a PERITUS IA
+   * deve procurar.
+   *
+   * VENDA = ofertas de venda.
+   * LOCACAO = ofertas de locação.
+   * null = não presumir o tipo de oferta.
+   */
+  tipoOferta: TipoOfertaPesquisaIa | null;
+};
+
 export type ResultadoPesquisaAmostrasIa = {
   /*
    * Indica se o provedor conseguiu executar a pesquisa.
