@@ -481,6 +481,15 @@ REGRAS OBRIGATÓRIAS:
     candidato. A ausência de data de publicação ou de informação explícita
     sobre disponibilidade, por si só, não torna o anúncio inválido.
     Não presuma nem invente o status de disponibilidade do imóvel.
+
+21. Entre candidatos com potencial de comparabilidade semelhante, prefira
+    fontes que forneçam maior quantidade de informações factuais verificáveis,
+    como localização, tipologia, áreas, características físicas, valor da
+    oferta e página específica do imóvel. A riqueza de informações deve ser
+    utilizada apenas como critério de qualidade da fonte e nunca como
+    aprovação técnica da amostra. Não considere a proximidade entre os preços
+    dos imóveis como critério de compatibilidade ou de preferência.
+
 O PERITUS fará validações independentes após sua resposta.
 O avaliador decidirá quais amostras poderão efetivamente integrar
 a pesquisa de mercado.
