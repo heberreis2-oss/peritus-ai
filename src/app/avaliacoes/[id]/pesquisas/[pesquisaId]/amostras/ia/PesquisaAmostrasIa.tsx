@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useRef,
   useState,
   useTransition,
 } from "react";
@@ -45,10 +46,26 @@ export default function PesquisaAmostrasIa({
   const [isPending, startTransition] =
     useTransition();
 
+  const pesquisaEmAndamentoRef =
+    useRef(false);
+
   function pesquisar() {
-    if (isPending) {
+    if (
+      isPending ||
+      pesquisaEmAndamentoRef.current
+    ) {
       return;
     }
+
+    /*
+     * Trava síncrona contra cliques repetidos.
+     *
+     * O estado isPending depende da atualização
+     * do React. O ref é alterado imediatamente,
+     * evitando duas chamadas paralelas antes da
+     * próxima renderização da interface.
+     */
+    pesquisaEmAndamentoRef.current = true;
 
     setMensagemPesquisa(undefined);
 
@@ -104,6 +121,9 @@ export default function PesquisaAmostrasIa({
           (versaoAtual) =>
             versaoAtual + 1,
         );
+      } finally {
+        pesquisaEmAndamentoRef.current =
+          false;
       }
     });
   }
