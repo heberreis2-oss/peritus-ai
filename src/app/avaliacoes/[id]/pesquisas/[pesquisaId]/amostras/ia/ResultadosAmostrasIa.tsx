@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { useParams, useRouter } from "next/navigation";
 
 import {
@@ -203,6 +203,9 @@ export default function ResultadosAmostrasIa({
   const [isPending, startTransition] =
     useTransition();
 
+  const importacaoEmAndamentoRef =
+    useRef(false);
+
   const quantidadeSelecionada =
     selecionadas.length;
 
@@ -245,10 +248,19 @@ export default function ResultadosAmostrasIa({
   function adicionarSelecionadas() {
     if (
       selecionadas.length === 0 ||
-      isPending
+      isPending ||
+      importacaoEmAndamentoRef.current
     ) {
       return;
     }
+
+    /*
+     * Trava síncrona contra cliques repetidos.
+     *
+     * Evita duas importações paralelas antes de
+     * o estado isPending atualizar a interface.
+     */
+    importacaoEmAndamentoRef.current = true;
 
     const amostrasParaImportar =
       candidatos
@@ -309,6 +321,9 @@ export default function ResultadosAmostrasIa({
         setMensagem(
           "Não foi possível adicionar as amostras selecionadas à pesquisa.",
         );
+      } finally {
+        importacaoEmAndamentoRef.current =
+          false;
       }
     });
   }
