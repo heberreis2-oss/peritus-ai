@@ -397,12 +397,15 @@ export async function pesquisarAmostrasComOpenAi(
           process.env.PERITUS_AI_MODEL?.trim() ||
           "gpt-5.6-luna",
 
+        max_output_tokens: 8000,
+
         store: false,
 
         tools: [
           {
             type: "web_search",
             external_web_access: true,
+            search_context_size: "medium",
           },
         ],
 
