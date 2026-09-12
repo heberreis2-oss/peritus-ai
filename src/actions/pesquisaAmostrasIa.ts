@@ -285,6 +285,15 @@ export async function executarPesquisaAmostrasIa(
         pesquisa.avaliacao.finalidade,
       );
 
+    if (!contextoPesquisa.tipoOferta) {
+      return {
+        sucesso: false,
+        mensagem:
+          "A finalidade selecionada não permite identificar se a pesquisa deve buscar anúncios de venda ou locação. Defina uma finalidade compatível antes de utilizar a PERITUS IA.",
+        candidatos: [],
+      };
+    }
+
     return await pesquisarAmostrasIa(
       imovelReferencia,
       contextoPesquisa,
