@@ -400,6 +400,7 @@ export async function pesquisarAmostrasComOpenAi(
           "gpt-5.6-luna",
 
         max_output_tokens: 8000,
+        max_tool_calls: 10,
 
         store: false,
 
