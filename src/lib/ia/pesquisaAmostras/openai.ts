@@ -380,6 +380,8 @@ export async function pesquisarAmostrasComOpenAi(
   const client =
     new OpenAI({
       apiKey,
+      timeout: 120_000,
+      maxRetries: 0,
     });
 
   const descricaoImovel =
