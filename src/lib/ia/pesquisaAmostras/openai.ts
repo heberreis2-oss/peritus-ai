@@ -380,7 +380,7 @@ export async function pesquisarAmostrasComOpenAi(
   const client =
     new OpenAI({
       apiKey,
-      timeout: 120_000,
+      timeout: 50_000,
       maxRetries: 0,
     });
 
