@@ -569,6 +569,28 @@ análise posterior pelo avaliador.
         },
       });
 
+    if (response.status !== "completed") {
+      const motivo =
+        response.incomplete_details?.reason;
+
+      console.error(
+        "Pesquisa OpenAI da PERITUS IA não foi concluída:",
+        {
+          status: response.status,
+          motivo: motivo ?? null,
+        },
+      );
+
+      return {
+        sucesso: false,
+        mensagem:
+          motivo === "max_output_tokens"
+            ? "A pesquisa atingiu o limite de processamento antes de ser concluída. Tente pesquisar novamente."
+            : "A pesquisa não pôde ser concluída integralmente neste momento. Tente novamente.",
+        candidatos: [],
+      };
+    }
+
     const dadosEstruturados =
       response.output_parsed;
 
