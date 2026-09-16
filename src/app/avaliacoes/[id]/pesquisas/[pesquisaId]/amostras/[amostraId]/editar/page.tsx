@@ -2,6 +2,9 @@ import { obterAmostraMercado } from "@/actions/amostraMercado";
 import AmostraForm from "@/components/pesquisas/AmostraForm";
 import FatoresHomogeneizacao from "@/components/pesquisas/FatoresHomogeneizacao";
 import { prisma } from "@/lib/prisma";
+import {
+  justificativaTecnicaValida,
+} from "@/lib/avaliacoes/comparativo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -535,16 +538,61 @@ export default async function EditarAmostraPage({
     fatores.length > 0;
 
   const possuiJustificativa =
-    Boolean(
-      amostra.observacoes?.trim(),
+    justificativaTecnicaValida(
+      amostra.observacoes,
+    );
+
+  const diferencasBloqueantes =
+    diferencas.filter(
+      (item) =>
+        item.campo !== "area",
     );
 
   const possuiDiferencas =
     diferencas.length > 0;
 
+  const possuiDiferencasBloqueantes =
+    diferencasBloqueantes.length >
+    0;
+
+  const codigosFatores =
+    new Set(
+      fatores.map(
+        (fator) =>
+          fator.codigo
+            .trim()
+            .toUpperCase(),
+      ),
+    );
+
+  const codigoFatorPorCampo:
+    Record<string, string | null> = {
+      tipo: null,
+      quartos: "QUARTOS",
+      suites: "SUITES",
+      banheiros: "BANHEIROS",
+      vagas: "VAGAS",
+    };
+
+  const diferencasSemFator =
+    diferencasBloqueantes.filter(
+      (item) => {
+        const codigoFator =
+          codigoFatorPorCampo[
+            item.campo
+          ];
+
+        return (
+          !codigoFator ||
+          !codigosFatores.has(
+            codigoFator,
+          )
+        );
+      },
+    );
+
   const comparabilidadeTratada =
-    !possuiDiferencas ||
-    possuiFatores ||
+    diferencasSemFator.length === 0 ||
     possuiJustificativa;
 
   return (
@@ -603,9 +651,11 @@ export default async function EditarAmostraPage({
                     : "bg-amber-100 text-amber-900"
                 }`}
               >
-                {comparabilidadeTratada
-                  ? "Tratamento informado"
-                  : "Requer análise técnica"}
+                {!possuiDiferencasBloqueantes
+                  ? "Sem pendência técnica"
+                  : comparabilidadeTratada
+                    ? "Tratamento informado"
+                    : "Requer análise técnica"}
               </span>
             </div>
           </div>
@@ -873,9 +923,11 @@ export default async function EditarAmostraPage({
                       : "text-amber-950"
                   }`}
                 >
-                  {comparabilidadeTratada
-                    ? "As diferenças possuem tratamento técnico registrado."
-                    : "Existem diferenças que precisam de tratamento técnico."}
+                  {!possuiDiferencasBloqueantes
+                    ? "As diferenças apresentadas não exigem tratamento técnico obrigatório."
+                    : comparabilidadeTratada
+                      ? "As diferenças possuem tratamento técnico registrado."
+                      : "Existem diferenças que precisam de tratamento técnico."}
                 </p>
 
                 <div className="mt-3 space-y-1 text-sm text-slate-700">
@@ -904,7 +956,8 @@ export default async function EditarAmostraPage({
                   )}
                 </div>
 
-                {!comparabilidadeTratada ? (
+                {possuiDiferencasBloqueantes &&
+                !comparabilidadeTratada ? (
                   <>
                     <p className="mt-4 text-sm leading-6 text-amber-950">
                       Escolha uma das

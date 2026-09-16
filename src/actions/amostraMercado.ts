@@ -7,6 +7,14 @@ import {
 } from "@/lib/avaliacoes/integridadePesquisa";
 
 import {
+  METODO_COMPARATIVO,
+} from "@/lib/avaliacoes/metodosPermitidos";
+
+import {
+  justificativaTecnicaValida,
+} from "@/lib/avaliacoes/comparativo";
+
+import {
   amostraMercadoSchema,
   type AmostraMercadoInput,
 } from "@/lib/validations/amostraMercado";
@@ -273,6 +281,71 @@ function ehMetodoInvolutivo(
   ).includes(
     "INVOLUTIVO",
   );
+}
+
+function possuiDiferencaComparativaBloqueante(
+  imovel: {
+    tipo: string;
+    quartos: number | null;
+    suites: number | null;
+    banheiros: number | null;
+    vagas: number | null;
+  },
+  dados: AmostraMercadoInput,
+) {
+  if (
+    dados.tipoImovel &&
+    normalizarTexto(
+      imovel.tipo,
+    ) !==
+      normalizarTexto(
+        dados.tipoImovel,
+      )
+  ) {
+    return true;
+  }
+
+  if (
+    imovel.quartos !== null &&
+    dados.quartos !== null &&
+    dados.quartos !== undefined &&
+    imovel.quartos !==
+      dados.quartos
+  ) {
+    return true;
+  }
+
+  if (
+    imovel.suites !== null &&
+    dados.suites !== null &&
+    dados.suites !== undefined &&
+    imovel.suites !==
+      dados.suites
+  ) {
+    return true;
+  }
+
+  if (
+    imovel.banheiros !== null &&
+    dados.banheiros !== null &&
+    dados.banheiros !== undefined &&
+    imovel.banheiros !==
+      dados.banheiros
+  ) {
+    return true;
+  }
+
+  if (
+    imovel.vagas !== null &&
+    dados.vagas !== null &&
+    dados.vagas !== undefined &&
+    imovel.vagas !==
+      dados.vagas
+  ) {
+    return true;
+  }
+
+  return false;
 }
 
 function montarDadosAmostra(
@@ -999,6 +1072,16 @@ export async function atualizarAmostraMercado(
               select: {
                 metodoAvaliacao:
                   true,
+
+                imovel: {
+                  select: {
+                    tipo: true,
+                    quartos: true,
+                    suites: true,
+                    banheiros: true,
+                    vagas: true,
+                  },
+                },
               },
             },
           },
@@ -1084,6 +1167,60 @@ export async function atualizarAmostraMercado(
 
       valores,
     };
+  }
+
+  const metodoAvaliacao =
+    amostra.pesquisa
+      .avaliacao
+      ?.metodoAvaliacao ??
+    null;
+
+  const imovelAvaliando =
+    amostra.pesquisa
+      .avaliacao
+      ?.imovel ??
+    null;
+
+  if (
+    metodoAvaliacao ===
+      METODO_COMPARATIVO &&
+    imovelAvaliando &&
+    possuiDiferencaComparativaBloqueante(
+      imovelAvaliando,
+      dados,
+    )
+  ) {
+    const quantidadeFatores =
+      await prisma
+        .fatorHomogeneizacao
+        .count({
+          where: {
+            amostraId:
+              amostra.id,
+          },
+        });
+
+    if (
+      quantidadeFatores === 0 &&
+      !justificativaTecnicaValida(
+        dados.observacoes,
+      )
+    ) {
+      return {
+        sucesso: false,
+
+        mensagem:
+          "Existem diferenças entre a amostra e o imóvel avaliando que precisam de tratamento técnico.",
+
+        erros: {
+          observacoes: [
+            "Aplique um fator de homogeneização ou registre uma justificativa técnica para a ausência de ajuste.",
+          ],
+        },
+
+        valores,
+      };
+    }
   }
 
   try {

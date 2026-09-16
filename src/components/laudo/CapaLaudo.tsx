@@ -4,6 +4,7 @@ type CapaLaudoProps = {
     imovel: string;
     endereco: string;
     dataReferencia: string;
+    dataEmissao?: string;
   };
   
   export function CapaLaudo({
@@ -12,6 +13,7 @@ type CapaLaudoProps = {
     imovel,
     endereco,
     dataReferencia,
+    dataEmissao,
   }: CapaLaudoProps) {
     return (
       <header className="flex min-h-[220mm] flex-col justify-between border border-zinc-300 px-8 py-10 text-center print:min-h-[240mm] print:break-after-page">
@@ -51,6 +53,12 @@ type CapaLaudoProps = {
           <p>
             <strong>Data de referência:</strong> {dataReferencia}
           </p>
+
+          {dataEmissao ? (
+            <p>
+              <strong>Data de emissão:</strong> {dataEmissao}
+            </p>
+          ) : null}
         </div>
       </header>
     );

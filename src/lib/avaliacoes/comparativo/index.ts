@@ -62,3 +62,7 @@ export type {
   EstatisticaComparativo,
   ResultadoComparativo,
 } from "./tipos";
+
+export {
+  justificativaTecnicaValida,
+} from "./justificativaTecnica";

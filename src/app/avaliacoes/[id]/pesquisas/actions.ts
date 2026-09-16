@@ -4,6 +4,7 @@ import {
   analisarPesquisaMercado,
   calcularConclusaoComparativo,
   obterAreaAvaliavel,
+  justificativaTecnicaValida,
 } from "@/lib/avaliacoes/comparativo";
 
 import {
@@ -109,6 +110,11 @@ type PendenciaAmostra = {
   id: string;
   indice: number;
   pendencias: string[];
+};
+
+type DiferencaComparabilidade = {
+  descricao: string;
+  codigoFator: string | null;
 };
 
 type PendenciaComparabilidade = {
@@ -415,8 +421,8 @@ function montarMensagemPendencias(
 function obterDiferencasComparabilidade(
   amostra: AmostraPesquisaFinalizacao,
   imovel: ImovelComparabilidade,
-) {
-  const diferencas: string[] = [];
+): DiferencaComparabilidade[] {
+  const diferencas: DiferencaComparabilidade[] = [];
 
   if (
     textoPreenchido(
@@ -432,9 +438,11 @@ function obterDiferencasComparabilidade(
         imovel.tipo,
       )
   ) {
-    diferencas.push(
-      `tipologia (${amostra.tipoImovel} na amostra e ${imovel.tipo} no avaliando)`,
-    );
+    diferencas.push({
+      descricao:
+        `tipologia (${amostra.tipoImovel} na amostra e ${imovel.tipo} no avaliando)`,
+      codigoFator: null,
+    });
   }
 
   if (
@@ -443,9 +451,11 @@ function obterDiferencasComparabilidade(
     imovel.quartos !==
       amostra.quartos
   ) {
-    diferencas.push(
-      `quartos (${amostra.quartos} na amostra e ${imovel.quartos} no avaliando)`,
-    );
+    diferencas.push({
+      descricao:
+        `quartos (${amostra.quartos} na amostra e ${imovel.quartos} no avaliando)`,
+      codigoFator: "QUARTOS",
+    });
   }
 
   if (
@@ -454,9 +464,11 @@ function obterDiferencasComparabilidade(
     imovel.suites !==
       amostra.suites
   ) {
-    diferencas.push(
-      `suítes (${amostra.suites} na amostra e ${imovel.suites} no avaliando)`,
-    );
+    diferencas.push({
+      descricao:
+        `suítes (${amostra.suites} na amostra e ${imovel.suites} no avaliando)`,
+      codigoFator: "SUITES",
+    });
   }
 
   if (
@@ -465,9 +477,11 @@ function obterDiferencasComparabilidade(
     imovel.banheiros !==
       amostra.banheiros
   ) {
-    diferencas.push(
-      `banheiros (${amostra.banheiros} na amostra e ${imovel.banheiros} no avaliando)`,
-    );
+    diferencas.push({
+      descricao:
+        `banheiros (${amostra.banheiros} na amostra e ${imovel.banheiros} no avaliando)`,
+      codigoFator: "BANHEIROS",
+    });
   }
 
   if (
@@ -476,84 +490,14 @@ function obterDiferencasComparabilidade(
     imovel.vagas !==
       amostra.vagas
   ) {
-    diferencas.push(
-      `vagas (${amostra.vagas} na amostra e ${imovel.vagas} no avaliando)`,
-    );
+    diferencas.push({
+      descricao:
+        `vagas (${amostra.vagas} na amostra e ${imovel.vagas} no avaliando)`,
+      codigoFator: "VAGAS",
+    });
   }
 
   return diferencas;
-}
-
-/*
- * =========================================================
- * VALIDAÇÃO DA JUSTIFICATIVA
- * =========================================================
- *
- * Uma observação comum da amostra
- * não deve ser interpretada
- * automaticamente como justificativa
- * técnica de comparabilidade.
- *
- * O sistema NÃO julga se o fundamento
- * apresentado pelo avaliador está
- * tecnicamente correto.
- *
- * Esta função somente evita que textos
- * claramente vazios, curtos ou
- * genéricos liberem a finalização.
- */
-function justificativaTecnicaValida(
-  valor:
-    | string
-    | null
-    | undefined,
-) {
-  const texto =
-    valor?.trim() ?? "";
-
-  /*
-   * Textos muito curtos não oferecem
-   * memória técnica suficiente para
-   * explicar uma decisão de não ajuste.
-   */
-  if (texto.length < 40) {
-    return false;
-  }
-
-  const normalizado =
-    texto
-      .normalize("NFD")
-      .replace(
-        /[\u0300-\u036f]/g,
-        "",
-      )
-      .toLowerCase()
-      .replace(/\s+/g, " ")
-      .trim();
-
-  const textosGenericos = [
-    "sem ajuste",
-    "sem ajustes",
-    "compativel",
-    "considerado compativel",
-    "nao se aplica",
-    "nao aplicavel",
-    "sem diferenca",
-    "sem diferencas",
-    "sem observacao",
-    "sem observacoes",
-    "ok",
-  ];
-
-  if (
-    textosGenericos.includes(
-      normalizado,
-    )
-  ) {
-    return false;
-  }
-
-  return true;
 }
 
 /*
@@ -599,10 +543,33 @@ function validarComparabilidadeAmostras(
           return null;
         }
 
-        const possuiFator =
-          amostra
-            .fatoresHomogeneizacao
-            .length > 0;
+        const codigosFatores =
+          new Set(
+            amostra
+              .fatoresHomogeneizacao
+              .map(
+                (fator) =>
+                  fator.codigo
+                    .trim()
+                    .toUpperCase(),
+              ),
+          );
+
+        const diferencasSemFator =
+          diferencas.filter(
+            (diferenca) =>
+              diferenca.codigoFator ===
+                null ||
+              !codigosFatores.has(
+                diferenca.codigoFator,
+              ),
+          );
+
+        if (
+          diferencasSemFator.length === 0
+        ) {
+          return null;
+        }
 
         const possuiJustificativaTecnica =
           justificativaTecnicaValida(
@@ -610,22 +577,19 @@ function validarComparabilidadeAmostras(
           );
 
         /*
-         * Uma diferença está tratada
-         * quando o avaliador:
+         * Cada diferença objetiva deve
+         * estar coberta pelo fator
+         * correspondente.
          *
-         * 1. cadastrou fator de
-         *    homogeneização; ou
-         *
-         * 2. registrou justificativa
-         *    técnica minimamente
-         *    desenvolvida para não
-         *    aplicar ajuste.
+         * Diferenças ainda não cobertas
+         * podem permanecer sem ajuste
+         * quando o avaliador registrar
+         * justificativa técnica válida.
          *
          * O sistema não cria ou escolhe
          * coeficientes automaticamente.
          */
         if (
-          possuiFator ||
           possuiJustificativaTecnica
         ) {
           return null;
@@ -638,7 +602,11 @@ function validarComparabilidadeAmostras(
           indice:
             indice + 1,
 
-          diferencas,
+          diferencas:
+            diferencasSemFator.map(
+              (diferenca) =>
+                diferenca.descricao,
+            ),
         };
       },
     )

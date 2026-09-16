@@ -93,18 +93,6 @@ function formatarFinalidade(
   );
 }
 
-function formatarDataInput(
-  data: Date | null,
-) {
-  if (!data) {
-    return "";
-  }
-
-  return data
-    .toISOString()
-    .slice(0, 10);
-}
-
 function formatarMoeda(
   valor:
     | DecimalLike
@@ -915,12 +903,7 @@ export default async function NovoLaudoPage({
       ? `Laudo ${imovelSelecionado.titulo}`
       : "";
 
-  const dataEmissaoInicial =
-    formatarDataInput(
-      avaliacaoSelecionada
-        ?.dataReferencia ??
-        null,
-    );
+  const dataEmissaoInicial = "";
 
   const finalidadeInicial =
     avaliacaoSelecionada

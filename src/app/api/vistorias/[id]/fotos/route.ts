@@ -4,6 +4,7 @@ import path from "path";
 
 import { NextResponse } from "next/server";
 
+import { obterUsuarioSessao } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -124,6 +125,15 @@ export async function POST(
   request: Request,
   contexto: ContextoRota,
 ) {
+  const usuario = await obterUsuarioSessao();
+
+  if (!usuario) {
+    return respostaErro(
+      "Usuário não autenticado.",
+      401,
+    );
+  }
+
   const { id: vistoriaId } =
     await contexto.params;
 

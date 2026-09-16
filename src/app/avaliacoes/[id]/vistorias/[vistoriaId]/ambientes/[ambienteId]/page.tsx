@@ -63,6 +63,25 @@ export default async function AmbienteDetalhesPage({
     notFound();
   }
 
+  const ambientesDisponiveis =
+    await prisma.ambienteVistoria.findMany({
+      where: {
+        vistoriaId,
+      },
+      orderBy: [
+        {
+          ordem: "asc",
+        },
+        {
+          criadoEm: "asc",
+        },
+      ],
+      select: {
+        id: true,
+        nome: true,
+      },
+    });
+
   const urlAmbientes =
     `/avaliacoes/${id}/vistorias/${vistoriaId}/ambientes`;
 
@@ -179,6 +198,9 @@ export default async function AmbienteDetalhesPage({
         <GerenciadorFotos
           vistoriaId={vistoriaId}
           ambienteId={ambiente.id}
+          ambientesDisponiveis={
+            ambientesDisponiveis
+          }
           fotos={fotos}
           tituloGaleria="Registro fotográfico"
           descricaoGaleria="Fotos vinculadas exclusivamente a este ambiente. Use os botões Subir e Descer para definir a ordem."

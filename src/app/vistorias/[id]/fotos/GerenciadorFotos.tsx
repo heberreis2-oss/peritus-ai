@@ -20,9 +20,15 @@ type FotoVistoria = {
   criadoEm: string;
 };
 
+type AmbienteDisponivel = {
+  id: string;
+  nome: string;
+};
+
 type Props = {
   vistoriaId: string;
   ambienteId?: string | null;
+  ambientesDisponiveis?: AmbienteDisponivel[];
   fotos: FotoVistoria[];
   tituloGaleria?: string;
   descricaoGaleria?: string;
@@ -94,6 +100,7 @@ function formatarTamanho(
 export default function GerenciadorFotos({
   vistoriaId,
   ambienteId = null,
+  ambientesDisponiveis = [],
   fotos,
   tituloGaleria = "Fotos da vistoria",
   descricaoGaleria = "Use os botões Subir e Descer para definir a ordem das fotos. Essa sequência poderá ser usada nos relatórios e laudos.",
@@ -131,6 +138,16 @@ export default function GerenciadorFotos({
     salvandoLegenda,
     setSalvandoLegenda,
   ] = useState(false);
+
+  const [
+    fotoMovendoId,
+    setFotoMovendoId,
+  ] = useState<string | null>(null);
+
+  const [
+    ambienteDestinoPorFoto,
+    setAmbienteDestinoPorFoto,
+  ] = useState<Record<string, string>>({});
 
   const [mensagemErro, setMensagemErro] =
     useState("");
@@ -556,6 +573,75 @@ export default function GerenciadorFotos({
     }
   }
 
+  async function moverFotoParaAmbiente(
+    foto: FotoVistoria,
+  ) {
+    const novoAmbienteId =
+      ambienteDestinoPorFoto[foto.id];
+
+    if (
+      !novoAmbienteId ||
+      novoAmbienteId === ambienteId ||
+      fotoMovendoId ||
+      fotoExcluindoId ||
+      salvandoLegenda ||
+      salvandoOrdem
+    ) {
+      return;
+    }
+
+    setFotoMovendoId(foto.id);
+    limparMensagens();
+
+    try {
+      const resposta = await fetch(
+        `/api/vistorias/${vistoriaId}/fotos/${foto.id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type":
+              "application/json",
+          },
+          body: JSON.stringify({
+            ambienteId: novoAmbienteId,
+          }),
+        },
+      );
+
+      const dados =
+        (await resposta.json()) as RespostaApi;
+
+      if (!resposta.ok) {
+        throw new Error(
+          dados.mensagem ??
+            "Não foi possível mover a foto.",
+        );
+      }
+
+      setMensagemSucesso(
+        dados.mensagem ??
+          "Foto movida para o novo ambiente.",
+      );
+
+      setAmbienteDestinoPorFoto(
+        (atuais) => {
+          const proximos = { ...atuais };
+          delete proximos[foto.id];
+          return proximos;
+        },
+      );
+
+      router.refresh();
+    } catch (erro) {
+      setMensagemErro(
+        erro instanceof Error
+          ? erro.message
+          : "Não foi possível mover a foto.",
+      );
+    } finally {
+      setFotoMovendoId(null);
+    }
+  }
   async function excluirFoto(
     foto: FotoVistoria,
   ) {
@@ -1006,6 +1092,86 @@ export default function GerenciadorFotos({
                       </div>
                     ) : null}
 
+                    {fotoEditandoId !== foto.id &&
+                    ambientesDisponiveis.some(
+                      (item) =>
+                        item.id !== ambienteId,
+                    ) ? (
+                      <div className="space-y-2 border-t border-slate-100 pt-4">
+                        <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                          Mover para outro ambiente
+                        </label>
+
+                        <div className="flex gap-2">
+                          <select
+                            value={
+                              ambienteDestinoPorFoto[
+                                foto.id
+                              ] ?? ""
+                            }
+                            onChange={(event) =>
+                              setAmbienteDestinoPorFoto(
+                                (atuais) => ({
+                                  ...atuais,
+                                  [foto.id]:
+                                    event.target.value,
+                                }),
+                              )
+                            }
+                            disabled={
+                              fotoMovendoId !== null ||
+                              fotoExcluindoId !== null ||
+                              salvandoLegenda ||
+                              salvandoOrdem
+                            }
+                            className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            <option value="">
+                              Selecione o ambiente...
+                            </option>
+
+                            {ambientesDisponiveis
+                              .filter(
+                                (item) =>
+                                  item.id !==
+                                  ambienteId,
+                              )
+                              .map((item) => (
+                                <option
+                                  key={item.id}
+                                  value={item.id}
+                                >
+                                  {item.nome}
+                                </option>
+                              ))}
+                          </select>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void moverFotoParaAmbiente(
+                                foto,
+                              )
+                            }
+                            disabled={
+                              !ambienteDestinoPorFoto[
+                                foto.id
+                              ] ||
+                              fotoMovendoId !== null ||
+                              fotoExcluindoId !== null ||
+                              salvandoLegenda ||
+                              salvandoOrdem
+                            }
+                            className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {fotoMovendoId ===
+                            foto.id
+                              ? "Movendo..."
+                              : "Mover"}
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
                     {fotoEditandoId !==
                     foto.id ? (
                       <div className="flex gap-2 border-t border-slate-100 pt-4">

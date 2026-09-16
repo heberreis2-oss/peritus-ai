@@ -373,6 +373,20 @@ export default async function FotosVistoriaPage({
         "legenda",
       );
 
+    const confirmarMesmoAmbiente =
+      obterTexto(
+        formData,
+        "confirmarMesmoAmbiente",
+      ) === "sim";
+
+    if (
+      arquivos.length > 1 &&
+      !confirmarMesmoAmbiente
+    ) {
+      throw new Error(
+        "Para enviar várias fotografias de uma vez, confirme que todas pertencem ao mesmo ambiente e receberão a mesma legenda.",
+      );
+    }
     /*
      * Não usamos mais quantidade de
      * fotos como ordem, porque exclusões
@@ -907,6 +921,28 @@ export default async function FotosVistoriaPage({
                 </div>
               </div>
 
+              <div className="sm:col-span-2 rounded-xl border border-amber-300 bg-amber-50 p-4">
+                <p className="text-sm font-bold text-amber-950">
+                  Atenção ao envio de várias fotos
+                </p>
+
+                <p className="mt-1 text-xs leading-5 text-amber-900">
+                  Todas as fotografias selecionadas neste envio receberão o mesmo ambiente e a mesma legenda. Se forem fotos de ambientes diferentes, envie cada grupo separadamente.
+                </p>
+
+                <label className="mt-3 flex items-start gap-3 text-sm text-amber-950">
+                  <input
+                    type="checkbox"
+                    name="confirmarMesmoAmbiente"
+                    value="sim"
+                    className="mt-1 h-4 w-4 rounded border-amber-400"
+                  />
+
+                  <span>
+                    Se eu selecionar mais de uma fotografia, confirmo que todas pertencem ao mesmo ambiente e podem receber a mesma legenda.
+                  </span>
+                </label>
+              </div>
               <div>
                 <label
                   htmlFor="ambienteId"

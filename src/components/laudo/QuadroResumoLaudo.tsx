@@ -14,6 +14,7 @@ type QuadroResumoLaudoProps = {
 
   valor: string;
   dataReferencia: string;
+  dataEmissao?: string;
 };
 
 export function QuadroResumoLaudo(
@@ -35,6 +36,9 @@ export function QuadroResumoLaudo(
         ]
       : []),
     ["Data de referência", props.dataReferencia],
+    ...(props.dataEmissao
+      ? [["Data de emissão", props.dataEmissao] as [string, string]]
+      : []),
   ];
 
   return (

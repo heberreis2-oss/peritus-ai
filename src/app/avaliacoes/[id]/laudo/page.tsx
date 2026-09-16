@@ -591,6 +591,24 @@ vagas: true,
             },
           },
 
+          laudos: {
+            where: {
+              status: {
+                not: "CANCELADO",
+              },
+            },
+            orderBy: {
+              atualizadoEm: "desc",
+            },
+            take: 1,
+            select: {
+              id: true,
+              codigo: true,
+              status: true,
+              dataEmissao: true,
+            },
+          },
+
           vistorias: {
             orderBy: [
               {
@@ -707,6 +725,9 @@ vagas: true,
   if (!avaliacao) {
     notFound();
   }
+
+  const laudoAtual =
+    avaliacao.laudos[0] ?? null;
 
   const ehJudicial =
     avaliacao.naturezaTrabalho ===
@@ -1295,6 +1316,35 @@ vagas: true,
       avaliacao.id,
     );
 
+  const avisosCoerenciaTemporal: string[] = [];
+
+  if (avaliacao.dataReferencia && pesquisa) {
+    const referenciaMs =
+      avaliacao.dataReferencia.getTime();
+
+    if (
+      pesquisa.dataPesquisa &&
+      pesquisa.dataPesquisa.getTime() > referenciaMs
+    ) {
+      avisosCoerenciaTemporal.push(
+        `A data da pesquisa (${formatarData(pesquisa.dataPesquisa)}) é posterior à data de referência da avaliação (${formatarData(avaliacao.dataReferencia)}). Confirme se essa diferença é intencional e tecnicamente adequada.`,
+      );
+    }
+
+    const coletasPosteriores =
+      pesquisa.amostras.filter(
+        (amostra) =>
+          amostra.dataColeta &&
+          amostra.dataColeta.getTime() > referenciaMs,
+      );
+
+    if (coletasPosteriores.length > 0) {
+      avisosCoerenciaTemporal.push(
+        `${coletasPosteriores.length} amostra(s) possui(em) data de coleta posterior à data de referência da avaliação. Confirme se o uso desses dados é intencional e tecnicamente adequado.`,
+      );
+    }
+  }
+
   const laudoEmRascunho =
     pendencias.length > 0;
 
@@ -1674,6 +1724,24 @@ vagas: true,
             </>
           ) : null}
 
+          {avisosCoerenciaTemporal.length > 0 ? (
+            <section className="mb-8 border border-amber-200 border-l-4 border-l-amber-500 bg-amber-50 p-5 text-amber-950 print:hidden">
+              <p className="text-sm font-black uppercase tracking-wide">
+                Aviso de coerência temporal
+              </p>
+
+              <p className="mt-2 text-sm leading-6">
+                Revise as datas abaixo antes da emissão final do laudo.
+              </p>
+
+              <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
+                {avisosCoerenciaTemporal.map((aviso) => (
+                  <li key={aviso}>{aviso}</li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
           <CapaLaudo
             titulo={avaliacao.titulo}
             codigo={avaliacao.codigo}
@@ -1685,6 +1753,11 @@ vagas: true,
             dataReferencia={formatarData(
               avaliacao.dataReferencia,
             )}
+            dataEmissao={
+              laudoAtual?.dataEmissao
+                ? formatarData(laudoAtual.dataEmissao)
+                : undefined
+            }
           />
 
           <div className="mt-14 space-y-12 print:mt-0">
@@ -1792,6 +1865,11 @@ vagas: true,
                 }
                 valor={formatarMoeda(valorFinal)}
                 dataReferencia={formatarData(avaliacao.dataReferencia)}
+                dataEmissao={
+                  laudoAtual?.dataEmissao
+                    ? formatarData(laudoAtual.dataEmissao)
+                    : undefined
+                }
               />
             )}
 

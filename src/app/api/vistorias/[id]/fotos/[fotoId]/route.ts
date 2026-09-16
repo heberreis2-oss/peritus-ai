@@ -3,6 +3,7 @@ import path from "path";
 
 import { NextResponse } from "next/server";
 
+import { obterUsuarioSessao } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -53,6 +54,15 @@ export async function PATCH(
   request: Request,
   contexto: ContextoRota,
 ) {
+  const usuario = await obterUsuarioSessao();
+
+  if (!usuario) {
+    return respostaErro(
+      "Usuário não autenticado.",
+      401,
+    );
+  }
+
   const { id: vistoriaId, fotoId } =
     await contexto.params;
 
@@ -239,6 +249,15 @@ export async function DELETE(
   _request: Request,
   contexto: ContextoRota,
 ) {
+  const usuario = await obterUsuarioSessao();
+
+  if (!usuario) {
+    return respostaErro(
+      "Usuário não autenticado.",
+      401,
+    );
+  }
+
   const { id: vistoriaId, fotoId } =
     await contexto.params;
 
