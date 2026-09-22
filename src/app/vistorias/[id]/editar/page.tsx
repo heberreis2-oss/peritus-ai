@@ -32,6 +32,9 @@ export default async function EditarVistoriaPage({
       },
     }),
     prisma.avaliacao.findMany({
+      where: {
+        excluidoEm: null,
+      },
       orderBy: { criadoEm: "desc" },
       select: {
         id: true,

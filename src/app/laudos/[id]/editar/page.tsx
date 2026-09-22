@@ -791,6 +791,9 @@ export default async function EditarLaudoPage({
     }),
 
     prisma.avaliacao.findMany({
+      where: {
+        excluidoEm: null,
+      },
       orderBy: {
         criadoEm: "desc",
       },

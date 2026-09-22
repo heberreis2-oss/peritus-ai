@@ -70,6 +70,9 @@ export default async function EditarPesquisaMercadoPage({
         },
       }),
       prisma.avaliacao.findMany({
+        where: {
+          excluidoEm: null,
+        },
         select: {
           id: true,
           codigo: true,

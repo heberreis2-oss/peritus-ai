@@ -4,6 +4,9 @@ import Link from "next/link";
 
 export default async function NovaPesquisaMercadoPage() {
   const avaliacoes = await prisma.avaliacao.findMany({
+    where: {
+      excluidoEm: null,
+    },
     select: {
       id: true,
       codigo: true,

@@ -2,6 +2,7 @@ import AppLayout from "@/components/AppLayout";
 import DashboardCard from "@/components/DashboardCard";
 import { ExcluirAvaliacaoButton } from "@/components/avaliacoes/ExcluirAvaliacaoButton";
 import { prisma } from "@/lib/prisma";
+import { processarRetencao } from "@/lib/retencao/servico";
 import Link from "next/link";
 
 function ClipboardIcon() {
@@ -113,6 +114,8 @@ function obterEstiloStatus(status: string) {
 }
 
 export default async function Home() {
+  await processarRetencao();
+
   const agora = new Date();
   const limiteVistorias = new Date(agora);
 
@@ -129,6 +132,7 @@ export default async function Home() {
   ] = await Promise.all([
     prisma.avaliacao.count({
       where: {
+        excluidoEm: null,
         status: {
           in: [
             "RASCUNHO",
@@ -163,6 +167,9 @@ export default async function Home() {
 
     prisma.avaliacao.findMany({
       take: 10,
+      where: {
+        excluidoEm: null,
+      },
       orderBy: {
         criadoEm: "desc",
       },

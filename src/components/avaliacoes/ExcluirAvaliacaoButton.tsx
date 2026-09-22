@@ -38,7 +38,7 @@ export function ExcluirAvaliacaoButton({
     }
 
     const confirmado = window.confirm(
-      `Tem certeza de que deseja excluir a avaliação "${avaliacaoTitulo}"?\n\nEsta ação não poderá ser desfeita.`,
+      `Deseja enviar o trabalho "${avaliacaoTitulo}" para a lixeira?\n\nEle poderá ser restaurado durante 7 dias.`,
     );
 
     if (!confirmado) {
@@ -83,8 +83,8 @@ export function ExcluirAvaliacaoButton({
         }
       >
         {pendente
-          ? "Excluindo..."
-          : "Excluir"}
+          ? "Enviando..."
+          : "Excluir agora"}
       </button>
 
       {mensagemErro ? (

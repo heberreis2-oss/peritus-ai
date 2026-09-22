@@ -39,6 +39,7 @@ export default async function EditarMovimentacaoPage({
 
       prisma.avaliacao.findMany({
         where: {
+          excluidoEm: null,
           status: {
             not: "CANCELADA",
           },

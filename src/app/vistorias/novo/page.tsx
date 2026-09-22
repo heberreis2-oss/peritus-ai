@@ -19,6 +19,9 @@ export default async function NovaVistoriaPage() {
       },
     }),
     prisma.avaliacao.findMany({
+      where: {
+        excluidoEm: null,
+      },
       orderBy: [
         { criadoEm: "desc" },
       ],
