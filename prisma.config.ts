@@ -3,12 +3,20 @@
 import "dotenv/config";
 import { defineConfig } from "prisma/config";
 
+const runtimeDatabaseUrl = process.env["DATABASE_URL"];
+
+// O Supabase usa a porta 6543 para o pool transacional da aplicação.
+// Migrações precisam do modo de sessão (porta 5432) para manter a conexão.
+const migrationDatabaseUrl =
+  process.env["MIGRATION_DATABASE_URL"] ??
+  runtimeDatabaseUrl?.replace(/:6543(?=\/)/, ":5432");
+
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    url: migrationDatabaseUrl,
   },
 });
