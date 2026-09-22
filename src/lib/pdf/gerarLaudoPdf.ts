@@ -1,0 +1,914 @@
+import chromium from "@sparticuz/chromium";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import puppeteer, {
+  type Browser,
+  type CookieData,
+  type Page,
+} from "puppeteer-core";
+
+type ModoPdf =
+  | "rascunho"
+  | "final";
+
+type GerarLaudoPdfParams = {
+  avaliacaoId: string;
+  baseUrl: string;
+  cookie?: string | null;
+  modo?: ModoPdf;
+  pendencias?: string[];
+};
+
+function escaparHtml(
+  valor: string,
+) {
+  return valor
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+function transformarCookie(
+  cookie: string | null | undefined,
+  baseUrl: string,
+): CookieData[] {
+  if (!cookie) {
+    return [];
+  }
+
+  const url =
+    new URL(baseUrl);
+
+  const cookies: CookieData[] =
+    [];
+
+  const itens =
+    cookie
+      .split(";")
+      .map((item) =>
+        item.trim(),
+      )
+      .filter(Boolean);
+
+  for (const item of itens) {
+    const separador =
+      item.indexOf("=");
+
+    if (separador <= 0) {
+      continue;
+    }
+
+    const nome =
+      item
+        .slice(
+          0,
+          separador,
+        )
+        .trim();
+
+    const valor =
+      item.slice(
+        separador + 1,
+      );
+
+    if (!nome) {
+      continue;
+    }
+
+    cookies.push({
+      name: nome,
+      value: valor,
+      domain: url.hostname,
+      path: "/",
+      secure:
+        url.protocol === "https:",
+      httpOnly: true,
+    });
+  }
+
+  return cookies;
+}
+
+function criarCssPdf(
+  modoRascunho: boolean,
+) {
+  return `
+    @media print {
+      .laudo-cabecalho,
+      .laudo-rodape {
+        display: none !important;
+      }
+
+      ${
+        modoRascunho
+          ? `
+      body::before {
+        content: "RASCUNHO";
+        position: fixed;
+        top: 42%;
+        left: 8%;
+        z-index: 99999;
+
+        transform:
+          rotate(-32deg);
+
+        font-family:
+          Arial,
+          Helvetica,
+          sans-serif;
+
+        font-size:
+          92px;
+
+        font-weight:
+          800;
+
+        letter-spacing:
+          0.16em;
+
+        color:
+          rgba(
+            185,
+            28,
+            28,
+            0.10
+          );
+
+        pointer-events:
+          none;
+      }
+      `
+          : ""
+      }
+    }
+  `;
+}
+
+function criarScriptPagina(
+  modoRascunho: boolean,
+  pendencias: string[],
+) {
+  const pendenciasJson =
+    JSON.stringify(
+      pendencias,
+    ).replace(
+      /<\/script/gi,
+      "<\\/script",
+    );
+
+  return `
+    (() => {
+      const texto =
+        document.body.innerText;
+
+      const codigo =
+        texto.match(
+          /AVL-\\d{8}-[A-Z0-9]+/
+        )?.[0];
+
+      document.title =
+        codigo || "Avaliação";
+
+      ${
+        modoRascunho
+          ? `
+      const itensPendentes =
+        ${pendenciasJson};
+
+      const aviso =
+        document.createElement(
+          "section"
+        );
+
+      aviso.setAttribute(
+        "data-pdf-rascunho",
+        "true"
+      );
+
+      aviso.style.cssText = \`
+        margin: 0 0 18px 0;
+        padding: 14px 16px;
+        border: 1px solid #fca5a5;
+        border-left: 5px solid #dc2626;
+        background: #fef2f2;
+        color: #7f1d1d;
+        font-family: Arial, Helvetica, sans-serif;
+        font-size: 12px;
+        line-height: 1.5;
+      \`;
+
+      const titulo =
+        document.createElement(
+          "strong"
+        );
+
+      titulo.textContent =
+        "DOCUMENTO EM RASCUNHO — SEM VALIDADE TÉCNICA";
+
+      aviso.appendChild(
+        titulo
+      );
+
+      if (
+        itensPendentes.length >
+        0
+      ) {
+        const lista =
+          document.createElement(
+            "ul"
+          );
+
+        lista.style.cssText = \`
+          margin: 8px 0 0 18px;
+          padding: 0;
+        \`;
+
+        for (
+          const item of
+          itensPendentes
+        ) {
+          const li =
+            document.createElement(
+              "li"
+            );
+
+          li.textContent =
+            item;
+
+          lista.appendChild(
+            li
+          );
+        }
+
+        aviso.appendChild(
+          lista
+        );
+      }
+
+      document.body.prepend(
+        aviso
+      );
+      `
+          : ""
+      }
+
+      window.dispatchEvent(
+        new Event(
+          "resize"
+        )
+      );
+    })();
+  `;
+}
+
+function criarCabecalho(
+  codigoAvaliacao: string,
+  modoRascunho: boolean,
+) {
+  return `
+    <div style="
+      width: 100%;
+      margin: 0 15mm;
+      padding-bottom: 3px;
+
+      border-bottom:
+        1px solid #d4d4d8;
+
+      font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+
+      font-size:
+        8px;
+
+      color:
+        #52525b;
+
+      display:
+        flex;
+
+      justify-content:
+        space-between;
+
+      align-items:
+        center;
+    ">
+      <span style="
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        color: #18181b;
+      ">
+        PERITUS
+      </span>
+
+      <span>
+        ${escaparHtml(
+          codigoAvaliacao,
+        )}
+        ${
+          modoRascunho
+            ? " — RASCUNHO"
+            : ""
+        }
+      </span>
+    </div>
+  `;
+}
+
+function criarRodape(
+  modoRascunho: boolean,
+  ehLaudoJudicial: boolean,
+) {
+  const descricao =
+    modoRascunho
+      ? "RASCUNHO — Documento sem validade técnica"
+      : ehLaudoJudicial
+        ? "Parecer Técnico de Avaliação Mercadológica — Judicial"
+        : "Parecer Técnico de Avaliação Mercadológica";
+
+  const cor =
+    modoRascunho
+      ? "#b91c1c"
+      : "#71717a";
+
+  return `
+    <div style="
+      width: 100%;
+      margin: 0 15mm;
+      padding-top: 3px;
+
+      border-top:
+        1px solid #d4d4d8;
+
+      font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+
+      font-size:
+        8px;
+
+      color:
+        ${cor};
+
+      display:
+        flex;
+
+      justify-content:
+        space-between;
+
+      align-items:
+        center;
+    ">
+      <span>
+        ${escaparHtml(
+          descricao,
+        )}
+      </span>
+
+      <span>
+        Página
+        <span class="pageNumber"></span>
+        de
+        <span class="totalPages"></span>
+      </span>
+    </div>
+  `;
+}
+
+type ConfiguracaoNavegador = {
+  executablePath: string;
+  args: string[];
+};
+
+async function obterConfiguracaoNavegador(): Promise<ConfiguracaoNavegador> {
+  /*
+   * @sparticuz/chromium é usado no ambiente Linux/serverless
+   * (Netlify). Em desenvolvimento local no Windows, ele não
+   * fornece um executável Windows válido; por isso utilizamos
+   * Chrome/Edge já instalado na máquina.
+   */
+  if (process.platform !== "win32") {
+    return {
+      executablePath:
+        await chromium.executablePath(),
+      args:
+        chromium.args,
+    };
+  }
+
+  const caminhosPossiveis = [
+    process.env.PUPPETEER_EXECUTABLE_PATH,
+    process.env.CHROME_PATH,
+
+    process.env.LOCALAPPDATA
+      ? path.join(
+          process.env.LOCALAPPDATA,
+          "Google",
+          "Chrome",
+          "Application",
+          "chrome.exe",
+        )
+      : null,
+
+    process.env.PROGRAMFILES
+      ? path.join(
+          process.env.PROGRAMFILES,
+          "Google",
+          "Chrome",
+          "Application",
+          "chrome.exe",
+        )
+      : null,
+
+    process.env["PROGRAMFILES(X86)"]
+      ? path.join(
+          process.env["PROGRAMFILES(X86)"],
+          "Google",
+          "Chrome",
+          "Application",
+          "chrome.exe",
+        )
+      : null,
+
+    process.env.PROGRAMFILES
+      ? path.join(
+          process.env.PROGRAMFILES,
+          "Microsoft",
+          "Edge",
+          "Application",
+          "msedge.exe",
+        )
+      : null,
+
+    process.env["PROGRAMFILES(X86)"]
+      ? path.join(
+          process.env["PROGRAMFILES(X86)"],
+          "Microsoft",
+          "Edge",
+          "Application",
+          "msedge.exe",
+        )
+      : null,
+  ].filter(
+    (valor): valor is string =>
+      Boolean(valor),
+  );
+
+  const executablePath =
+    caminhosPossiveis.find(
+      (caminho) =>
+        existsSync(caminho),
+    );
+
+  if (!executablePath) {
+    throw new Error(
+      [
+        "Não foi encontrado um navegador compatível para gerar o PDF no Windows.",
+        "Instale Google Chrome ou Microsoft Edge,",
+        "ou defina PUPPETEER_EXECUTABLE_PATH com o caminho do executável.",
+      ].join(" "),
+    );
+  }
+
+  return {
+    executablePath,
+    args: [
+      "--disable-dev-shm-usage",
+    ],
+  };
+}
+
+async function aguardarImagens(
+  page: Page,
+) {
+  await page.evaluate(
+    async () => {
+      /*
+       * Fontes não devem bloquear
+       * indefinidamente a geração.
+       */
+      await Promise.race([
+        document.fonts.ready,
+        new Promise<void>(
+          (resolve) => {
+            window.setTimeout(
+              resolve,
+              2_000,
+            );
+          },
+        ),
+      ]);
+
+      const imagens =
+        Array.from(
+          document.images,
+        );
+
+      /*
+       * Cada imagem recebe um limite
+       * curto. Assim uma imagem externa
+       * problemática não segura todo o PDF.
+       */
+      await Promise.all(
+        imagens.map(
+          async (imagem) => {
+            if (
+              imagem.complete &&
+              imagem.naturalWidth >
+                0
+            ) {
+              return;
+            }
+
+            await Promise.race([
+              (async () => {
+                try {
+                  await imagem.decode();
+                } catch {
+                  await new Promise<void>(
+                    (resolve) => {
+                      const finalizar =
+                        () =>
+                          resolve();
+
+                      imagem.addEventListener(
+                        "load",
+                        finalizar,
+                        {
+                          once: true,
+                        },
+                      );
+
+                      imagem.addEventListener(
+                        "error",
+                        finalizar,
+                        {
+                          once: true,
+                        },
+                      );
+                    },
+                  );
+                }
+              })(),
+              new Promise<void>(
+                (resolve) => {
+                  window.setTimeout(
+                    resolve,
+                    3_000,
+                  );
+                },
+              ),
+            ]);
+          },
+        ),
+      );
+    },
+  );
+}
+
+export async function gerarLaudoPdf({
+  avaliacaoId,
+  baseUrl,
+  cookie,
+  modo = "rascunho",
+  pendencias = [],
+}: GerarLaudoPdfParams): Promise<Buffer> {
+  const modoRascunho =
+    modo === "rascunho";
+
+  const laudoUrl =
+    new URL(
+      `/avaliacoes/${avaliacaoId}/laudo`,
+      baseUrl,
+    );
+
+  laudoUrl.searchParams.set(
+    "modo",
+    modo,
+  );
+
+  const cookies =
+    transformarCookie(
+      cookie,
+      baseUrl,
+    );
+
+  let browser:
+    Browser | null =
+      null;
+
+  try {
+    chromium.setGraphicsMode =
+      false;
+
+    const configuracaoNavegador =
+      await obterConfiguracaoNavegador();
+
+    browser =
+      await puppeteer.launch({
+        args:
+          configuracaoNavegador.args,
+
+        executablePath:
+          configuracaoNavegador.executablePath,
+
+        headless:
+          true,
+
+        defaultViewport: {
+          width:
+            1280,
+
+          height:
+            900,
+
+          deviceScaleFactor:
+            1,
+        },
+      });
+
+    /*
+     * Repassa a sessão do usuário
+     * para o navegador usado
+     * na geração do PDF.
+     */
+    if (
+      cookies.length >
+      0
+    ) {
+      await browser.setCookie(
+        ...cookies,
+      );
+    }
+
+    const page =
+      await browser.newPage();
+
+    page.setDefaultTimeout(
+      30_000,
+    );
+
+    page.setDefaultNavigationTimeout(
+      30_000,
+    );
+
+    /*
+     * Abre a mesma página do laudo
+     * que existe no Peritus.
+     */
+    const resposta =
+      await page.goto(
+        laudoUrl.toString(),
+        {
+          /*
+           * Não aguardamos "networkidle2".
+           * O laudo pode manter requisições
+           * auxiliares abertas (mapa, imagens,
+           * telemetria etc.), atrasando o PDF.
+           */
+          waitUntil:
+            "domcontentloaded",
+
+          timeout:
+            30_000,
+        },
+      );
+
+    if (!resposta) {
+      throw new Error(
+        "A página do laudo não retornou resposta.",
+      );
+    }
+
+    if (!resposta.ok()) {
+      throw new Error(
+        [
+          "Não foi possível carregar a página do laudo.",
+          `Status HTTP: ${resposta.status()}.`,
+        ].join(" "),
+      );
+    }
+
+    await page.waitForSelector(
+      "body",
+      {
+        visible:
+          true,
+
+        timeout:
+          10_000,
+      },
+    );
+
+    /*
+     * Verifica se existe mapa
+     * dentro do laudo.
+     */
+    const mapas =
+      await page.$$(
+        "[data-laudo-mapa]",
+      );
+
+    const possuiMapa =
+      mapas.length >
+      0;
+
+    if (possuiMapa) {
+      try {
+        await page.waitForSelector(
+          '[data-laudo-mapa="pronto"]',
+          {
+            timeout:
+              4_000,
+          },
+        );
+      } catch {
+        /*
+         * O PDF continua mesmo
+         * se o mapa não utilizar
+         * a sinalização "pronto".
+         */
+      }
+    }
+
+    /*
+     * Utiliza o CSS de impressão.
+     */
+    await page.emulateMediaType(
+      "print",
+    );
+
+    /*
+     * Adiciona os estilos
+     * específicos do PDF.
+     */
+    await page.addStyleTag({
+      content:
+        criarCssPdf(
+          modoRascunho,
+        ),
+    });
+
+    /*
+     * Faz os ajustes necessários
+     * no documento antes do PDF.
+     */
+    await page.addScriptTag({
+      content:
+        criarScriptPagina(
+          modoRascunho,
+          pendencias,
+        ),
+    });
+
+    /*
+     * Aguarda fontes e imagens.
+     */
+    await aguardarImagens(
+      page,
+    );
+
+    /*
+     * Força atualização de
+     * componentes responsivos,
+     * inclusive mapas.
+     */
+    await page.evaluate(
+      () => {
+        window.dispatchEvent(
+          new Event(
+            "resize",
+          ),
+        );
+      },
+    );
+
+    /*
+     * Pequeno tempo para o layout
+     * terminar de estabilizar.
+     */
+    await new Promise<void>(
+      (resolve) => {
+        setTimeout(
+          resolve,
+          possuiMapa
+            ? 500
+            : 250,
+        );
+      },
+    );
+
+    /*
+     * Busca o código da avaliação
+     * mostrado no próprio laudo.
+     */
+    const codigoAvaliacao =
+      await page.evaluate(
+        () => {
+          const texto =
+            document.body.innerText;
+
+          const encontrado =
+            texto.match(
+              /AVL-\d{8}-[A-Z0-9]+/,
+            );
+
+          return (
+            encontrado?.[0] ??
+            "Avaliação"
+          );
+        },
+      );
+
+    /*
+     * Identifica se estamos
+     * trabalhando com um
+     * laudo judicial.
+     */
+    const ehLaudoJudicial =
+      await page.evaluate(
+        () => {
+          const texto =
+            document.body.innerText
+              .toLowerCase();
+
+          return (
+            texto.includes(
+              "ptam judicial",
+            ) ||
+            texto.includes(
+              "avaliação judicial",
+            )
+          );
+        },
+      );
+
+    /*
+     * Gera o PDF em A4.
+     */
+    const pdf =
+      await page.pdf({
+        format:
+          "A4",
+
+        printBackground:
+          true,
+
+        preferCSSPageSize:
+          true,
+
+        displayHeaderFooter:
+          true,
+
+        margin: {
+          top:
+            "18mm",
+
+          right:
+            "15mm",
+
+          bottom:
+            "18mm",
+
+          left:
+            "15mm",
+        },
+
+        headerTemplate:
+          criarCabecalho(
+            codigoAvaliacao,
+            modoRascunho,
+          ),
+
+        footerTemplate:
+          criarRodape(
+            modoRascunho,
+            ehLaudoJudicial,
+          ),
+      });
+
+    return Buffer.from(
+      pdf,
+    );
+  } catch (error) {
+    console.error(
+      "Erro ao gerar PDF com Chromium:",
+      error,
+    );
+
+    throw error;
+  } finally {
+    if (browser) {
+      await browser
+        .close()
+        .catch(
+          () =>
+            undefined,
+        );
+    }
+  }
+}
