@@ -13,6 +13,7 @@ export default async function NovaMovimentacaoPage() {
   const avaliacoes =
     await prisma.avaliacao.findMany({
       where: {
+        excluidoEm: null,
         status: {
           not: "CANCELADA",
         },

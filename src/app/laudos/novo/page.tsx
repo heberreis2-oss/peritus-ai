@@ -515,6 +515,7 @@ export default async function NovoLaudoPage({
 
     prisma.avaliacao.findMany({
       where: {
+        excluidoEm: null,
         status: {
           not: "CANCELADA",
         },

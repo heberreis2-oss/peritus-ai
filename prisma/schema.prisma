@@ -321,22 +321,27 @@ model Avaliacao {
   profissionalId String?
   profissional   Profissional? @relation(fields: [profissionalId], references: [id], onDelete: SetNull)
 
-  titulo               String
-  finalidade           FinalidadeAvaliacao
-  naturezaTrabalho     NaturezaTrabalho    @default(EXTRAJUDICIAL)
-  dataVistoria         DateTime?
-  dataReferencia       DateTime?
-  valorAvaliado        Decimal?            @db.Decimal(15, 2)
-  valorMetroQuadrado   Decimal?            @db.Decimal(15, 2)
-  metodoAvaliacao      String?
-  grauFundamentacao    String?
-  grauPrecisao         String?
-  responsavelTecnico   String?
-  registroProfissional String?
-  observacoes          String?
-  status               StatusAvaliacao     @default(RASCUNHO)
-  criadoEm             DateTime            @default(now())
-  atualizadoEm         DateTime            @updatedAt
+  titulo                   String
+  finalidade               FinalidadeAvaliacao
+  naturezaTrabalho         NaturezaTrabalho    @default(EXTRAJUDICIAL)
+  dataVistoria             DateTime?
+  dataReferencia           DateTime?
+  valorAvaliado            Decimal?            @db.Decimal(15, 2)
+  valorMetroQuadrado       Decimal?            @db.Decimal(15, 2)
+  metodoAvaliacao          String?
+  grauFundamentacao        String?
+  grauPrecisao             String?
+  responsavelTecnico       String?
+  registroProfissional     String?
+  observacoes              String?
+  status                   StatusAvaliacao     @default(RASCUNHO)
+  // Trabalhos permanecem disponíveis por 60 dias. Ao vencerem, são
+  // enviados à lixeira por 7 dias antes da remoção definitiva.
+  retencaoAte              DateTime
+  excluidoEm               DateTime?
+  excluirDefinitivamenteEm DateTime?
+  criadoEm                 DateTime            @default(now())
+  atualizadoEm             DateTime            @updatedAt
 
   pesquisas                 PesquisaMercado[]
   laudos                    Laudo[]
@@ -353,6 +358,9 @@ model Avaliacao {
   @@index([imovelId])
   @@index([profissionalId])
   @@index([status])
+  @@index([retencaoAte])
+  @@index([excluidoEm])
+  @@index([excluirDefinitivamenteEm])
 }
 
 model DadosJudiciais {

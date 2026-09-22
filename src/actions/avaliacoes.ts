@@ -3,6 +3,13 @@
 import { prisma } from "@/lib/prisma";
 import { obterUsuarioSessao } from "@/lib/auth";
 import {
+  calcularExclusaoDefinitiva,
+  calcularNovaRetencao,
+} from "@/lib/retencao/config";
+import {
+  excluirAvaliacaoDefinitivamente,
+} from "@/lib/retencao/servico";
+import {
   avaliacaoSchema,
   type AvaliacaoFormData,
   type AvaliacaoFormField,
@@ -525,6 +532,9 @@ export async function criarAvaliacao(
           codigo:
             gerarCodigoAvaliacao(),
 
+          retencaoAte:
+            calcularNovaRetencao(),
+
           ...montarDadosAvaliacaoBase(
             dados,
             resultadoProfissional.profissional,
@@ -735,9 +745,16 @@ export async function excluirAvaliacao(
       };
     }
 
-    await prisma.avaliacao.delete({
+    const agora = new Date();
+
+    await prisma.avaliacao.update({
       where: {
         id,
+      },
+      data: {
+        excluidoEm: agora,
+        excluirDefinitivamenteEm:
+          calcularExclusaoDefinitiva(agora),
       },
     });
 
@@ -749,7 +766,7 @@ export async function excluirAvaliacao(
     return {
       sucesso: true,
       mensagem:
-        "Avaliação excluída com sucesso.",
+        "Trabalho enviado à lixeira. Ele poderá ser recuperado durante 7 dias.",
     };
   } catch (erro) {
     console.error(
@@ -757,23 +774,137 @@ export async function excluirAvaliacao(
       erro,
     );
 
-    if (
-      typeof erro === "object" &&
-      erro !== null &&
-      "code" in erro &&
-      erro.code === "P2003"
-    ) {
-      return {
-        sucesso: false,
-        mensagem:
-          "Esta avaliação possui registros vinculados. Exclua primeiro as vistorias, pesquisas, laudos ou movimentações relacionadas.",
-      };
-    }
-
     return {
       sucesso: false,
       mensagem:
         "Não foi possível excluir a avaliação. Tente novamente.",
+    };
+  }
+}
+
+export async function manterAvaliacaoPorMais60Dias(
+  id: string,
+): Promise<ExcluirAvaliacaoActionState> {
+  await exigirUsuarioAutenticado();
+
+  if (!id) {
+    return {
+      sucesso: false,
+      mensagem:
+        "Não foi possível identificar o trabalho.",
+    };
+  }
+
+  try {
+    await prisma.avaliacao.update({
+      where: {
+        id,
+        excluidoEm: null,
+      },
+      data: {
+        retencaoAte:
+          calcularNovaRetencao(),
+      },
+    });
+
+    revalidatePath("/");
+    revalidatePath("/avaliacoes");
+
+    return {
+      sucesso: true,
+      mensagem:
+        "Trabalho mantido por mais 60 dias.",
+    };
+  } catch (erro) {
+    console.error(
+      "Erro ao prorrogar retenção da avaliação:",
+      erro,
+    );
+
+    return {
+      sucesso: false,
+      mensagem:
+        "Não foi possível prorrogar o prazo do trabalho.",
+    };
+  }
+}
+
+export async function restaurarAvaliacao(
+  id: string,
+): Promise<ExcluirAvaliacaoActionState> {
+  await exigirUsuarioAutenticado();
+
+  try {
+    await prisma.avaliacao.update({
+      where: {
+        id,
+        excluidoEm: {
+          not: null,
+        },
+      },
+      data: {
+        retencaoAte:
+          calcularNovaRetencao(),
+        excluidoEm: null,
+        excluirDefinitivamenteEm: null,
+      },
+    });
+
+    revalidatePath("/");
+    revalidatePath("/avaliacoes");
+
+    return {
+      sucesso: true,
+      mensagem:
+        "Trabalho restaurado e mantido por mais 60 dias.",
+    };
+  } catch (erro) {
+    console.error(
+      "Erro ao restaurar avaliação:",
+      erro,
+    );
+
+    return {
+      sucesso: false,
+      mensagem:
+        "Não foi possível restaurar o trabalho.",
+    };
+  }
+}
+
+export async function excluirAvaliacaoAgora(
+  id: string,
+): Promise<ExcluirAvaliacaoActionState> {
+  await exigirUsuarioAutenticado();
+
+  try {
+    const resultado =
+      await excluirAvaliacaoDefinitivamente(id);
+
+    revalidatePath("/");
+    revalidatePath("/avaliacoes");
+
+    return resultado.excluida
+      ? {
+          sucesso: true,
+          mensagem:
+            "Trabalho e dados sem utilização foram excluídos definitivamente.",
+        }
+      : {
+          sucesso: false,
+          mensagem:
+            "O trabalho não foi encontrado.",
+        };
+  } catch (erro) {
+    console.error(
+      "Erro ao excluir avaliação definitivamente:",
+      erro,
+    );
+
+    return {
+      sucesso: false,
+      mensagem:
+        "Não foi possível excluir definitivamente o trabalho.",
     };
   }
 }

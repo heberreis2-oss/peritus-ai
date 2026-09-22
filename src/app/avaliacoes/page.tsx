@@ -1,10 +1,18 @@
 import AppLayout from "@/components/AppLayout";
+import { ExcluirAvaliacaoButton } from "@/components/avaliacoes/ExcluirAvaliacaoButton";
+import { RetencaoAvaliacaoActions } from "@/components/avaliacoes/RetencaoAvaliacaoActions";
+import {
+  DIAS_AVISO_VENCIMENTO,
+  diasAte,
+} from "@/lib/retencao/config";
+import { processarRetencao } from "@/lib/retencao/servico";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 
 type AvaliacoesPageProps = {
   searchParams: Promise<{
     busca?: string;
+    lixeira?: string;
   }>;
 };
 
@@ -84,11 +92,20 @@ export default async function AvaliacoesPage({
 }: AvaliacoesPageProps) {
   const parametros = await searchParams;
   const busca = parametros.busca?.trim() ?? "";
+  const exibirLixeira =
+    parametros.lixeira === "1";
+
+  // Garante a retenção mesmo em instalações pessoais sem agendador.
+  await processarRetencao();
 
   const avaliacoes =
     await prisma.avaliacao.findMany({
-      where: busca
-        ? {
+      where: {
+        excluidoEm: exibirLixeira
+          ? { not: null }
+          : null,
+        ...(busca
+          ? {
             OR: [
               {
                 codigo: {
@@ -124,7 +141,8 @@ export default async function AvaliacoesPage({
               },
             ],
           }
-        : undefined,
+          : {}),
+      },
 
       select: {
         id: true,
@@ -133,6 +151,8 @@ export default async function AvaliacoesPage({
         finalidade: true,
         dataVistoria: true,
         status: true,
+        retencaoAte: true,
+        excluirDefinitivamenteEm: true,
 
         cliente: {
           select: {
@@ -163,18 +183,40 @@ export default async function AvaliacoesPage({
       activeItem="Avaliações"
     >
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <Link
-          href="/avaliacoes/novo"
-          className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
-        >
-          + Nova Avaliação
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/avaliacoes/novo"
+            className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
+          >
+            + Nova Avaliação
+          </Link>
+
+          <Link
+            href={
+              exibirLixeira
+                ? "/avaliacoes"
+                : "/avaliacoes?lixeira=1"
+            }
+            className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            {exibirLixeira
+              ? "Voltar aos trabalhos"
+              : "Lixeira"}
+          </Link>
+        </div>
 
         <form
           action="/avaliacoes"
           method="get"
           className="flex w-full gap-2 sm:max-w-md"
         >
+          {exibirLixeira ? (
+            <input
+              type="hidden"
+              name="lixeira"
+              value="1"
+            />
+          ) : null}
           <input
             type="search"
             name="busca"
@@ -192,9 +234,15 @@ export default async function AvaliacoesPage({
         </form>
       </div>
 
+      <div className="mb-5 rounded-xl border border-blue-200 bg-blue-50 px-5 py-4 text-sm leading-6 text-blue-900">
+        {exibirLixeira
+          ? "Os trabalhos permanecem na lixeira por 7 dias. Nesse período, você pode restaurá-los ou excluí-los definitivamente."
+          : "Os trabalhos são mantidos por 60 dias. Você receberá um aviso visual nos 7 dias finais e poderá prorrogar o prazo por mais 60 dias."}
+      </div>
+
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1000px] text-left">
+          <table className="w-full min-w-[1200px] text-left">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
                 <th className="px-5 py-4">
@@ -219,6 +267,12 @@ export default async function AvaliacoesPage({
 
                 <th className="px-5 py-4">
                   Status
+                </th>
+
+                <th className="px-5 py-4">
+                  {exibirLixeira
+                    ? "Exclusão definitiva"
+                    : "Retenção"}
                 </th>
 
                 <th className="px-5 py-4 text-right">
@@ -275,20 +329,71 @@ export default async function AvaliacoesPage({
                     </span>
                   </td>
 
-                  <td className="px-5 py-4 text-right">
-                    <Link
-                      href={`/avaliacoes/${avaliacao.id}`}
-                      className="mr-3 text-sm font-semibold text-blue-600 hover:text-blue-800"
-                    >
-                      Ver
-                    </Link>
+                  <td className="px-5 py-4 text-sm">
+                    {exibirLixeira ? (
+                      <span className="font-medium text-rose-700">
+                        {avaliacao.excluirDefinitivamenteEm
+                          ? `${diasAte(avaliacao.excluirDefinitivamenteEm)} dia(s)`
+                          : "Pendente"}
+                      </span>
+                    ) : (
+                      <div>
+                        <span
+                          className={
+                            diasAte(avaliacao.retencaoAte) <=
+                            DIAS_AVISO_VENCIMENTO
+                              ? "font-semibold text-amber-700"
+                              : "text-slate-600"
+                          }
+                        >
+                          {diasAte(avaliacao.retencaoAte)} dia(s)
+                        </span>
+                        {diasAte(avaliacao.retencaoAte) <=
+                        DIAS_AVISO_VENCIMENTO ? (
+                          <p className="mt-1 text-xs text-amber-700">
+                            Vencimento próximo
+                          </p>
+                        ) : null}
+                      </div>
+                    )}
+                  </td>
 
-                    <Link
-                      href={`/avaliacoes/${avaliacao.id}/editar`}
-                      className="text-sm font-semibold text-slate-600 hover:text-slate-900"
-                    >
-                      Editar
-                    </Link>
+                  <td className="px-5 py-4 text-right">
+                    {exibirLixeira ? (
+                      <RetencaoAvaliacaoActions
+                        avaliacaoId={avaliacao.id}
+                        titulo={avaliacao.titulo}
+                        naLixeira
+                      />
+                    ) : (
+                      <div className="flex flex-col items-end gap-2">
+                        <div>
+                          <Link
+                            href={`/avaliacoes/${avaliacao.id}`}
+                            className="mr-3 text-sm font-semibold text-blue-600 hover:text-blue-800"
+                          >
+                            Ver
+                          </Link>
+
+                          <Link
+                            href={`/avaliacoes/${avaliacao.id}/editar`}
+                            className="text-sm font-semibold text-slate-600 hover:text-slate-900"
+                          >
+                            Editar
+                          </Link>
+                        </div>
+
+                        <RetencaoAvaliacaoActions
+                          avaliacaoId={avaliacao.id}
+                          titulo={avaliacao.titulo}
+                        />
+
+                        <ExcluirAvaliacaoButton
+                          avaliacaoId={avaliacao.id}
+                          avaliacaoTitulo={avaliacao.titulo}
+                        />
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -296,12 +401,14 @@ export default async function AvaliacoesPage({
               {avaliacoes.length === 0 && (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={8}
                     className="px-5 py-12 text-center text-sm text-slate-500"
                   >
                     {busca
                       ? "Nenhuma avaliação encontrada para a pesquisa informada."
-                      : "Nenhuma avaliação cadastrada."}
+                      : exibirLixeira
+                        ? "A lixeira está vazia."
+                        : "Nenhuma avaliação cadastrada."}
                   </td>
                 </tr>
               )}
