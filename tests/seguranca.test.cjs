@@ -7,10 +7,25 @@ const ts = require('typescript');
 const { createHash } = require('node:crypto');
 const root = path.resolve(__dirname, '..');
 
+function caminhoPortavel(file) {
+  return file.replace(/\\/g, '/');
+}
+
 function arquivos(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((item) =>
-    item.isDirectory() ? arquivos(path.join(dir, item.name)) : [path.join(dir, item.name)]);
+    item.isDirectory() ? arquivos(path.join(dir, item.name)) : [caminhoPortavel(path.join(dir, item.name))]);
 }
+
+test('seleção de arquivos funciona com caminhos do Windows e do Linux', () => {
+  for (const separador of ['/', '\\']) {
+    const arquivo = (...partes) => caminhoPortavel(partes.join(separador));
+    assert.equal(arquivo('projeto', 'src', 'app', 'login', 'actions.ts').endsWith('/login/actions.ts'), true);
+    assert.equal(arquivo('projeto', 'src', 'app', 'login', 'page.tsx').endsWith('/login/page.tsx'), true);
+    assert.equal(arquivo('projeto', 'src', 'app', 'api', 'retencao', 'route.ts').includes('/retencao/'), true);
+    assert.equal(arquivo('projeto', 'src', 'app', 'api', 'arquivos', 'route.ts').endsWith('/route.ts'), true);
+    assert.equal(/\/(page|layout)\.tsx$/.test(arquivo('projeto', 'src', 'app', 'page.tsx')), true);
+  }
+});
 
 // Executa o código real com dependências simuladas: nenhum banco, rede ou build.
 function carregar(file, dependencias = {}, env = {}) {
@@ -97,6 +112,7 @@ test('operações antes desprotegidas recusam acesso antes de usar dados do form
 
 test('todos os endpoints de usuário retornam 401 sem consultar dados ou serviços', async () => {
   const files = arquivos(path.join(root, 'src/app')).filter((p) => p.endsWith('/route.ts') && !p.includes('/retencao/'));
+  assert.ok(files.length > 0, 'Nenhum endpoint foi encontrado para testar');
   for (const file of files) {
     const route = carregar(path.relative(root, file), {
       '@/lib/auth': { obterUsuarioSessao: async () => null },
@@ -112,7 +128,9 @@ test('todos os endpoints de usuário retornam 401 sem consultar dados ou serviç
 });
 
 test('todas as páginas privadas e ações inline exigem sessão antes do trabalho', () => {
-  for (const file of arquivos(path.join(root, 'src/app')).filter((p) => p.endsWith('/page.tsx') && !p.endsWith('/login/page.tsx'))) {
+  const files = arquivos(path.join(root, 'src/app')).filter((p) => p.endsWith('/page.tsx') && !p.endsWith('/login/page.tsx'));
+  assert.ok(files.length > 0, 'Nenhuma página privada foi encontrada para testar');
+  for (const file of files) {
     const ast = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     function visitar(node) {
       if (ts.isFunctionDeclaration(node) && node.modifiers?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword)) {
