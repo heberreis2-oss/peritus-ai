@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import { FinalidadeAvaliacao } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
@@ -15,7 +16,6 @@ const statusOptions = [
   { value: "RASCUNHO", label: "Rascunho" },
   { value: "EM_ELABORACAO", label: "Em elaboração" },
   { value: "REVISAO", label: "Em revisão" },
-  { value: "CONCLUIDO", label: "Concluído" },
   { value: "CANCELADO", label: "Cancelado" },
 ];
 
@@ -161,6 +161,7 @@ async function regenerarConclusaoLaudo(
   id: string,
 ) {
   "use server";
+  await exigirSessaoPagina();
 
   const laudo = await prisma.laudo.findUnique({
     where: {
@@ -651,6 +652,8 @@ async function regenerarConclusaoLaudo(
   await prisma.laudo.update({
     where: {
       id,
+      status: { notIn: ["CONCLUIDO", "CANCELADO"] },
+      OR: [{ arquivoUrl: null }, { arquivoUrl: { not: { startsWith: "/api/arquivos/laudos/" } } }],
     },
 
     data: {
@@ -692,6 +695,7 @@ async function regenerarConclusaoLaudo(
 
 async function atualizarLaudo(id: string, formData: FormData) {
   "use server";
+  await exigirSessaoPagina();
 
   const codigo = texto(formData, "codigo");
   const titulo = texto(formData, "titulo");
@@ -701,6 +705,9 @@ async function atualizarLaudo(id: string, formData: FormData) {
   const imovelId = texto(formData, "imovelId");
   const avaliacaoId = textoOpcional(formData, "avaliacaoId");
   const status = texto(formData, "status");
+  if (!["RASCUNHO", "EM_ELABORACAO", "REVISAO", "CANCELADO"].includes(status)) {
+    throw new Error("Use a emissão oficial para concluir e preservar o PDF do laudo.");
+  }
 
   if (
     !codigo ||
@@ -717,6 +724,8 @@ async function atualizarLaudo(id: string, formData: FormData) {
   await prisma.laudo.update({
     where: {
       id,
+      status: { notIn: ["CONCLUIDO", "CANCELADO"] },
+      OR: [{ arquivoUrl: null }, { arquivoUrl: { not: { startsWith: "/api/arquivos/laudos/" } } }],
     },
     data: {
       codigo,
@@ -738,7 +747,6 @@ async function atualizarLaudo(id: string, formData: FormData) {
       descricaoImovel: textoOpcional(formData, "descricaoImovel"),
       conclusao: textoOpcional(formData, "conclusao"),
       observacoes: textoOpcional(formData, "observacoes"),
-      arquivoUrl: textoOpcional(formData, "arquivoUrl"),
       status: status as never,
     },
   });
@@ -753,6 +761,8 @@ async function atualizarLaudo(id: string, formData: FormData) {
 export default async function EditarLaudoPage({
   params,
 }: EditarLaudoPageProps) {
+  await exigirSessaoPagina();
+
   const { id } = await params;
 
   const [laudo, clientes, imoveis, avaliacoes] = await Promise.all([
@@ -808,6 +818,9 @@ export default async function EditarLaudoPage({
 
   if (!laudo) {
     notFound();
+  }
+  if (laudo.status === "CONCLUIDO" || laudo.status === "CANCELADO" || laudo.arquivoUrl?.startsWith("/api/arquivos/laudos/")) {
+    redirect(`/laudos/${id}`);
   }
 
   const finalidades =
@@ -1155,39 +1168,7 @@ export default async function EditarLaudoPage({
               />
             </div>
 
-            <div>
-              <label
-                htmlFor="registroProfissional"
-                className="mb-2 block text-sm font-medium text-slate-700"
-              >
-                Registro profissional
-              </label>
-              <input
-                id="registroProfissional"
-                name="registroProfissional"
-                type="text"
-                defaultValue={laudo.registroProfissional ?? ""}
-                placeholder="Ex.: CREA, CAU ou CNAI"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-              />
-            </div>
 
-            <div className="md:col-span-2">
-              <label
-                htmlFor="arquivoUrl"
-                className="mb-2 block text-sm font-medium text-slate-700"
-              >
-                URL do arquivo
-              </label>
-              <input
-                id="arquivoUrl"
-                name="arquivoUrl"
-                type="url"
-                defaultValue={laudo.arquivoUrl ?? ""}
-                placeholder="https://..."
-                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-              />
-            </div>
           </div>
         </section>
 

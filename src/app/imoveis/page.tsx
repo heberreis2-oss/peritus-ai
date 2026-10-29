@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import {
   obterLabelStatusImovel,
@@ -41,6 +42,8 @@ function montarEndereco(imovel: {
 export default async function ImoveisPage({
   searchParams,
 }: ImoveisPageProps) {
+  await exigirSessaoPagina();
+
   const parametros = await searchParams;
   const pesquisa = parametros.q?.trim() ?? "";
 

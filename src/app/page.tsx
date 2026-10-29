@@ -1,8 +1,8 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import DashboardCard from "@/components/DashboardCard";
 import { ExcluirAvaliacaoButton } from "@/components/avaliacoes/ExcluirAvaliacaoButton";
 import { prisma } from "@/lib/prisma";
-import { processarRetencao } from "@/lib/retencao/servico";
 import Link from "next/link";
 
 function ClipboardIcon() {
@@ -114,7 +114,7 @@ function obterEstiloStatus(status: string) {
 }
 
 export default async function Home() {
-  await processarRetencao();
+  await exigirSessaoPagina();
 
   const agora = new Date();
   const limiteVistorias = new Date(agora);

@@ -1,5 +1,5 @@
-import { randomUUID } from "crypto";
-import { mkdir, unlink, writeFile } from "fs/promises";
+import { gravarFotoPrivada } from "@/lib/arquivos/fotos";
+import { removerFoto } from "@/lib/arquivos/storage";
 import path from "path";
 
 import { NextResponse } from "next/server";
@@ -25,7 +25,6 @@ type ContextoRota = {
 };
 
 type ArquivoSalvo = {
-  caminhoFisico: string;
   caminhoPublico: string;
   nomeOriginal: string;
   tipoMime: string;
@@ -116,7 +115,7 @@ async function removerArquivosSalvos(
 ) {
   await Promise.allSettled(
     arquivos.map((arquivo) =>
-      unlink(arquivo.caminhoFisico),
+      removerFoto(arquivo.caminhoPublico),
     ),
   );
 }
@@ -232,59 +231,18 @@ export async function POST(
     ...(ambienteId ? [ambienteId] : []),
   );
 
-  const pastaFisica = path.join(
-    process.cwd(),
-    "public",
-    pastaRelativa,
-  );
 
   const arquivosSalvos: ArquivoSalvo[] =
     [];
 
   try {
-    await mkdir(pastaFisica, {
-      recursive: true,
-    });
-
-    for (const arquivo of arquivos) {
-      const extensao =
-        TIPOS_PERMITIDOS.get(arquivo.type);
-
-      if (!extensao) {
-        throw new Error(
-          `Tipo de arquivo não suportado: ${arquivo.type}`,
-        );
-      }
-
-      const nomeSalvo = `${randomUUID()}.${extensao}`;
-
-      const caminhoFisico = path.join(
-        pastaFisica,
-        nomeSalvo,
-      );
-
-      const caminhoPublico = `/${pastaRelativa
-        .split(path.sep)
-        .join("/")}/${nomeSalvo}`;
-
-      const buffer = Buffer.from(
-        await arquivo.arrayBuffer(),
-      );
-
-      await writeFile(
-        caminhoFisico,
-        buffer,
-        {
-          flag: "wx",
-        },
-      );
-
+for (const arquivo of arquivos) {
+      const foto = await gravarFotoPrivada(arquivo, pastaRelativa.split(path.sep).join("/"));
       arquivosSalvos.push({
-        caminhoFisico,
-        caminhoPublico,
+        caminhoPublico: foto.referencia,
         nomeOriginal: arquivo.name,
-        tipoMime: arquivo.type,
-        tamanho: arquivo.size,
+        tipoMime: foto.tipoMime,
+        tamanho: foto.tamanho,
       });
     }
 

@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
     import { prisma } from "@/lib/prisma";
     import {
@@ -91,6 +92,8 @@ import AppLayout from "@/components/AppLayout";
     export default async function PesquisasPage({
       params,
     }: PesquisasPageProps) {
+  await exigirSessaoPagina();
+
       const { id } = await params;
 
       const avaliacao =

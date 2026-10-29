@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
@@ -20,6 +21,7 @@ function criarCodigoVistoria() {
 
 async function criarVistoria(formData: FormData) {
   "use server";
+  await exigirSessaoPagina();
 
   const avaliacaoId = String(formData.get("avaliacaoId") ?? "");
   const titulo = String(formData.get("titulo") ?? "").trim();
@@ -118,6 +120,8 @@ async function criarVistoria(formData: FormData) {
 }
 
 export default async function NovaVistoriaPage({ params }: PageProps) {
+  await exigirSessaoPagina();
+
   const { id } = await params;
 
   const avaliacao = await prisma.avaliacao.findUnique({

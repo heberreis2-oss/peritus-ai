@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
@@ -70,6 +71,8 @@ function formatarData(data: Date | null) {
 export default async function PesquisaMercadoPage({
   searchParams,
 }: PesquisaMercadoPageProps) {
+  await exigirSessaoPagina();
+
   const { q } = await searchParams;
   const termoPesquisa = q?.trim() ?? "";
 

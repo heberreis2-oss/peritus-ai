@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import NovoImovelForm from "@/components/imoveis/form/NovoImovelForm";
 import { StatusCadastro } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -27,6 +28,8 @@ function obterDestinoSeguro(returnTo?: string) {
 export default async function NovoImovelPage({
   searchParams,
 }: NovoImovelPageProps) {
+  await exigirSessaoPagina();
+
   const parametros = await searchParams;
 
   const clienteId =

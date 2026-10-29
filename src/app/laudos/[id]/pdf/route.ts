@@ -1,3 +1,6 @@
+import { obterUsuarioSessao } from "@/lib/auth";
+import { lerPdfPreservado } from "@/lib/laudos/arquivoPreservado";
+import { obterOrigemServidor } from "@/lib/arquivos/origemServidor";
 import { gerarLaudoPdf } from "@/lib/pdf/gerarLaudoPdf";
 import { prisma } from "@/lib/prisma";
 import type { NextRequest } from "next/server";
@@ -13,36 +16,6 @@ type RouteContext = {
 };
 
 type ModoLaudo = "rascunho" | "final";
-
-function obterBaseUrl(
-  request: NextRequest,
-): string {
-  const configuredUrl =
-    process.env.APP_URL ??
-    process.env.NEXT_PUBLIC_APP_URL;
-
-  if (configuredUrl) {
-    return configuredUrl.replace(/\/$/, "");
-  }
-
-  const forwardedHost =
-    request.headers.get(
-      "x-forwarded-host",
-    );
-
-  const forwardedProtocol =
-    request.headers.get(
-      "x-forwarded-proto",
-    );
-
-  if (forwardedHost) {
-    return `${
-      forwardedProtocol ?? "https"
-    }://${forwardedHost}`;
-  }
-
-  return request.nextUrl.origin;
-}
 
 function normalizarNomeArquivo(
   value: string,
@@ -60,6 +33,7 @@ export async function GET(
   request: NextRequest,
   { params }: RouteContext,
 ) {
+  if (!(await obterUsuarioSessao())) return new Response(null, { status: 401, headers: { "Cache-Control": "no-store" } });
   try {
     const { id } = await params;
 
@@ -87,6 +61,7 @@ export async function GET(
           avaliacaoId: true,
           status: true,
           dataEmissao: true,
+          arquivoUrl: true,
         },
       });
 
@@ -131,7 +106,7 @@ export async function GET(
       );
 
     const modo: ModoLaudo =
-      modoSolicitado === "final"
+      laudo.status === "CONCLUIDO" || modoSolicitado === "final"
         ? "final"
         : "rascunho";
 
@@ -150,23 +125,12 @@ export async function GET(
       );
     }
 
-    const baseUrl =
-      obterBaseUrl(request);
-
-    const cookie =
-      request.headers.get("cookie");
-
-    const pdf =
-      await gerarLaudoPdf({
-        avaliacaoId:
-          laudo.avaliacaoId,
-
-        baseUrl,
-
-        cookie,
-
-        modo,
-      });
+    if (modo === "final" && !laudo.arquivoUrl?.startsWith("/api/arquivos/laudos/")) {
+      return Response.json({ error: "Este laudo não possui PDF preservado. Emita uma nova versão; o original não será regenerado." }, { status: 409, headers: { "Cache-Control": "no-store" } });
+    }
+    const pdf = modo === "final"
+      ? await lerPdfPreservado(laudo.arquivoUrl!)
+      : await gerarLaudoPdf({ avaliacaoId: laudo.avaliacaoId, laudoId: laudo.id, baseUrl: obterOrigemServidor(), cookie: request.headers.get("cookie"), modo });
 
     const identificadorArquivo =
       laudo.codigo || id;

@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import EditarAmbienteForm from "@/components/vistorias/EditarAmbienteForm";
 import { prisma } from "@/lib/prisma";
@@ -14,6 +15,8 @@ type Props = {
 export default async function EditarAmbientePage({
   params,
 }: Props) {
+  await exigirSessaoPagina();
+
   const { id, vistoriaId, ambienteId } = await params;
 
   const ambiente =

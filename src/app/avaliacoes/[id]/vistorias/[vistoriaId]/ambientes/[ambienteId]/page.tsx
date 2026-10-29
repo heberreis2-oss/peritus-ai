@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -17,6 +18,8 @@ type Props = {
 export default async function AmbienteDetalhesPage({
   params,
 }: Props) {
+  await exigirSessaoPagina();
+
   const { id, vistoriaId, ambienteId } = await params;
 
   const ambiente =

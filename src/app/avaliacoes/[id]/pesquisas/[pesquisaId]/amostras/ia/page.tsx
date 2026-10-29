@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
@@ -50,6 +51,8 @@ function formatarDecimal(
 export default async function PesquisaInteligentePage({
   params,
 }: PesquisaInteligentePageProps) {
+  await exigirSessaoPagina();
+
   const {
     id: avaliacaoId,
     pesquisaId,

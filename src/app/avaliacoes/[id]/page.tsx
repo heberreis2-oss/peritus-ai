@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
@@ -320,6 +321,8 @@ export default async function AvaliacaoDetalhesPage({
   params,
   searchParams,
 }: AvaliacaoDetalhesPageProps) {
+  await exigirSessaoPagina();
+
   const { id } = await params;
 
   const {

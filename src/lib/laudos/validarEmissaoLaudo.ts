@@ -1,5 +1,6 @@
 "use server";
 
+import { exigirSessaoPagina } from "@/lib/auth";
 import { obterPesquisaPrincipal } from "@/actions/pesquisaMercado";
 import {
   analisarPesquisaMercado,
@@ -92,6 +93,7 @@ function obterAreaAvalianda(imovel: {
 export async function obterPendenciasEmissaoLaudo(
   avaliacaoId: string,
 ): Promise<string[]> {
+  await exigirSessaoPagina();
   const [avaliacao, pesquisaPrincipal] =
     await Promise.all([
       prisma.avaliacao.findUnique({

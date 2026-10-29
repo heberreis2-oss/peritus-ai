@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -60,6 +61,8 @@ function formatarEnum(valor?: string | null) {
 export default async function ImovelPage({
   params,
 }: Props) {
+  await exigirSessaoPagina();
+
   const { id } = await params;
 
   const imovel = await prisma.imovel.findUnique({

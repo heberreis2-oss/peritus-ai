@@ -394,6 +394,8 @@ export async function salvarResultadoAvaliacao(
 
       prisma.laudo.updateMany({
         where: {
+          status: { notIn: ["CONCLUIDO", "CANCELADO"] },
+          OR: [{ arquivoUrl: null }, { arquivoUrl: { not: { startsWith: "/api/arquivos/laudos/" } } }],
           avaliacaoId:
             avaliacao.id,
         },
@@ -518,6 +520,8 @@ export async function salvarResultadoAvaliacao(
 
     prisma.laudo.updateMany({
       where: {
+        status: { notIn: ["CONCLUIDO", "CANCELADO"] },
+        OR: [{ arquivoUrl: null }, { arquivoUrl: { not: { startsWith: "/api/arquivos/laudos/" } } }],
         avaliacaoId:
           avaliacao.id,
       },

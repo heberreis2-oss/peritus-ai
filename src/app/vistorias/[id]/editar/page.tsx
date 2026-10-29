@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 
@@ -17,6 +18,8 @@ type Props = {
 export default async function EditarVistoriaPage({
   params,
 }: Props) {
+  await exigirSessaoPagina();
+
   const { id } = await params;
 
   const [vistoria, imoveis, avaliacoes] = await Promise.all([

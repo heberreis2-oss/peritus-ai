@@ -20,6 +20,8 @@ async function exigirUsuarioAutenticado() {
 export async function excluirCliente(
   formData: FormData,
 ): Promise<void> {
+  await exigirUsuarioAutenticado();
+
   const clienteId = String(
     formData.get("clienteId") ?? "",
   ).trim();

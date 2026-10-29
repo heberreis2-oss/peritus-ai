@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -14,6 +15,7 @@ async function cadastrarProfissional(
   formData: FormData,
 ) {
   "use server";
+  await exigirSessaoPagina();
 
   const nome = String(
     formData.get("nome") ?? "",
@@ -69,6 +71,7 @@ async function excluirProfissional(
   formData: FormData,
 ) {
   "use server";
+  await exigirSessaoPagina();
 
   const id = String(
     formData.get("id") ?? "",
@@ -94,6 +97,8 @@ async function excluirProfissional(
  */
 
 export default async function ProfissionaisPage() {
+  await exigirSessaoPagina();
+
   const profissionais =
     await prisma.profissional.findMany({
       orderBy: {

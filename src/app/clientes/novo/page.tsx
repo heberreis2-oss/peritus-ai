@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import NovoClienteForm from "@/components/NovoClienteForm";
 
@@ -24,6 +25,8 @@ function obterDestinoSeguro(
 export default async function NovoClientePage({
   searchParams,
 }: NovoClientePageProps) {
+  await exigirSessaoPagina();
+
   const parametros = await searchParams;
 
   const returnTo = obterDestinoSeguro(

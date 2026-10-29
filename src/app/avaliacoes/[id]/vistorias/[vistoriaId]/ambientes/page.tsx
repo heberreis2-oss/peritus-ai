@@ -1,3 +1,6 @@
+import { excluirFotoVistoriaComArquivo } from "@/lib/arquivos/excluirFotoVistoria";
+import { salvarFotoPrivada } from "@/lib/arquivos/fotos";
+import { exigirSessaoPagina } from "@/lib/auth";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
@@ -36,11 +39,7 @@ function arquivoEhImagemPermitida(arquivo: File) {
   );
 }
 
-async function converterArquivoParaDataUrl(arquivo: File) {
-  const buffer = Buffer.from(await arquivo.arrayBuffer());
 
-  return `data:${arquivo.type};base64,${buffer.toString("base64")}`;
-}
 
 async function exigirUsuarioAutenticado() {
   const usuario = await obterUsuarioSessao();
@@ -55,6 +54,8 @@ async function exigirUsuarioAutenticado() {
 export default async function AmbientesPage({
   params,
 }: AmbientesPageProps) {
+  await exigirSessaoPagina();
+
   const { id: avaliacaoId, vistoriaId } = await params;
 
   const vistoria = await prisma.vistoria.findFirst({
@@ -116,6 +117,7 @@ export default async function AmbientesPage({
 
   async function adicionarFotosAmbiente(formData: FormData) {
     "use server";
+  await exigirSessaoPagina();
 
     await exigirUsuarioAutenticado();
 
@@ -195,23 +197,22 @@ export default async function AmbientesPage({
     let proximaOrdem = vistoriaAtual._count.fotos;
 
     for (const arquivo of arquivos) {
-      const dataUrl =
-        await converterArquivoParaDataUrl(arquivo);
 
-      await prisma.fotoVistoria.create({
+
+      await salvarFotoPrivada(arquivo, `vistorias/${vistoriaId}`, async (dataUrl, info) => prisma.fotoVistoria.create({
         data: {
           vistoriaId,
           ambienteId: ambiente.id,
           nomeArquivo:
-            arquivo.name || `foto-${Date.now()}`,
+            arquivo.name || "foto-sem-nome",
           arquivo: dataUrl,
           legenda: ambiente.nome,
           ambiente: ambiente.nome,
           ordem: proximaOrdem,
-          tipoMime: arquivo.type || null,
-          tamanho: arquivo.size,
+          tipoMime: info.tipoMime,
+          tamanho: info.tamanho,
         },
-      });
+      }));
 
       proximaOrdem += 1;
     }
@@ -228,6 +229,7 @@ export default async function AmbientesPage({
     formData: FormData,
   ) {
     "use server";
+  await exigirSessaoPagina();
 
     await exigirUsuarioAutenticado();
 
@@ -259,11 +261,7 @@ export default async function AmbientesPage({
       );
     }
 
-    await prisma.fotoVistoria.delete({
-      where: {
-        id: foto.id,
-      },
-    });
+    await excluirFotoVistoriaComArquivo(foto.id);
 
     revalidatePath(baseUrl);
     revalidatePath(`${baseUrl}/ambientes`);
@@ -279,6 +277,7 @@ export default async function AmbientesPage({
     formData: FormData,
   ) {
     "use server";
+  await exigirSessaoPagina();
 
     await exigirUsuarioAutenticado();
 

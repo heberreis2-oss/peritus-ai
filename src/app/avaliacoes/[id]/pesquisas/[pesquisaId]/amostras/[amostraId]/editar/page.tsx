@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import { obterAmostraMercado } from "@/actions/amostraMercado";
 import AmostraForm from "@/components/pesquisas/AmostraForm";
 import FatoresHomogeneizacao from "@/components/pesquisas/FatoresHomogeneizacao";
@@ -424,6 +425,8 @@ function montarDiferencas({
 export default async function EditarAmostraPage({
   params,
 }: EditarAmostraPageProps) {
+  await exigirSessaoPagina();
+
   const {
     id: avaliacaoId,
     pesquisaId,

@@ -1,3 +1,4 @@
+import { obterUsuarioSessao } from "@/lib/auth";
 import sharp, {
     type OverlayOptions,
   } from "sharp";
@@ -187,6 +188,10 @@ import sharp, {
   export async function GET(
     request: NextRequest,
   ) {
+  if (!(await obterUsuarioSessao())) {
+    return Response.json({ sucesso: false, mensagem: "Usuário não autenticado." }, { status: 401, headers: { "Cache-Control": "no-store" } });
+  }
+
     try {
       const latitude =
         Number(
@@ -415,7 +420,7 @@ import sharp, {
             "Content-Type":
               "image/png",
             "Cache-Control":
-              "public, max-age=86400",
+              "private, no-store",
           },
         },
       );

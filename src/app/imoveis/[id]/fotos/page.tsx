@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -15,6 +16,8 @@ type Props = {
 export default async function FotosImovelPage({
   params,
 }: Props) {
+  await exigirSessaoPagina();
+
   const { id } = await params;
 
   const imovel = await prisma.imovel.findUnique({

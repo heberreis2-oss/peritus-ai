@@ -1,5 +1,5 @@
-import { unlink } from "fs/promises";
-import path from "path";
+import { removerArquivoFoto } from "@/lib/arquivos/fotos";
+import { obterUsuarioSessao } from "@/lib/auth";
 
 import { NextResponse } from "next/server";
 
@@ -33,26 +33,16 @@ function respostaErro(
   );
 }
 
-function obterCaminhoFisico(
-  caminhoPublico: string,
-) {
-  const caminhoNormalizado =
-    caminhoPublico
-      .replace(/^\/+/, "")
-      .split("/")
-      .join(path.sep);
 
-  return path.join(
-    process.cwd(),
-    "public",
-    caminhoNormalizado,
-  );
-}
 
 export async function PATCH(
   request: Request,
   contexto: ContextoRota,
 ) {
+  if (!(await obterUsuarioSessao())) {
+    return Response.json({ sucesso: false, mensagem: "Usuário não autenticado." }, { status: 401, headers: { "Cache-Control": "no-store" } });
+  }
+
   const { id: imovelId, fotoId } =
     await contexto.params;
 
@@ -167,6 +157,10 @@ export async function DELETE(
   _request: Request,
   contexto: ContextoRota,
 ) {
+  if (!(await obterUsuarioSessao())) {
+    return Response.json({ sucesso: false, mensagem: "Usuário não autenticado." }, { status: 401, headers: { "Cache-Control": "no-store" } });
+  }
+
   const { id: imovelId, fotoId } =
     await contexto.params;
 
@@ -197,28 +191,9 @@ export async function DELETE(
       },
     });
 
-    const caminhoFisico =
-      obterCaminhoFisico(
-        foto.arquivo,
-      );
-
-    try {
-      await unlink(caminhoFisico);
-    } catch (erro) {
-      const codigo =
-        erro &&
-        typeof erro === "object" &&
-        "code" in erro
-          ? String(erro.code)
-          : "";
-
-      if (codigo !== "ENOENT") {
-        console.error(
-          "Não foi possível remover o arquivo físico da foto:",
-          erro,
-        );
-      }
-    }
+    await removerArquivoFoto(foto.arquivo).catch(() => {
+      console.error("Não foi possível remover o objeto da foto excluída.");
+    });
 
     const fotosRestantes =
       await prisma.fotoImovel.findMany({

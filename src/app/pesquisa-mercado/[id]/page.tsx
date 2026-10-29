@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
@@ -231,6 +232,8 @@ function CampoDetalhe({
 export default async function PesquisaMercadoDetalhesPage({
   params,
 }: PesquisaMercadoDetalhesPageProps) {
+  await exigirSessaoPagina();
+
   const { id } = await params;
 
   const pesquisa =

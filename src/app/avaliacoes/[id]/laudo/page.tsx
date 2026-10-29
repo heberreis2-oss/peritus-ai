@@ -1,5 +1,6 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { obterPesquisaPrincipal } from "@/actions/pesquisaMercado";
 import { ImprimirLaudoButton } from "@/components/avaliacoes/ImprimirLaudoButton";
@@ -25,6 +26,7 @@ import { obterPendenciasEmissaoLaudo } from "@/lib/laudos/validarEmissaoLaudo";
 import { prisma } from "@/lib/prisma";
 
 type LaudoPageProps = {
+  searchParams: Promise<{ laudoId?: string; emissaoEm?: string }>;
   params: Promise<{
     id: string;
   }>;
@@ -451,8 +453,13 @@ function montarEndereco(imovel: {
 
 export default async function LaudoPage({
   params,
+  searchParams,
 }: LaudoPageProps) {
+  await exigirSessaoPagina();
+
   const { id } = await params;
+  const opcoes = await searchParams;
+  const dataEmissaoSolicitada = opcoes.emissaoEm && !Number.isNaN(Date.parse(opcoes.emissaoEm)) ? new Date(opcoes.emissaoEm) : null;
 
   const [avaliacao, pesquisa] =
     await Promise.all([
@@ -593,6 +600,7 @@ vagas: true,
 
           laudos: {
             where: {
+              ...(opcoes.laudoId ? { id: opcoes.laudoId } : {}),
               status: {
                 not: "CANCELADO",
               },
@@ -606,6 +614,7 @@ vagas: true,
               codigo: true,
               status: true,
               dataEmissao: true,
+              arquivoUrl: true,
             },
           },
 
@@ -728,6 +737,13 @@ vagas: true,
 
   const laudoAtual =
     avaliacao.laudos[0] ?? null;
+
+  // A visualização de uma versão emitida também usa o documento preservado.
+  if (laudoAtual?.status === "CONCLUIDO" && laudoAtual.arquivoUrl?.startsWith("/api/arquivos/laudos/")) {
+    redirect(laudoAtual.arquivoUrl);
+  }
+
+  const dataEmissaoApresentada = dataEmissaoSolicitada ?? laudoAtual?.dataEmissao;
 
   const ehJudicial =
     avaliacao.naturezaTrabalho ===
@@ -1659,7 +1675,7 @@ vagas: true,
       : "11";
 
   return (
-    <main className="min-h-screen bg-zinc-100 print:bg-white">
+    <main data-laudo-id={laudoAtual?.id ?? ""} data-laudo-pendente={String(laudoEmRascunho)} className="min-h-screen bg-zinc-100 print:bg-white">
       <CabecalhoRodapeLaudo
         codigoAvaliacao={avaliacao.codigo}
         responsavelTecnico={avaliacao.responsavelTecnico}
@@ -1754,8 +1770,8 @@ vagas: true,
               avaliacao.dataReferencia,
             )}
             dataEmissao={
-              laudoAtual?.dataEmissao
-                ? formatarData(laudoAtual.dataEmissao)
+              dataEmissaoApresentada
+                ? formatarData(dataEmissaoApresentada)
                 : undefined
             }
           />

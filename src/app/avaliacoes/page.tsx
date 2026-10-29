@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import { ExcluirAvaliacaoButton } from "@/components/avaliacoes/ExcluirAvaliacaoButton";
 import { RetencaoAvaliacaoActions } from "@/components/avaliacoes/RetencaoAvaliacaoActions";
@@ -5,7 +6,6 @@ import {
   DIAS_AVISO_VENCIMENTO,
   diasAte,
 } from "@/lib/retencao/config";
-import { processarRetencao } from "@/lib/retencao/servico";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 
@@ -90,13 +90,13 @@ function montarDescricaoImovel(imovel: {
 export default async function AvaliacoesPage({
   searchParams,
 }: AvaliacoesPageProps) {
+  await exigirSessaoPagina();
+
   const parametros = await searchParams;
   const busca = parametros.busca?.trim() ?? "";
   const exibirLixeira =
     parametros.lixeira === "1";
 
-  // Garante a retenção mesmo em instalações pessoais sem agendador.
-  await processarRetencao();
 
   const avaliacoes =
     await prisma.avaliacao.findMany({

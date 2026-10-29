@@ -488,6 +488,8 @@ export async function criarImovel(
   _estadoAnterior: ImovelActionState,
   formData: FormData,
 ): Promise<ImovelActionState> {
+  await exigirUsuarioAutenticado();
+
   const destinoDepoisDeSalvar =
     obterDestinoSeguro(formData);
 
@@ -550,6 +552,8 @@ export async function atualizarImovel(
   _estadoAnterior: ImovelActionState,
   formData: FormData,
 ): Promise<ImovelActionState> {
+  await exigirUsuarioAutenticado();
+
   if (!id) {
     return {
       sucesso: false,

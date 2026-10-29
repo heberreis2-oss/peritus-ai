@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -278,6 +279,8 @@ function GrupoQuesitos({
 export default async function QuesitosPage({
   params,
 }: QuesitosPageProps) {
+  await exigirSessaoPagina();
+
   const {
     id,
   } = await params;

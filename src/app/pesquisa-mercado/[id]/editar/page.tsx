@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import NovaPesquisaMercadoForm, {
   type PesquisaMercadoInitialData,
@@ -42,6 +43,8 @@ function formatarDecimalFormulario(
 export default async function EditarPesquisaMercadoPage({
   params,
 }: EditarPesquisaMercadoPageProps) {
+  await exigirSessaoPagina();
+
   const { id } = await params;
 
   const [pesquisa, avaliacoes] =

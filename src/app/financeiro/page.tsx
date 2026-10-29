@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
@@ -81,6 +82,8 @@ export const dynamic = "force-dynamic";
 export default async function FinanceiroPage({
   searchParams,
 }: FinanceiroPageProps) {
+  await exigirSessaoPagina();
+
   const { q } = await searchParams;
   const termoPesquisa = q?.trim() ?? "";
 

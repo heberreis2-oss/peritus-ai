@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import NovoAmbienteForm from "@/components/vistorias/NovoAmbienteForm";
 import { prisma } from "@/lib/prisma";
@@ -13,6 +14,8 @@ interface NovoAmbientePageProps {
 export default async function NovoAmbientePage({
   params,
 }: NovoAmbientePageProps) {
+  await exigirSessaoPagina();
+
   const { id: avaliacaoId, vistoriaId } =
     await params;
 

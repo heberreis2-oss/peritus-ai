@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
@@ -55,6 +56,8 @@ function montarDescricaoImovel(imovel: {
 export default async function VistoriasPage({
   searchParams,
 }: VistoriasPageProps) {
+  await exigirSessaoPagina();
+
   const parametros = await searchParams;
   const busca = parametros.busca?.trim() ?? "";
 

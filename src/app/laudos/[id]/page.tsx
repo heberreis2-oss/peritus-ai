@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import { emitirLaudoOficial } from "@/app/laudos/actions";
 import AppLayout from "@/components/AppLayout";
 import { prisma } from "@/lib/prisma";
@@ -279,6 +280,8 @@ function CampoDetalhe({
 export default async function LaudoDetalhesPage({
   params,
 }: LaudoDetalhesPageProps) {
+  await exigirSessaoPagina();
+
   const { id } = await params;
 
   const laudo = await prisma.laudo.findUnique({
@@ -683,6 +686,7 @@ export default async function LaudoDetalhesPage({
 
   async function emitirEBaixarLaudo() {
     "use server";
+  await exigirSessaoPagina();
 
     if (!avaliacaoId) {
       throw new Error(

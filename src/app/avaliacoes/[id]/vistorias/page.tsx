@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -84,6 +85,8 @@ function enderecoImovel(imovel: {
 }
 
 export default async function VistoriasPage({ params }: PageProps) {
+  await exigirSessaoPagina();
+
   const { id } = await params;
 
   const avaliacao = await prisma.avaliacao.findUnique({

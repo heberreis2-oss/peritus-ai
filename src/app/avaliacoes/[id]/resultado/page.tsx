@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -204,6 +205,8 @@ function LinhaInformacao({
 export default async function ResultadoPage({
   params,
 }: ResultadoPageProps) {
+  await exigirSessaoPagina();
+
   const { id } = await params;
 
   const [avaliacao, pesquisa] =

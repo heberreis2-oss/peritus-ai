@@ -1,70 +1,13 @@
 import { prisma } from "@/lib/prisma";
-import {
-  calcularExclusaoDefinitiva,
-} from "@/lib/retencao/config";
-import { unlink } from "node:fs/promises";
-import path from "node:path";
+import { calcularExclusaoDefinitiva } from "@/lib/retencao/config";
+import { removerArquivoFoto } from "@/lib/arquivos/fotos";
 
-function caminhoPublicoSeguro(
-  arquivo: string,
-) {
-  const raizPublica = path.resolve(
-    process.cwd(),
-    "public",
-  );
-
-  const relativo = arquivo
-    .replace(/^https?:\/\/[^/]+/i, "")
-    .replace(/^\/+/, "");
-
-  const destino = path.resolve(
-    raizPublica,
-    relativo,
-  );
-
-  if (
-    destino === raizPublica ||
-    !destino.startsWith(
-      `${raizPublica}${path.sep}`,
-    )
-  ) {
-    return null;
-  }
-
-  return destino;
-}
-
-async function removerArquivos(
-  arquivos: string[],
-) {
-  await Promise.allSettled(
-    arquivos.map(async (arquivo) => {
-      const destino =
-        caminhoPublicoSeguro(arquivo);
-
-      if (!destino) {
-        return;
-      }
-
-      try {
-        await unlink(destino);
-      } catch (erro) {
-        if (
-          !(
-            typeof erro === "object" &&
-            erro !== null &&
-            "code" in erro &&
-            erro.code === "ENOENT"
-          )
-        ) {
-          console.error(
-            "Não foi possível remover arquivo expirado:",
-            destino,
-          );
-        }
-      }
-    }),
-  );
+async function removerArquivos(arquivos: string[]) {
+  await Promise.allSettled(arquivos.map(async (arquivo) => {
+    try { await removerArquivoFoto(arquivo); } catch {
+      console.error("Não foi possível remover uma fotografia expirada.");
+    }
+  }));
 }
 
 export async function enviarExpiradosParaLixeira(
@@ -74,6 +17,8 @@ export async function enviarExpiradosParaLixeira(
     await prisma.avaliacao.updateMany({
       where: {
         excluidoEm: null,
+        status: { not: "CONCLUIDA" },
+        laudos: { none: { OR: [{ status: "CONCLUIDO" }, { arquivoUrl: { startsWith: "/api/arquivos/laudos/" } }] } },
         retencaoAte: {
           lte: agora,
         },
@@ -95,6 +40,7 @@ export async function excluirAvaliacaoDefinitivamente(
 
   const resultado = await prisma.$transaction(
     async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Avaliacao" WHERE id = ${id} FOR UPDATE`;
       const avaliacao =
         await tx.avaliacao.findUnique({
           where: { id },
@@ -121,6 +67,14 @@ export async function excluirAvaliacaoDefinitivamente(
           clienteExcluido: false,
           imovelExcluido: false,
         };
+      }
+
+      const emitidos = await tx.laudo.count({ where: {
+        avaliacaoId: id,
+        OR: [{ status: "CONCLUIDO" }, { arquivoUrl: { startsWith: "/api/arquivos/laudos/" } }],
+      } });
+      if (emitidos > 0) {
+        throw new Error("O trabalho possui laudo emitido e deve ser preservado no acervo.");
       }
 
       for (const vistoria of avaliacao.vistorias) {
@@ -254,6 +208,7 @@ export async function removerLixeiraExpirada(
         excluirDefinitivamenteEm: {
           lte: agora,
         },
+        laudos: { none: { OR: [{ status: "CONCLUIDO" }, { arquivoUrl: { startsWith: "/api/arquivos/laudos/" } }] } },
       },
       select: {
         id: true,

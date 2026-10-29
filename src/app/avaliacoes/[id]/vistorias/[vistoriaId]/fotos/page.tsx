@@ -1,3 +1,6 @@
+import { excluirFotoVistoriaComArquivo } from "@/lib/arquivos/excluirFotoVistoria";
+import { salvarFotoPrivada } from "@/lib/arquivos/fotos";
+import { exigirSessaoPagina } from "@/lib/auth";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -56,18 +59,7 @@ function arquivoEhImagemPermitida(
   );
 }
 
-async function converterArquivoParaDataUrl(
-  arquivo: File,
-) {
-  const buffer =
-    Buffer.from(
-      await arquivo.arrayBuffer(),
-    );
 
-  return `data:${arquivo.type};base64,${buffer.toString(
-    "base64",
-  )}`;
-}
 
 async function exigirUsuarioAutenticado() {
   const usuario =
@@ -113,6 +105,8 @@ function revalidarRotas({
 export default async function FotosVistoriaPage({
   params,
 }: FotosVistoriaPageProps) {
+  await exigirSessaoPagina();
+
   const {
     id: avaliacaoId,
     vistoriaId,
@@ -216,6 +210,7 @@ export default async function FotosVistoriaPage({
     formData: FormData,
   ) {
     "use server";
+  await exigirSessaoPagina();
 
     await exigirUsuarioAutenticado();
 
@@ -400,12 +395,9 @@ export default async function FotosVistoriaPage({
     for (
       const arquivo of arquivos
     ) {
-      const dataUrl =
-        await converterArquivoParaDataUrl(
-          arquivo,
-        );
 
-      await prisma
+
+      await salvarFotoPrivada(arquivo, `vistorias/${vistoriaId}`, async (dataUrl, info) => prisma
         .fotoVistoria
         .create({
           data: {
@@ -431,7 +423,7 @@ export default async function FotosVistoriaPage({
 
             nomeArquivo:
               arquivo.name ||
-              `foto-${Date.now()}`,
+              "foto-sem-nome",
 
             arquivo:
               dataUrl,
@@ -443,14 +435,11 @@ export default async function FotosVistoriaPage({
             ordem:
               proximaOrdem,
 
-            tipoMime:
-              arquivo.type ||
-              null,
+            tipoMime: info.tipoMime,
 
-            tamanho:
-              arquivo.size,
+            tamanho: info.tamanho,
           },
-        });
+        }));
 
       proximaOrdem += 1;
     }
@@ -469,6 +458,7 @@ export default async function FotosVistoriaPage({
     formData: FormData,
   ) {
     "use server";
+  await exigirSessaoPagina();
 
     await exigirUsuarioAutenticado();
 
@@ -613,6 +603,7 @@ export default async function FotosVistoriaPage({
     formData: FormData,
   ) {
     "use server";
+  await exigirSessaoPagina();
 
     await exigirUsuarioAutenticado();
 
@@ -654,14 +645,7 @@ export default async function FotosVistoriaPage({
       );
     }
 
-    await prisma
-      .fotoVistoria
-      .delete({
-        where: {
-          id:
-            foto.id,
-        },
-      });
+    await excluirFotoVistoriaComArquivo(foto.id);
 
     revalidarRotas({
       avaliacaoId,

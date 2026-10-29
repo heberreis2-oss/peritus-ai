@@ -1,6 +1,11 @@
+import { obterUsuarioSessao } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
+  if (!(await obterUsuarioSessao())) {
+    return Response.json({ sucesso: false, mensagem: "Usuário não autenticado." }, { status: 401, headers: { "Cache-Control": "no-store" } });
+  }
+
   try {
     const { searchParams } = new URL(request.url);
 

@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import PesquisaPrincipalButton from "@/components/pesquisas/PesquisaPrincipalButton";
 import AppLayout from "@/components/AppLayout";
 import ExcluirAmostraButton from "@/components/pesquisas/ExcluirAmostraButton";
@@ -262,6 +263,8 @@ function calcularEstatisticasInvolutivo(
 export default async function PesquisaMercadoPage({
   params,
 }: PesquisaMercadoPageProps) {
+  await exigirSessaoPagina();
+
   const {
     id: avaliacaoId,
     pesquisaId,

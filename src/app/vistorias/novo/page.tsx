@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { criarVistoria } from "../actions";
 import {
@@ -7,6 +8,8 @@ import {
 import FormVistoria from "../components/FormVistoria";
 
 export default async function NovaVistoriaPage() {
+  await exigirSessaoPagina();
+
   const [imoveis, avaliacoes] = await Promise.all([
     prisma.imovel.findMany({
       orderBy: [

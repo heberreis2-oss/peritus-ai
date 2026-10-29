@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import EditarPesquisaForm from "@/components/pesquisas/EditarPesquisaForm";
 import { prisma } from "@/lib/prisma";
@@ -54,6 +55,8 @@ function formatarDecimalInput(
 export default async function EditarPesquisaPage({
   params,
 }: EditarPesquisaPageProps) {
+  await exigirSessaoPagina();
+
   const {
     id: avaliacaoId,
     pesquisaId,

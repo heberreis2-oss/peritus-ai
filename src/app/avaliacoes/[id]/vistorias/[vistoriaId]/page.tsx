@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import Link from "next/link";
 import {
   notFound,
@@ -107,6 +108,8 @@ function montarEndereco(imovel: {
 export default async function VistoriaPage({
   params,
 }: VistoriaPageProps) {
+  await exigirSessaoPagina();
+
   const {
     id: avaliacaoId,
     vistoriaId,
@@ -180,6 +183,7 @@ export default async function VistoriaPage({
    */
   async function finalizarVistoria() {
     "use server";
+  await exigirSessaoPagina();
 
     const vistoriaAtual =
       await prisma.vistoria.findFirst({

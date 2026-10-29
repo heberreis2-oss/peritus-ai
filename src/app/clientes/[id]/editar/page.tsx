@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import EditarClienteForm from "@/components/EditarClienteForm";
 import { prisma } from "@/lib/prisma";
@@ -12,6 +13,8 @@ type EditarClientePageProps = {
 export default async function EditarClientePage({
   params,
 }: EditarClientePageProps) {
+  await exigirSessaoPagina();
+
   const { id } = await params;
 
   const cliente = await prisma.cliente.findUnique({

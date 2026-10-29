@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
@@ -10,6 +11,8 @@ const inputClassName =
   "w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
 
 export default async function NovaMovimentacaoPage() {
+  await exigirSessaoPagina();
+
   const avaliacoes =
     await prisma.avaliacao.findMany({
       where: {

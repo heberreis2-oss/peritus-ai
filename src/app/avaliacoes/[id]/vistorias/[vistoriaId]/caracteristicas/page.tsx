@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -25,6 +26,8 @@ function obterTexto(
 export default async function CaracteristicasVistoriaPage({
   params,
 }: CaracteristicasVistoriaPageProps) {
+  await exigirSessaoPagina();
+
   const {
     id: avaliacaoId,
     vistoriaId,
@@ -70,6 +73,7 @@ export default async function CaracteristicasVistoriaPage({
     formData: FormData,
   ) {
     "use server";
+  await exigirSessaoPagina();
 
     const vistoriaAtual =
       await prisma.vistoria.findFirst({

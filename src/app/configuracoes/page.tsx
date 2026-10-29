@@ -1,6 +1,9 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 
-export default function ConfiguracoesPage() {
+export default async function ConfiguracoesPage() {
+  await exigirSessaoPagina();
+
   return (
     <AppLayout
       title="Configurações"

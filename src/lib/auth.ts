@@ -8,6 +8,7 @@ import {
   import { promisify } from "node:util";
   
   import { cookies } from "next/headers";
+  import { redirect } from "next/navigation";
   
   import { prisma } from "@/lib/prisma";
   
@@ -184,7 +185,7 @@ import {
         NOME_COOKIE_SESSAO,
       )?.value;
   
-    if (!token) {
+    if (!token || !/^[a-f0-9]{64}$/.test(token)) {
       return null;
     }
   
@@ -212,45 +213,7 @@ import {
         },
       });
   
-    if (!sessao) {
-      cookieStore.delete(
-        NOME_COOKIE_SESSAO,
-      );
-  
-      return null;
-    }
-  
-    if (
-      sessao.expiraEm <=
-      new Date()
-    ) {
-      await prisma.sessao.delete({
-        where: {
-          id: sessao.id,
-        },
-      });
-  
-      cookieStore.delete(
-        NOME_COOKIE_SESSAO,
-      );
-  
-      return null;
-    }
-  
-    if (
-      !sessao.usuario.ativo
-    ) {
-      await prisma.sessao.deleteMany({
-        where: {
-          usuarioId:
-            sessao.usuario.id,
-        },
-      });
-  
-      cookieStore.delete(
-        NOME_COOKIE_SESSAO,
-      );
-  
+    if (!sessao || sessao.expiraEm <= new Date() || !sessao.usuario.ativo) {
       return null;
     }
   
@@ -261,6 +224,17 @@ import {
     };
   }
   
+  /** Valida a sessão antes de consultar dados de uma página ou ação inline. */
+  export async function exigirSessaoPagina() {
+    const usuario = await obterUsuarioSessao();
+
+    if (!usuario) {
+      redirect("/login");
+    }
+
+    return usuario;
+  }
+
   export async function encerrarSessao(): Promise<void> {
     const cookieStore =
       await cookies();

@@ -234,6 +234,8 @@ export async function criarCliente(
   _estadoAnterior: ClienteActionState,
   formData: FormData,
 ): Promise<ClienteActionState> {
+  await exigirUsuarioAutenticado();
+
   const destinoDepoisDeSalvar =
     obterDestinoSeguro(formData);
 
@@ -334,6 +336,8 @@ export async function editarCliente(
   _estadoAnterior: ClienteActionState,
   formData: FormData,
 ): Promise<ClienteActionState> {
+  await exigirUsuarioAutenticado();
+
   const dadosFormulario =
     extrairDadosFormulario(formData);
 

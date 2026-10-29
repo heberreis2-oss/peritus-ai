@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
@@ -281,6 +282,7 @@ async function criarLaudo(
   formData: FormData,
 ) {
   "use server";
+  await exigirSessaoPagina();
 
   const titulo = String(
     formData.get("titulo") ?? "",
@@ -468,6 +470,8 @@ async function criarLaudo(
 export default async function NovoLaudoPage({
   searchParams,
 }: NovoLaudoPageProps) {
+  await exigirSessaoPagina();
+
   const parametros =
     await searchParams;
 

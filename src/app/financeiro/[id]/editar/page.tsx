@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
@@ -27,6 +28,8 @@ function formatarDataInput(
 export default async function EditarMovimentacaoPage({
   params,
 }: EditarMovimentacaoPageProps) {
+  await exigirSessaoPagina();
+
   const { id } = await params;
 
   const [movimentacao, avaliacoes] =

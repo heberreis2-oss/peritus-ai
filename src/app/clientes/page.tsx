@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import ClientesList, {
   type ClienteListItem,
@@ -9,6 +10,8 @@ import { excluirCliente } from "./actions";
 export const dynamic = "force-dynamic";
 
 export default async function ClientesPage() {
+  await exigirSessaoPagina();
+
   const clientesDoBanco =
     await prisma.cliente.findMany({
       where: {

@@ -38,6 +38,12 @@ export function middleware(
     return NextResponse.next();
   }
 
+  // Os endpoints validam a própria sessão e retornam 401 em JSON.
+  // A rotina de retenção usa seu Bearer token, sem depender de cookie.
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.next();
+  }
+
   /*
    * O middleware Edge faz somente a
    * verificação inicial/otimista da

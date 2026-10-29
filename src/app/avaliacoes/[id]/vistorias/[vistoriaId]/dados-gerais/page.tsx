@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import Link from "next/link";
 import {
   notFound,
@@ -95,6 +96,8 @@ function statusValido(
 export default async function DadosGeraisVistoriaPage({
   params,
 }: PageProps) {
+  await exigirSessaoPagina();
+
   const {
     id: avaliacaoId,
     vistoriaId,
@@ -154,6 +157,7 @@ export default async function DadosGeraisVistoriaPage({
     formData: FormData,
   ) {
     "use server";
+  await exigirSessaoPagina();
 
     const titulo =
       obterTexto(

@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import NovaAmostraForm from "@/components/pesquisas/AmostraForm";
 import { prisma } from "@/lib/prisma";
@@ -13,6 +14,8 @@ type NovaAmostraPageProps = {
 export default async function NovaAmostraPage({
   params,
 }: NovaAmostraPageProps) {
+  await exigirSessaoPagina();
+
   const {
     id: avaliacaoId,
     pesquisaId,

@@ -1,3 +1,5 @@
+import { salvarFotoPrivada } from "@/lib/arquivos/fotos";
+import { exigirSessaoPagina } from "@/lib/auth";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -34,17 +36,7 @@ function arquivoEhImagemPermitida(
   );
 }
 
-async function converterArquivoParaDataUrl(
-  arquivo: File,
-) {
-  const buffer = Buffer.from(
-    await arquivo.arrayBuffer(),
-  );
 
-  return `data:${arquivo.type};base64,${buffer.toString(
-    "base64",
-  )}`;
-}
 
 async function exigirUsuarioAutenticado() {
   const usuario =
@@ -73,6 +65,8 @@ function obterTexto(
 export default async function PatologiasVistoriaPage({
   params,
 }: PatologiasVistoriaPageProps) {
+  await exigirSessaoPagina();
+
   const {
     id: avaliacaoId,
     vistoriaId,
@@ -208,6 +202,7 @@ export default async function PatologiasVistoriaPage({
     formData: FormData,
   ) {
     "use server";
+  await exigirSessaoPagina();
 
     await exigirUsuarioAutenticado();
 
@@ -406,35 +401,30 @@ export default async function PatologiasVistoriaPage({
       const arquivo of
       arquivosRecebidos
     ) {
-      const dataUrl =
-        await converterArquivoParaDataUrl(
-          arquivo,
-        );
+
 
       const fotoCriada =
-        await prisma.fotoVistoria.create({
+        await salvarFotoPrivada(arquivo, `vistorias/${vistoriaId}`, async (dataUrl, info) => prisma.fotoVistoria.create({
           data: {
             vistoriaId,
             ambienteId:
               ambienteId || null,
             nomeArquivo:
               arquivo.name ||
-              `patologia-${Date.now()}`,
+              "patologia-sem-nome",
             arquivo: dataUrl,
             legenda:
               `Evidência fotográfica — ${tipo}`,
             ambiente: null,
             ordem:
               proximaOrdemFoto,
-            tipoMime:
-              arquivo.type || null,
-            tamanho:
-              arquivo.size,
+            tipoMime: info.tipoMime,
+            tamanho: info.tamanho,
           },
           select: {
             id: true,
           },
-        });
+        }));
 
       proximaOrdemFoto += 1;
       idsEvidencias.push(
@@ -501,6 +491,7 @@ export default async function PatologiasVistoriaPage({
     formData: FormData,
   ) {
     "use server";
+  await exigirSessaoPagina();
 
     await exigirUsuarioAutenticado();
 
@@ -581,21 +572,21 @@ export default async function PatologiasVistoriaPage({
     });
 
     for (const arquivo of arquivosRecebidos) {
-      const dataUrl = await converterArquivoParaDataUrl(arquivo);
-      const fotoCriada = await prisma.fotoVistoria.create({
+
+      const fotoCriada = await salvarFotoPrivada(arquivo, `vistorias/${vistoriaId}`, async (dataUrl, info) => prisma.fotoVistoria.create({
         data: {
           vistoriaId,
           ambienteId: ambienteId || null,
-          nomeArquivo: arquivo.name || `patologia-${Date.now()}`,
+          nomeArquivo: arquivo.name || "patologia-sem-nome",
           arquivo: dataUrl,
           legenda: `Evidência fotográfica — ${tipo}`,
           ambiente: null,
           ordem: proximaOrdemFoto,
-          tipoMime: arquivo.type || null,
-          tamanho: arquivo.size,
+          tipoMime: info.tipoMime,
+          tamanho: info.tamanho,
         },
         select: { id: true },
-      });
+      }));
       proximaOrdemFoto += 1;
       idsEvidencias.push(fotoCriada.id);
     }
@@ -634,6 +625,7 @@ export default async function PatologiasVistoriaPage({
     formData: FormData,
   ) {
     "use server";
+  await exigirSessaoPagina();
 
     await exigirUsuarioAutenticado();
 

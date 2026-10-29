@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 
 import NovoImovelForm from "@/components/imoveis/form/NovoImovelForm";
@@ -25,6 +26,8 @@ function converterParaTexto(
 export default async function EditarImovelPage({
   params,
 }: EditarImovelPageProps) {
+  await exigirSessaoPagina();
+
   const { id } = await params;
 
   const [imovel, clientes] = await Promise.all([

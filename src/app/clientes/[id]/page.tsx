@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
@@ -38,6 +39,8 @@ function CampoDetalhe({
 export default async function ClientePage({
   params,
 }: Props) {
+  await exigirSessaoPagina();
+
   const { id } = await params;
 
   const cliente =

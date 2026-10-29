@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -125,6 +126,8 @@ export default async function VistoriaDetalhesPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await exigirSessaoPagina();
+
   const { id } = await params;
 
   const vistoria = await prisma.vistoria.findUnique({

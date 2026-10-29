@@ -1,8 +1,11 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import NovaPesquisaMercadoForm from "@/components/NovaPesquisaMercadoForm";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 
 export default async function NovaPesquisaMercadoPage() {
+  await exigirSessaoPagina();
+
   const avaliacoes = await prisma.avaliacao.findMany({
     where: {
       excluidoEm: null,

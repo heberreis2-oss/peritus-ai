@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -365,6 +366,8 @@ export default async function DadosJudiciaisPage({
   params,
   searchParams,
 }: DadosJudiciaisPageProps) {
+  await exigirSessaoPagina();
+
   const { id } =
     await params;
 

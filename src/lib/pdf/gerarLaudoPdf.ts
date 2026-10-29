@@ -13,6 +13,8 @@ type ModoPdf =
 
 type GerarLaudoPdfParams = {
   avaliacaoId: string;
+  laudoId?: string;
+  dataEmissao?: Date;
   baseUrl: string;
   cookie?: string | null;
   modo?: ModoPdf;
@@ -572,6 +574,8 @@ async function aguardarImagens(
 
 export async function gerarLaudoPdf({
   avaliacaoId,
+  laudoId,
+  dataEmissao,
   baseUrl,
   cookie,
   modo = "rascunho",
@@ -590,6 +594,9 @@ export async function gerarLaudoPdf({
     "modo",
     modo,
   );
+
+  if (laudoId) laudoUrl.searchParams.set("laudoId", laudoId);
+  if (dataEmissao) laudoUrl.searchParams.set("emissaoEm", dataEmissao.toISOString());
 
   const cookies =
     transformarCookie(
@@ -693,6 +700,20 @@ export async function gerarLaudoPdf({
       );
     }
 
+    if (new URL(page.url()).pathname !== laudoUrl.pathname) {
+      throw new Error("A sessão da geração de PDF expirou ou a página foi redirecionada.");
+    }
+    await page.waitForSelector("[data-laudo-id]", { timeout: 10_000 });
+    if (laudoId) {
+      const documento = await page.$eval("[data-laudo-id]", (elemento) => ({
+        id: elemento.getAttribute("data-laudo-id"),
+        pendente: elemento.getAttribute("data-laudo-pendente"),
+      }));
+      if (documento.id !== laudoId || (modo === "final" && documento.pendente === "true")) {
+        throw new Error("O documento mudou ou passou a ter pendências durante a geração do PDF.");
+      }
+    }
+
     await page.waitForSelector(
       "body",
       {
@@ -771,6 +792,15 @@ export async function gerarLaudoPdf({
     await aguardarImagens(
       page,
     );
+
+    if (modo === "final") {
+      const fotosAusentes = await page.evaluate(() => Array.from(document.images).filter((imagem) => {
+        const src = imagem.currentSrc || imagem.src;
+        const fotoDoLaudo = src.includes("/api/arquivos/fotos/") || src.includes("/uploads/") || src.startsWith("data:image/");
+        return fotoDoLaudo && (!imagem.complete || imagem.naturalWidth === 0);
+      }).length);
+      if (fotosAusentes > 0) throw new Error("Há fotografias indisponíveis. O laudo não será emitido sem carregar suas evidências.");
+    }
 
     /*
      * Força atualização de

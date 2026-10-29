@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 
 import {
@@ -273,6 +274,8 @@ function gerarCodigoPesquisa(): string {
 export default async function NovaPesquisaPage({
   params,
 }: NovaPesquisaPageProps) {
+  await exigirSessaoPagina();
+
   const {
     id,
   } = await params;
@@ -350,6 +353,7 @@ export default async function NovaPesquisaPage({
     formData: FormData,
   ) {
     "use server";
+  await exigirSessaoPagina();
 
     const avaliacaoExiste =
       await prisma.avaliacao.findUnique({

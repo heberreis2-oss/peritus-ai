@@ -1,3 +1,4 @@
+import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
 import NovaAvaliacaoForm from "@/components/NovaAvaliacaoForm";
 import { prisma } from "@/lib/prisma";
@@ -115,6 +116,8 @@ function calcularMediaValores(
 export default async function EditarAvaliacaoPage({
   params,
 }: Props) {
+  await exigirSessaoPagina();
+
   const {
     id,
   } = await params;
