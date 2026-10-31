@@ -960,6 +960,8 @@ export async function finalizarPesquisaMercado(
     METODO_COMPARATIVO;
 
   if (!ehMetodoComparativo) {
+    const analiseApoio = analisarPesquisaMercado(pesquisa.amostras);
+    if (analiseApoio.motivoBloqueio) throw new Error(analiseApoio.motivoBloqueio);
     if (
       pesquisa.status !==
       "CONCLUIDA"
@@ -1100,6 +1102,10 @@ export async function finalizarPesquisaMercado(
         }),
       ),
     );
+
+  if (analise.motivoBloqueio) {
+    throw new Error(analise.motivoBloqueio);
+  }
 
   if (
     analise.quantidadeValida <

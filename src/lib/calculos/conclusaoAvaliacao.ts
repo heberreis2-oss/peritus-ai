@@ -195,7 +195,7 @@ export function concluirAvaliacao({
       amostras,
     );
 
-  const determinacao =
+  const determinacaoCalculada =
     determinarValorImovel({
       areaAvalianda,
 
@@ -204,6 +204,10 @@ export function concluirAvaliacao({
 
       valorPretendido,
     });
+
+  const determinacao = analise.motivoBloqueio
+    ? { ...determinacaoCalculada, motivoNaoCalculado: analise.motivoBloqueio }
+    : determinacaoCalculada;
 
   return {
     valorUnitarioAdotado:

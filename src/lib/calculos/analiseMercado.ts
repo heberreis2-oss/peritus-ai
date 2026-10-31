@@ -31,6 +31,9 @@ export type AmostraIgnorada = {
 };
 
 export type ResultadoAnaliseMercado = {
+  percentualExcluido: number;
+  necessitaNovaColeta: boolean;
+  motivoBloqueio: string | null;
   quantidadeCadastrada: number;
   quantidadeValida: number;
   quantidadeIgnorada: number;
@@ -213,6 +216,10 @@ export function analisarPesquisaMercado(
   return {
     quantidadeCadastrada:
       amostras.length,
+
+    percentualExcluido: saneamento.percentualExcluido,
+    necessitaNovaColeta: saneamento.necessitaNovaColeta,
+    motivoBloqueio: saneamento.motivoBloqueio,
 
     quantidadeValida:
       amostrasValidas.length,

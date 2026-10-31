@@ -1023,7 +1023,7 @@ vagas: true,
         ?.valorUnitarioReferencia,
     );
 
-  const valorUnitarioLocativo =
+  const valorUnitarioLocativo = analisePesquisaLocacao?.necessitaNovaColeta ? null :
     analisePesquisaLocacao?.valorUnitarioAdotado ??
     valorUnitarioLocativoSalvo;
 
@@ -1033,7 +1033,7 @@ vagas: true,
         ?.valorLocativoCalculado,
     );
 
-  const valorLocativoCalculado =
+  const valorLocativoCalculado = analisePesquisaLocacao?.necessitaNovaColeta ? null :
     areaLocativaAdotada !== null &&
     areaLocativaAdotada > 0 &&
     valorUnitarioLocativo !== null &&
@@ -1051,7 +1051,7 @@ vagas: true,
         ?.valorAdotado,
     );
 
-  const valorLocativoAdotado =
+  const valorLocativoAdotado = analisePesquisaLocacao?.necessitaNovaColeta ? null :
     analisePesquisaLocacao &&
     valorLocativoCalculado !== null
       ? converterNumero(
@@ -1143,7 +1143,9 @@ vagas: true,
           }
         : area;
 
-  const valorFinal =
+  const coletaBloqueada = ehLocacao ? analisePesquisaLocacao?.necessitaNovaColeta : !metodoEvolutivo && !metodoInvolutivo && !metodoQuantificacaoCusto && resultado?.analise.necessitaNovaColeta;
+
+  const valorFinal = coletaBloqueada ? null :
     ehLocacao
       ? valorLocativoAdotado
       : metodoEvolutivo
@@ -1167,7 +1169,7 @@ vagas: true,
             resultado?.valorFinal ??
             null;
 
-  const valorUnitario =
+  const valorUnitario = coletaBloqueada ? null :
     ehLocacao
       ? valorUnitarioLocativo
       : metodoEvolutivo ||

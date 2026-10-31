@@ -130,6 +130,7 @@ export async function obterPendenciasEmissaoLaudo(
 
           calculoEvolutivo: {
             select: {
+              pesquisaMercadoId: true,
               valorCalculado: true,
               valorAdotado: true,
             },
@@ -326,6 +327,25 @@ export async function obterPendenciasEmissaoLaudo(
       avaliacao.valorAvaliado,
     );
 
+  // Reavaliar a pesquisa atualmente utilizada, inclusive quando já há valores salvos.
+  const pesquisaUsadaId = ehLocacao
+    ? avaliacao.calculoValorLocativo?.pesquisaMercadoId
+    : metodoEvolutivo
+      ? avaliacao.calculoEvolutivo?.pesquisaMercadoId
+      : metodoInvolutivo
+        ? avaliacao.calculoInvolutivo?.pesquisaMercadoId
+        : metodoQuantificacaoCusto ? null : pesquisaPrincipal?.id;
+  const pesquisaUsada = pesquisaUsadaId
+    ? pesquisaPrincipal?.id === pesquisaUsadaId
+      ? pesquisaPrincipal
+      : await prisma.pesquisaMercado.findFirst({
+          where: { id: pesquisaUsadaId, avaliacaoId: avaliacao.id },
+          select: { amostras: { select: { id: true, valorHomogeneizado: true } } },
+        })
+    : null;
+  const analisePesquisaUsada = pesquisaUsada ? analisarPesquisaMercado(pesquisaUsada.amostras) : null;
+  if (analisePesquisaUsada?.motivoBloqueio) pendencias.push(analisePesquisaUsada.motivoBloqueio);
+
   if (ehLocacao) {
     const calculo =
       avaliacao.calculoValorLocativo;
@@ -391,7 +411,7 @@ export async function obterPendenciasEmissaoLaudo(
           : null;
 
       const valorUnitario =
-        analise?.valorUnitarioAdotado ??
+        analise?.necessitaNovaColeta ? null : analise?.valorUnitarioAdotado ??
         converterNumero(
           calculo.valorUnitarioReferencia,
         );
@@ -646,6 +666,10 @@ export async function obterPendenciasEmissaoLaudo(
         valorFinal ??
         resultado?.valorFinal ??
         null;
+    }
+
+    if (resultado?.analise.motivoBloqueio) {
+      pendencias.push(resultado.analise.motivoBloqueio);
     }
 
     if (!resultado) {

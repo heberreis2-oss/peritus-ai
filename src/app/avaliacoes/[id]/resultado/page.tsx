@@ -1984,7 +1984,7 @@ export default async function ResultadoPage({
       : false;
 
   const fundamentacao =
-    resultado && amostrasParaClassificacao.length > 0
+    resultado && !resultado.analise.necessitaNovaColeta && amostrasParaClassificacao.length > 0
       ? classificarFundamentacaoFatores({
           amostras: amostrasParaClassificacao,
           caracterizacaoCompletaTodosFatores: false,
@@ -1996,7 +1996,7 @@ export default async function ResultadoPage({
         })
       : null;
 
-  const precisao = resultado
+  const precisao = resultado && !resultado.analise.necessitaNovaColeta
     ? classificarPrecisao({
         valores:
           resultado.analise.amostrasAceitas.map(
@@ -2131,7 +2131,7 @@ export default async function ResultadoPage({
           .calculado ? (
           <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-5">
             <h2 className="font-semibold text-red-900">
-              Não foi possível calcular o valor
+              {resultado.analise.necessitaNovaColeta ? "Nova coleta necessária" : "Não foi possível calcular o valor"}
             </h2>
 
             <p className="mt-1 text-sm text-red-800">

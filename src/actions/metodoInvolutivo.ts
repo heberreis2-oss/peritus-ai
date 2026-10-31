@@ -1,5 +1,7 @@
 "use server";
 
+import { analisarPesquisaMercado } from "@/lib/calculos/analiseMercado";
+
 import {
   calcularMetodoInvolutivo,
 } from "@/lib/calculos/metodoInvolutivo";
@@ -304,6 +306,7 @@ export async function salvarMetodoInvolutivo(
 
       select: {
         id: true,
+        amostras: { select: { id: true, valorHomogeneizado: true } },
         codigo: true,
         titulo: true,
         status: true,
@@ -345,6 +348,9 @@ export async function salvarMetodoInvolutivo(
         "A pesquisa selecionada não possui elementos de mercado cadastrados.",
     };
   }
+
+  const analisePesquisa = analisarPesquisaMercado(pesquisa.amostras);
+  if (analisePesquisa.motivoBloqueio) return { sucesso: false, mensagem: analisePesquisa.motivoBloqueio };
 
   /*
    * Formação automática do VGV:

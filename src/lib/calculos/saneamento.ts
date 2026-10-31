@@ -556,6 +556,9 @@ ValorAmostral & {
 
 export type ResultadoSaneamentoIntervaloPercentual = {
 percentualTolerancia: number;
+percentualExcluido: number;
+necessitaNovaColeta: boolean;
+motivoBloqueio: string | null;
 
 quantidadeInicial: number;
 quantidadeFinal: number;
@@ -630,6 +633,9 @@ if (mediaInicial === null) {
 
   return {
     percentualTolerancia,
+    percentualExcluido: 0,
+    necessitaNovaColeta: false,
+    motivoBloqueio: null,
 
     quantidadeInicial:
       amostrasIniciais.length,
@@ -744,8 +750,19 @@ const estatisticasSaneadas =
 const mediaFinal =
   estatisticasSaneadas.media;
 
+// Curso de Avaliação de Imóveis, módulo 3, p. 68: mais de 60% exige nova coleta.
+// Usar contagens exatas, sem arredondar o percentual antes da decisão.
+const percentualExcluido = (amostrasExcluidas.length / amostrasIniciais.length) * 100;
+const necessitaNovaColeta = amostrasExcluidas.length * 100 > amostrasIniciais.length * 60;
+const motivoBloqueio = necessitaNovaColeta
+  ? `O saneamento por ±${percentualTolerancia}% excluiu ${amostrasExcluidas.length} de ${amostrasIniciais.length} amostras válidas (${percentualExcluido.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}%). A exclusão supera 60%. Realize uma nova coleta de dados antes de concluir a avaliação ou emitir o laudo.`
+  : null;
+
 return {
   percentualTolerancia,
+  percentualExcluido,
+  necessitaNovaColeta,
+  motivoBloqueio,
 
   quantidadeInicial:
     amostrasIniciais.length,
@@ -786,7 +803,7 @@ return {
         ),
 
   valorUnitarioAdotado:
-    mediaFinal === null
+    necessitaNovaColeta || mediaFinal === null
       ? null
       : arredondar(
           mediaFinal,

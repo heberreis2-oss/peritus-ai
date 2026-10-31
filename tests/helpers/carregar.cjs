@@ -16,7 +16,7 @@ module.exports = function carregar(file, deps = {}, env = {}) {
     throw new Error(`Dependência não simulada: ${nome}`);
   };
   vm.runInNewContext(outputText, { module: modulo, exports: modulo.exports, require: importar,
-    Response, Request, Headers, Buffer, URL, Uint8Array, AbortSignal, console,
+    Response, Request, Headers, Buffer, URL, Uint8Array, AbortSignal, Date, console,
     fetch: deps.fetch || (() => { throw new Error('Rede não permitida nos testes'); }),
     process: { env },
   }, { filename: file });

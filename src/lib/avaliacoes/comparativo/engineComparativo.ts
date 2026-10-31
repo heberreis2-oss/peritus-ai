@@ -33,6 +33,10 @@ export function executarEngineComparativo(
     });
   }
 
+  if (analise.motivoBloqueio) {
+    alertas.push({ codigo: "NOVA_COLETA_NECESSARIA", severidade: "critico", mensagem: analise.motivoBloqueio });
+  }
+
   if (
     analise.quantidadeIgnorada > 0
   ) {

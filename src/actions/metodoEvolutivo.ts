@@ -1,5 +1,7 @@
 "use server";
 
+import { analisarPesquisaMercado } from "@/lib/calculos/analiseMercado";
+
 import { calcularMetodoEvolutivo } from "@/lib/calculos/metodoEvolutivo";
 import { prisma } from "@/lib/prisma";
 import { obterUsuarioSessao } from "@/lib/auth";
@@ -446,6 +448,7 @@ export async function salvarMetodoEvolutivo(
         titulo: string;
         status: string;
         amostras: {
+          id: string;
           valorHomogeneizado:
             DecimalLike | null;
         }[];
@@ -471,6 +474,7 @@ export async function salvarMetodoEvolutivo(
 
           amostras: {
             select: {
+              id: true,
               valorHomogeneizado:
                 true,
             },
@@ -530,6 +534,9 @@ export async function salvarMetodoEvolutivo(
    * homogeneizados válidos da
    * pesquisa selecionada.
    */
+
+  const analisePesquisa = analisarPesquisaMercado(pesquisa!.amostras);
+  if (analisePesquisa.motivoBloqueio) return { sucesso: false, mensagem: analisePesquisa.motivoBloqueio };
 
   const valoresHomogeneizados =
     pesquisa!.amostras

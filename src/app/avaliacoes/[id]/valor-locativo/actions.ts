@@ -1,5 +1,7 @@
 "use server";
 
+import { analisarPesquisaMercado } from "@/lib/calculos/analiseMercado";
+
 import {
   calcularValorLocativo,
 } from "@/lib/calculos/valorLocativo";
@@ -240,6 +242,7 @@ export async function salvarValorLocativo(
 
       select: {
         id: true,
+        amostras: { select: { id: true, valorHomogeneizado: true } },
         codigo: true,
         titulo: true,
         status: true,
@@ -293,6 +296,9 @@ export async function salvarValorLocativo(
         "A pesquisa selecionada não possui elementos de mercado cadastrados.",
     };
   }
+
+  const analise = analisarPesquisaMercado(pesquisa.amostras);
+  if (analise.motivoBloqueio) return { sucesso: false, mensagem: analise.motivoBloqueio };
 
   const resultado =
     calcularValorLocativo({

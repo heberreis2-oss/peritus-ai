@@ -413,6 +413,15 @@ export default async function PesquisaMercadoPage({
           </div>
         </div>
 
+        {analiseComparativo.motivoBloqueio ? (
+          <section role="alert" className="rounded-xl border border-red-300 bg-red-50 p-5 text-red-950">
+            <h3 className="font-bold">Nova coleta necessária</h3>
+            <p className="mt-2">{analiseComparativo.motivoBloqueio}</p>
+            <p className="mt-2 text-sm">As estatísticas abaixo são apenas um diagnóstico da pesquisa. O valor unitário não será adotado enquanto houver esse bloqueio.</p>
+            <Link href={novaAmostraUrl} className="mt-3 inline-block font-semibold underline">Cadastrar novas amostras</Link>
+          </section>
+        ) : null}
+
         {ehInvolutivo ? (
           <section className="rounded-xl border border-violet-200 bg-violet-50 p-5 shadow-sm">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-violet-700">

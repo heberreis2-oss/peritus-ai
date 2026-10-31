@@ -5,6 +5,8 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 Execute `node tests/seguranca.test.cjs` para verificar as sessões e as barreiras de
 acesso usando dependências simuladas, sem banco de dados ou serviços externos.
 Execute `node tests/arquivos.test.cjs` para verificar arquivos privados e emissão.
+Execute `node tests/representatividade.test.cjs` para verificar o bloqueio de nova
+coleta quando o saneamento excluir mais de 60% das amostras válidas.
 Execute `npx tsc --noEmit --incremental false` para conferir os tipos com as
 dependências já instaladas.
 
