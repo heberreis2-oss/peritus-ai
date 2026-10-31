@@ -646,7 +646,7 @@ export default async function AvaliacaoDetalhesPage({
     },
     {
       id: "resultado",
-      titulo: "Resultado",
+      titulo: "Cálculos e resultado",
       descricao: usaQuantificacaoCusto
         ? "Conferência da memória de cálculo e do valor obtido pela Quantificação do Custo."
         : "Conferência do valor calculado e da conclusão técnica da avaliação.",

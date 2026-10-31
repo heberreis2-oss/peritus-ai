@@ -1,4 +1,4 @@
-import Sidebar from "@/components/Sidebar";
+import Sidebar, { MenuMovel } from "@/components/Sidebar";
 import Topbar from "@/components/Topbar";
 import type { ReactNode } from "react";
 
@@ -20,8 +20,9 @@ export default function AppLayout({
       <Sidebar activeItem={activeItem} />
 
       <div className="flex min-h-screen flex-col md:ml-64">
-        <div className="flex items-center bg-[#0f1f3d] px-4 py-3 md:hidden">
+        <div className="relative z-50 flex items-center justify-between bg-[#0f1f3d] px-4 py-3 md:hidden">
           <h1 className="text-lg font-bold text-white">PERITUS AI</h1>
+          <MenuMovel key={title} activeItem={activeItem} />
         </div>
 
         <Topbar title={title} subtitle={subtitle} />

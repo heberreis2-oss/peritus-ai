@@ -1,164 +1,142 @@
 import Link from "next/link";
+import {
+  Building2,
+  ClipboardCheck,
+  ClipboardList,
+  FileSearch,
+  FileText,
+  LayoutDashboard,
+  Menu,
+  Plus,
+  Settings,
+  UserRoundCheck,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 
 type MenuItem = {
   label: string;
   href: string;
+  icon: LucideIcon;
+  activeId?: string;
 };
 
-const menuPrincipal: MenuItem[] = [
+type SidebarProps = { activeItem?: string };
+
+const grupos: { titulo: string; itens: MenuItem[] }[] = [
   {
-    label: "Dashboard",
-    href: "/",
+    titulo: "Visão geral",
+    itens: [{ label: "Painel", href: "/", icon: LayoutDashboard, activeId: "Dashboard" }],
   },
   {
-    label: "Avaliações",
-    href: "/avaliacoes",
+    titulo: "Trabalho pericial",
+    itens: [
+      { label: "Avaliações", href: "/avaliacoes", icon: ClipboardList },
+      { label: "Vistorias", href: "/vistorias", icon: ClipboardCheck },
+      { label: "Pesquisa de mercado", href: "/pesquisa-mercado", icon: FileSearch, activeId: "Pesquisa de Mercado" },
+      { label: "Laudos", href: "/laudos", icon: FileText },
+    ],
   },
   {
-    label: "Clientes",
-    href: "/clientes",
+    titulo: "Cadastros",
+    itens: [
+      { label: "Clientes", href: "/clientes", icon: Users },
+      { label: "Imóveis", href: "/imoveis", icon: Building2 },
+      { label: "Profissionais", href: "/profissionais", icon: UserRoundCheck },
+    ],
   },
   {
-    label: "Imóveis",
-    href: "/imoveis",
-  },
-  {
-    label: "Profissionais",
-    href: "/profissionais",
-  },
-  {
-    label: "Financeiro",
-    href: "/financeiro",
+    titulo: "Gestão",
+    itens: [
+      { label: "Financeiro", href: "/financeiro", icon: Wallet },
+      { label: "Configurações", href: "/configuracoes", icon: Settings },
+    ],
   },
 ];
 
-const acessosTecnicos: MenuItem[] = [
-  {
-    label: "Vistorias",
-    href: "/vistorias",
-  },
-  {
-    label: "Pesquisa de Mercado",
-    href: "/pesquisa-mercado",
-  },
-  {
-    label: "Laudos",
-    href: "/laudos",
-  },
-];
-
-type SidebarProps = {
-  activeItem?: string;
-};
-
-function MenuLink({
-  item,
-  activeItem,
-}: {
-  item: MenuItem;
-  activeItem?: string;
-}) {
-  const isActive =
-    item.label === activeItem;
-
+function NovaAvaliacao({ activeItem }: SidebarProps) {
   return (
-    <li>
-      <Link
-        href={item.href}
-        className={`block rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-          isActive
-            ? "bg-blue-600 text-white shadow-sm"
-            : "text-blue-100/80 hover:bg-white/10 hover:text-white"
-        }`}
-      >
-        {item.label}
-      </Link>
-    </li>
+    <Link
+      href="/avaliacoes/novo"
+      aria-current={activeItem === "Nova Avaliação" ? "page" : undefined}
+      className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+    >
+      <Plus aria-hidden="true" className="h-4 w-4" />
+      Nova avaliação
+    </Link>
   );
 }
 
-export default function Sidebar({
-  activeItem = "Dashboard",
-}: SidebarProps) {
+function GruposMenu({ activeItem }: SidebarProps) {
+  return (
+    <div className="space-y-3">
+      {grupos.map((grupo) => (
+        <section key={grupo.titulo} aria-label={grupo.titulo}>
+          <h2 className="mb-1 px-2.5 text-[10px] font-semibold uppercase leading-4 tracking-[0.12em] text-blue-200/65">
+            {grupo.titulo}
+          </h2>
+          <ul className="space-y-0.5">
+            {grupo.itens.map((item) => {
+              const ativo = (item.activeId ?? item.label) === activeItem;
+              const Icone = item.icon;
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    aria-current={ativo ? "page" : undefined}
+                    className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-200 ${
+                      ativo ? "bg-blue-600 text-white" : "text-blue-100/85 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    <Icone aria-hidden="true" className="h-4 w-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+export function MenuMovel({ activeItem = "Dashboard" }: SidebarProps) {
+  return (
+    <details className="relative">
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-white/20 px-3 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-200 [&::-webkit-details-marker]:hidden">
+        <Menu aria-hidden="true" className="h-4 w-4" />
+        Menu
+      </summary>
+      <nav
+        aria-label="Navegação principal no celular"
+        className="absolute right-0 top-full z-50 mt-3 max-h-[calc(100dvh-6rem)] w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border border-white/10 bg-[#0f1f3d] p-3 shadow-xl"
+      >
+        <div className="mb-4"><NovaAvaliacao activeItem={activeItem} /></div>
+        <GruposMenu activeItem={activeItem} />
+      </nav>
+    </details>
+  );
+}
+
+export default function Sidebar({ activeItem = "Dashboard" }: SidebarProps) {
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col bg-[#0f1f3d] md:flex">
-      <div className="border-b border-white/10 px-6 py-5">
-        <h1 className="text-xl font-bold tracking-wide text-white">
-          PERITUS AI
-        </h1>
-
-        <p className="mt-1 text-xs text-blue-200/70">
-          Avaliação e Perícia Imobiliária
-        </p>
+      <div className="shrink-0 border-b border-white/10 px-5 py-4">
+        <p className="text-xl font-bold tracking-wide text-white">PERITUS AI</p>
+        <p className="mt-1 text-xs text-blue-200/75">Avaliação e Perícia Imobiliária</p>
       </div>
-
-      <div className="px-3 pt-4">
-        <Link
-          href="/avaliacoes/novo"
-          className={`flex w-full items-center justify-center rounded-lg px-4 py-3 text-sm font-bold transition ${
-            activeItem === "Nova Avaliação"
-              ? "bg-white text-blue-800"
-              : "bg-blue-600 text-white hover:bg-blue-500"
-          }`}
-        >
-          + Nova Avaliação
-        </Link>
-      </div>
-
-      <nav className="flex-1 overflow-y-auto px-3 py-4">
-        <div>
-          <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-200/50">
-            Principal
-          </p>
-
-          <ul className="space-y-1">
-            {menuPrincipal.map((item) => (
-              <MenuLink
-                key={item.label}
-                item={item}
-                activeItem={activeItem}
-              />
-            ))}
-          </ul>
-        </div>
-
-        <div className="mt-7">
-          <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-200/50">
-            Acessos técnicos
-          </p>
-
-          <ul className="space-y-1">
-            {acessosTecnicos.map((item) => (
-              <MenuLink
-                key={item.label}
-                item={item}
-                activeItem={activeItem}
-              />
-            ))}
-          </ul>
-
-          <p className="mt-3 px-3 text-xs leading-5 text-blue-200/40">
-            Estes recursos continuarão disponíveis enquanto o fluxo guiado das avaliações é implementado.
-          </p>
-        </div>
-
-        <div className="mt-7 border-t border-white/10 pt-4">
-          <ul className="space-y-1">
-            <MenuLink
-              item={{
-                label: "Configurações",
-                href: "/configuracoes",
-              }}
-              activeItem={activeItem}
-            />
-          </ul>
-        </div>
+      <div className="shrink-0 px-3 pt-3"><NovaAvaliacao activeItem={activeItem} /></div>
+      <nav
+        aria-label="Navegação principal"
+        className="min-h-0 flex-1 overflow-y-auto px-3 py-3"
+        style={{ scrollbarWidth: "thin", scrollbarColor: "#425577 transparent" }}
+      >
+        <GruposMenu activeItem={activeItem} />
       </nav>
-
-      <div className="border-t border-white/10 px-6 py-4">
-        <p className="text-xs text-blue-200/50">
-          © 2026 PERITUS AI
-        </p>
+      <div className="shrink-0 border-t border-white/10 px-5 py-2">
+        <p className="text-[11px] text-blue-200/60">© 2026 PERITUS AI</p>
       </div>
     </aside>
   );
