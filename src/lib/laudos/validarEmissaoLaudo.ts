@@ -49,6 +49,24 @@ function normalizar(
   );
 }
 
+function textoPreenchido(
+  valor: string | null | undefined,
+) {
+  return Boolean(valor?.trim());
+}
+
+function pareceDadoDeTeste(
+  valor: string | null | undefined,
+) {
+  const texto = normalizar(valor);
+
+  return (
+    /(^|[^A-Z0-9])(EXEMPLO|TESTE|HOMOLOGACAO|FICTICIO|FAKE)([^A-Z0-9]|$)/.test(
+      texto,
+    )
+  );
+}
+
 function obterAreaAvalianda(imovel: {
   tipo: string;
   areaTerreno: ValorDecimal | null;
@@ -109,12 +127,40 @@ export async function obterPendenciasEmissaoLaudo(
           responsavelTecnico: true,
           registroProfissional: true,
 
+          cliente: {
+            select: {
+              nome: true,
+            },
+          },
+
           imovel: {
             select: {
               tipo: true,
+              logradouro: true,
+              numero: true,
+              bairro: true,
+              cidade: true,
+              estado: true,
+              matricula: true,
+              cartorioRegistro: true,
+              titularDocumental: true,
+              gravamesInformados: true,
               areaTerreno: true,
               areaConstruida: true,
               areaPrivativa: true,
+              descricao: true,
+              documentos: {
+                where: {
+                  incluirNoLaudo: true,
+                },
+                select: {
+                  titulo: true,
+                  descricao: true,
+                  analise: true,
+                  arquivo: true,
+                  hashSha256: true,
+                },
+              },
             },
           },
 
@@ -188,10 +234,13 @@ export async function obterPendenciasEmissaoLaudo(
             select: {
               id: true,
               dataRealizada: true,
+              infraestrutura: true,
+              caracteristicasObservadas: true,
 
               fotos: {
                 select: {
                   id: true,
+                  origemImagem: true,
                 },
               },
 
@@ -233,9 +282,95 @@ export async function obterPendenciasEmissaoLaudo(
   const vistoriaPrincipal =
     avaliacao.vistorias[0] ?? null;
 
-  const imovelEhTerreno =
-    avaliacao.imovel?.tipo ===
-    "TERRENO";
+  if (!textoPreenchido(avaliacao.cliente?.nome)) {
+    pendencias.push(
+      "Solicitante da avaliação não identificado.",
+    );
+  }
+
+  if (!avaliacao.imovel) {
+    pendencias.push(
+      "Imóvel avaliando não vinculado.",
+    );
+  } else {
+    const enderecoCompleto = [
+      avaliacao.imovel.logradouro,
+      avaliacao.imovel.numero,
+      avaliacao.imovel.bairro,
+      avaliacao.imovel.cidade,
+      avaliacao.imovel.estado,
+    ].every(textoPreenchido);
+
+    if (!enderecoCompleto) {
+      pendencias.push(
+        "Endereço completo do imóvel não informado (logradouro, número, bairro, cidade e estado).",
+      );
+    }
+
+    if (!textoPreenchido(avaliacao.imovel.descricao)) {
+      pendencias.push(
+        "Descrição detalhada do imóvel e de suas benfeitorias não informada.",
+      );
+    }
+
+    const semMatriculaDeclarada =
+      normalizar(avaliacao.imovel.gravamesInformados)
+        .includes("SEM MATRICULA");
+
+    if (
+      !textoPreenchido(avaliacao.imovel.matricula) &&
+      !semMatriculaDeclarada
+    ) {
+      pendencias.push(
+        "Matrícula do imóvel não informada; quando inexistente, registre expressamente “sem matrícula” na situação documental.",
+      );
+    }
+
+    if (
+      !textoPreenchido(avaliacao.imovel.cartorioRegistro) &&
+      !semMatriculaDeclarada
+    ) {
+      pendencias.push(
+        "Cartório ou circunscrição registral do imóvel não informado.",
+      );
+    }
+
+    if (!textoPreenchido(avaliacao.imovel.titularDocumental)) {
+      pendencias.push(
+        "Titular documental do imóvel não informado.",
+      );
+    }
+
+    if (!textoPreenchido(avaliacao.imovel.gravamesInformados)) {
+      pendencias.push(
+        "Situação documental e eventual existência de gravames não registrada.",
+      );
+    }
+
+    if (obterAreaAvalianda(avaliacao.imovel) <= 0) {
+      pendencias.push(
+        "Área adotada do imóvel não informada.",
+      );
+    }
+  }
+
+  for (const documento of avaliacao.imovel?.documentos ?? []) {
+    if (!textoPreenchido(documento.titulo) || !textoPreenchido(documento.descricao)) {
+      pendencias.push(
+        `Complete a identificação e os dados verificados do documento "${documento.titulo || "sem título"}".`,
+      );
+    }
+    if (!textoPreenchido(documento.analise)) {
+      pendencias.push(
+        `Registre a análise, as divergências ou as limitações do documento "${documento.titulo || "sem título"}".`,
+      );
+    }
+    if (!documento.arquivo.startsWith("/api/arquivos/documentos/") || !/^[a-f0-9]{64}$/.test(documento.hashSha256)) {
+      pendencias.push(
+        `O arquivo privado do documento "${documento.titulo || "sem título"}" não está íntegro ou corretamente vinculado.`,
+      );
+    }
+  }
 
   if (!vistoriaPrincipal) {
     pendencias.push(
@@ -250,12 +385,44 @@ export async function obterPendenciasEmissaoLaudo(
   }
 
   if (
-    !imovelEhTerreno &&
-    (vistoriaPrincipal?.fotos.length ?? 0) ===
-      0
+    (vistoriaPrincipal?.fotos.length ?? 0) === 0
   ) {
     pendencias.push(
       "Nenhuma fotografia foi cadastrada na vistoria.",
+    );
+  }
+
+  const possuiFotoTratada =
+    vistoriaPrincipal?.fotos.some(
+      (foto) => foto.origemImagem !== "ORIGINAL",
+    ) ?? false;
+
+  const possuiFotoOriginal =
+    vistoriaPrincipal?.fotos.some(
+      (foto) => foto.origemImagem === "ORIGINAL",
+    ) ?? false;
+
+  if (possuiFotoTratada && !possuiFotoOriginal) {
+    pendencias.push(
+      "Há imagens tratadas, mas nenhum registro original preservado na vistoria.",
+    );
+  }
+
+  if (
+    vistoriaPrincipal &&
+    !textoPreenchido(vistoriaPrincipal.infraestrutura)
+  ) {
+    pendencias.push(
+      "Infraestrutura urbana observada na vistoria não informada.",
+    );
+  }
+
+  if (
+    vistoriaPrincipal &&
+    !textoPreenchido(vistoriaPrincipal.caracteristicasObservadas)
+  ) {
+    pendencias.push(
+      "Características observadas do imóvel não informadas na vistoria.",
     );
   }
 
@@ -340,7 +507,7 @@ export async function obterPendenciasEmissaoLaudo(
       ? pesquisaPrincipal
       : await prisma.pesquisaMercado.findFirst({
           where: { id: pesquisaUsadaId, avaliacaoId: avaliacao.id },
-          select: { amostras: { select: { id: true, valorHomogeneizado: true } } },
+          select: { amostras: { where: { decisaoUso: "ADOTADA" }, select: { id: true, valorHomogeneizado: true } } },
         })
     : null;
   const analisePesquisaUsada = pesquisaUsada ? analisarPesquisaMercado(pesquisaUsada.amostras) : null;
@@ -367,6 +534,7 @@ export async function obterPendenciasEmissaoLaudo(
               select: {
                 id: true,
                 amostras: {
+                  where: { decisaoUso: "ADOTADA" },
                   select: {
                     id: true,
                     valorHomogeneizado:
@@ -636,6 +804,81 @@ export async function obterPendenciasEmissaoLaudo(
       pendencias.push(
         "A pesquisa principal não possui amostras cadastradas.",
       );
+    }
+
+    if (pesquisaPrincipal) {
+      const amostrasAdotadas = pesquisaPrincipal.amostras.filter(
+        (amostra) => (amostra.decisaoUso ?? "ADOTADA") === "ADOTADA",
+      );
+      const fontesDescartadasSemMotivo = pesquisaPrincipal.amostras.filter(
+        (amostra) =>
+          amostra.decisaoUso === "DESCARTADA" &&
+          !textoPreenchido(amostra.motivoExclusao),
+      );
+
+      if (amostrasAdotadas.length === 0) {
+        pendencias.push("A pesquisa principal não possui nenhuma fonte adotada para o cálculo.");
+      }
+      if (fontesDescartadasSemMotivo.length > 0) {
+        pendencias.push(`${fontesDescartadasSemMotivo.length} fonte(s) descartada(s) sem justificativa técnica.`);
+      }
+
+      const evidenciasInvalidas = pesquisaPrincipal.amostras.flatMap((amostra) =>
+        (amostra.evidenciasFonte ?? []).filter(
+          (evidencia) =>
+            !textoPreenchido(evidencia.titulo) ||
+            !evidencia.arquivo.startsWith("/api/arquivos/documentos/fontes/") ||
+            !/^[a-f0-9]{64}$/.test(evidencia.hashSha256),
+        ),
+      );
+      if (evidenciasInvalidas.length > 0) {
+        pendencias.push(`${evidenciasInvalidas.length} evidência(s) de fonte sem identificação ou integridade verificável.`);
+      }
+
+      const amostrasSemRastreabilidade =
+        amostrasAdotadas.filter(
+          (amostra) =>
+            !textoPreenchido(amostra.fonte) ||
+            !textoPreenchido(amostra.situacaoFonte) ||
+            !amostra.dataVerificacaoFonte ||
+            !amostra.dataColeta ||
+            !textoPreenchido(amostra.endereco) ||
+            !textoPreenchido(amostra.cidade) ||
+            !textoPreenchido(amostra.estado),
+        );
+
+      if (amostrasSemRastreabilidade.length > 0) {
+        pendencias.push(
+          `${amostrasSemRastreabilidade.length} amostra(s) sem fonte, situação verificada, datas de consulta/coleta ou localização suficientemente identificada.`,
+        );
+      }
+
+      const amostrasSemDisponibilidadeAtual =
+        amostrasAdotadas.filter(
+          (amostra) =>
+            amostra.situacaoFonte !== "OFERTA_ATIVA" &&
+            amostra.situacaoFonte !== "TRANSACAO_CONFIRMADA",
+        );
+
+      if (amostrasSemDisponibilidadeAtual.length > 0) {
+        pendencias.push(
+          `${amostrasSemDisponibilidadeAtual.length} amostra(s) estão indisponíveis, sem preço confirmado ou sem disponibilidade comprovada; mantenha-as apenas como referência contextual, fora do quadro adotado.`,
+        );
+      }
+
+      const amostrasDeTeste =
+        amostrasAdotadas.filter(
+          (amostra) =>
+            pareceDadoDeTeste(amostra.fonte) ||
+            pareceDadoDeTeste(amostra.endereco) ||
+            pareceDadoDeTeste(amostra.link),
+        );
+
+      if (amostrasDeTeste.length > 0) {
+        pendencias.push(
+          `${amostrasDeTeste.length} amostra(s) aparentam conter dados de teste, exemplo ou homologação e não podem integrar um laudo oficial.`,
+        );
+      }
     }
 
     let resultado = null;

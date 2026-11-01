@@ -46,6 +46,7 @@ export default async function FotosVistoriaPage({
           ordem: true,
           tipoMime: true,
           tamanho: true,
+          origemImagem: true,
           criadoEm: true,
         },
       },
@@ -65,6 +66,7 @@ export default async function FotosVistoriaPage({
     ordem: foto.ordem,
     tipoMime: foto.tipoMime,
     tamanho: foto.tamanho,
+    origemImagem: foto.origemImagem,
     criadoEm: foto.criadoEm.toISOString(),
   }));
 

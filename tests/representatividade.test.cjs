@@ -89,8 +89,9 @@ function dadosAvaliacao(metodo = 'Comparativo', finalidade = 'VENDA') {
   return {
     id: 'a1', finalidade, metodoAvaliacao: metodo, naturezaTrabalho: 'EXTRAJUDICIAL',
     valorAvaliado: 999999, responsavelTecnico: 'Perito', registroProfissional: 'registro-teste',
-    imovel: { tipo: 'TERRENO', areaTerreno: 100, areaConstruida: null, areaPrivativa: null },
-    vistorias: [{ id: 'v1', dataRealizada: new Date(), fotos: [], patologias: [] }],
+    cliente: { nome: 'Solicitante' },
+    imovel: { tipo: 'TERRENO', logradouro: 'Rua Um', numero: '10', bairro: 'Centro', cidade: 'Cidade', estado: 'SC', matricula: '1.234', cartorioRegistro: 'Registro de Imóveis', titularDocumental: 'Titular', gravamesInformados: 'Sem gravames informados', descricao: 'Terreno urbano', areaTerreno: 100, areaConstruida: null, areaPrivativa: null },
+    vistorias: [{ id: 'v1', dataRealizada: new Date(), infraestrutura: 'Infraestrutura urbana disponível', caracteristicasObservadas: 'Terreno plano', fotos: [{ id: 'f1', origemImagem: 'ORIGINAL' }], patologias: [] }],
     calculoValorLocativo: { pesquisaMercadoId: 'p1', areaAdotada: 100, valorUnitarioReferencia: 999, valorLocativoCalculado: 99900, valorAdotado: 99900 },
     calculoEvolutivo: { pesquisaMercadoId: 'p1', valorCalculado: 999999, valorAdotado: 999999 },
     calculoInvolutivo: { pesquisaMercadoId: 'p1', areaComercializavel: 100, valorUnitarioReferencia: 999, receitaGeralVendas: 99900, valorCalculado: 99999, valorAdotado: 99999 },
@@ -98,7 +99,10 @@ function dadosAvaliacao(metodo = 'Comparativo', finalidade = 'VENDA') {
   };
 }
 function validarEmissao(avaliacao, v = valores.acima) {
-  const pesquisa = { id: 'p1', amostras: amostras(v) };
+  const pesquisa = { id: 'p1', amostras: amostras(v).map((item, indice) => ({
+    ...item, fonte: `Imobiliária ${indice + 1}`, situacaoFonte: 'OFERTA_ATIVA', dataVerificacaoFonte: new Date(), dataColeta: new Date(), endereco: `Rua ${indice + 1}`,
+    cidade: 'Cidade', estado: 'SC', link: `https://imobiliaria.invalid/${indice + 1}`,
+  })) };
   return carregar('src/lib/laudos/validarEmissaoLaudo.ts', {
     '@/lib/auth': { exigirSessaoPagina: async () => ({ id: 'u1' }) },
     '@/actions/pesquisaMercado': { obterPesquisaPrincipal: async () => pesquisa },
@@ -106,6 +110,68 @@ function validarEmissao(avaliacao, v = valores.acima) {
     '@/lib/prisma': { prisma: { avaliacao: { findUnique: async () => avaliacao }, pesquisaMercado: { findFirst: async () => pesquisa } } },
   });
 }
+
+test('emissão oficial exige os elementos mínimos do PTAM disponíveis no cadastro', async () => {
+  const avaliacao = dadosAvaliacao();
+  avaliacao.cliente = null;
+  avaliacao.imovel = { ...avaliacao.imovel, numero: null, descricao: null };
+  avaliacao.vistorias[0] = { ...avaliacao.vistorias[0], infraestrutura: null, caracteristicasObservadas: null, fotos: [] };
+  const r = await validarEmissao(avaliacao, valores.limite).obterPendenciasEmissaoLaudo('a1');
+  assert.ok(r.some((p) => /Solicitante/.test(p)));
+  assert.ok(r.some((p) => /Endereço completo/.test(p)));
+  assert.ok(r.some((p) => /Descrição detalhada/.test(p)));
+  assert.ok(r.some((p) => /fotografia/.test(p)));
+  assert.ok(r.some((p) => /Infraestrutura urbana/.test(p)));
+  assert.ok(r.some((p) => /Características observadas/.test(p)));
+});
+
+test('emissão oficial bloqueia amostras sem rastreabilidade ou com marcador de teste', async () => {
+  const modulo = validarEmissao(dadosAvaliacao(), valores.limite);
+  const original = await modulo.obterPendenciasEmissaoLaudo('a1');
+  assert.equal(original.some((p) => /sem fonte/.test(p)), false);
+  assert.equal(original.some((p) => /dados de teste/.test(p)), false);
+
+  function validarPesquisa(amostrasPesquisa) {
+    const pesquisa = { id: 'p1', amostras: amostrasPesquisa };
+    return carregar('src/lib/laudos/validarEmissaoLaudo.ts', {
+      '@/lib/auth': { exigirSessaoPagina: async () => ({ id: 'u1' }) },
+      '@/actions/pesquisaMercado': { obterPesquisaPrincipal: async () => pesquisa },
+      '@/lib/avaliacoes/comparativo': analise, '@/lib/calculos/conclusaoAvaliacao': conclusao,
+      '@/lib/prisma': { prisma: { avaliacao: { findUnique: async () => dadosAvaliacao() }, pesquisaMercado: { findFirst: async () => pesquisa } } },
+    });
+  }
+
+  const incompleta = amostras(valores.limite).map((item) => ({ ...item, fonte: null, situacaoFonte: null, dataVerificacaoFonte: null, dataColeta: null, endereco: null, cidade: null, estado: null, link: null }));
+  const pendenciasIncompleta = await validarPesquisa(incompleta).obterPendenciasEmissaoLaudo('a1');
+  assert.ok(pendenciasIncompleta.some((p) => /sem fonte/.test(p)));
+
+  const teste = incompleta.map((item, indice) => ({ ...item, fonte: `Fonte ${indice}`, situacaoFonte: 'OFERTA_ATIVA', dataVerificacaoFonte: new Date(), dataColeta: new Date(), endereco: indice === 0 ? 'Imóvel de homologação' : `Rua ${indice}`, cidade: 'Cidade', estado: 'SC' }));
+  const pendenciasTeste = await validarPesquisa(teste).obterPendenciasEmissaoLaudo('a1');
+  assert.ok(pendenciasTeste.some((p) => /dados de teste/.test(p)));
+});
+
+test('emissão oficial não aceita anúncio indisponível como comparável atual', async () => {
+  const pesquisa = { id: 'p1', amostras: amostras(valores.limite).map((item, indice) => ({
+    ...item, fonte: `Fonte ${indice}`, situacaoFonte: indice === 0 ? 'INDISPONIVEL' : 'OFERTA_ATIVA',
+    dataVerificacaoFonte: new Date(), dataColeta: new Date(), endereco: `Rua ${indice}`,
+    cidade: 'Cidade', estado: 'SC', link: `https://fonte.invalid/${indice}`,
+  })) };
+  const modulo = carregar('src/lib/laudos/validarEmissaoLaudo.ts', {
+    '@/lib/auth': { exigirSessaoPagina: async () => ({ id: 'u1' }) },
+    '@/actions/pesquisaMercado': { obterPesquisaPrincipal: async () => pesquisa },
+    '@/lib/avaliacoes/comparativo': analise, '@/lib/calculos/conclusaoAvaliacao': conclusao,
+    '@/lib/prisma': { prisma: { avaliacao: { findUnique: async () => dadosAvaliacao() }, pesquisaMercado: { findFirst: async () => pesquisa } } },
+  });
+  const pendencias = await modulo.obterPendenciasEmissaoLaudo('a1');
+  assert.ok(pendencias.some((p) => /indisponíveis/.test(p)));
+});
+
+test('imagem tratada exige ao menos um original preservado', async () => {
+  const avaliacao = dadosAvaliacao();
+  avaliacao.vistorias[0].fotos = [{ id: 'f1', origemImagem: 'TRATADA_IA' }];
+  const pendencias = await validarEmissao(avaliacao, valores.limite).obterPendenciasEmissaoLaudo('a1');
+  assert.ok(pendencias.some((p) => /nenhum registro original/.test(p)));
+});
 
 test('valor positivo já salvo não libera emissão pelo comparativo', async () => {
   const r = await validarEmissao(dadosAvaliacao()).obterPendenciasEmissaoLaudo('a1');

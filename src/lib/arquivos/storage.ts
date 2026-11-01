@@ -1,6 +1,10 @@
 import "server-only";
 
-export const BUCKETS = { fotos: "peritus-fotos", laudos: "peritus-laudos" } as const;
+export const BUCKETS = {
+  fotos: "peritus-fotos",
+  laudos: "peritus-laudos",
+  documentos: "peritus-laudos",
+} as const;
 export type CategoriaArquivo = keyof typeof BUCKETS;
 
 export function validarChave(chave: string) {
@@ -16,7 +20,7 @@ export function referenciaArquivo(categoria: CategoriaArquivo, chave: string) {
 }
 
 export function interpretarReferencia(referencia: string) {
-  const match = /^\/api\/arquivos\/(fotos|laudos)\/(.+)$/.exec(referencia);
+  const match = /^\/api\/arquivos\/(fotos|laudos|documentos)\/(.+)$/.exec(referencia);
   if (!match) return null;
   return { categoria: match[1] as CategoriaArquivo, chave: validarChave(match[2]) };
 }
@@ -74,6 +78,16 @@ export async function removerFoto(referencia: string) {
   if (!ref || ref.categoria !== "fotos") return;
   await requisitarStorage(`object/${BUCKETS.fotos}`, {
     method: "DELETE", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prefixes: [ref.chave] }),
+  });
+}
+
+export async function removerDocumento(referencia: string) {
+  const ref = interpretarReferencia(referencia);
+  if (!ref || ref.categoria !== "documentos") return;
+  await requisitarStorage(`object/${BUCKETS.documentos}`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ prefixes: [ref.chave] }),
   });
 }

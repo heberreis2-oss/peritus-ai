@@ -170,6 +170,25 @@ export const amostraMercadoSchema =
     fonte:
       textoOpcional(),
 
+    codigoFonte:
+      textoOpcional(),
+
+    situacaoFonte: z
+      .enum([
+        "OFERTA_ATIVA",
+        "TRANSACAO_CONFIRMADA",
+        "INDISPONIVEL",
+        "SEM_PRECO_CONFIRMADO",
+        "NAO_CONFIRMADA",
+      ])
+      .optional()
+      .or(z.literal("").transform(() => undefined)),
+
+    dataVerificacaoFonte:
+      dataOpcional(
+        "A data de verificação da fonte",
+      ),
+
     dataColeta:
       dataOpcional(
         "A data da coleta",
@@ -243,6 +262,9 @@ export const amostraMercadoSchema =
         "A área",
       ),
 
+    areaTerreno: numeroOpcional("A área do terreno"),
+    areaConstruida: numeroOpcional("A área construída"),
+
     valorOferta:
       numeroOpcional(
         "O valor da oferta",
@@ -292,8 +314,25 @@ export const amostraMercadoSchema =
     telefoneContato:
       textoOpcional(),
 
+    papelComparativo: textoOpcional(),
+
+    decisaoUso: z
+      .enum(["ADOTADA", "APOIO", "DESCARTADA"])
+      .default("ADOTADA"),
+
+    motivoExclusao: textoOpcional(),
+    analiseComparativa: textoOpcional(),
+
     observacoes:
       textoOpcional(),
+  }).superRefine((dados, contexto) => {
+    if (dados.decisaoUso === "DESCARTADA" && !dados.motivoExclusao) {
+      contexto.addIssue({
+        code: "custom",
+        path: ["motivoExclusao"],
+        message: "Informe por que esta fonte foi examinada e descartada.",
+      });
+    }
   });
 
 export type AmostraMercadoInput =

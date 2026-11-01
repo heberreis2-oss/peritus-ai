@@ -17,6 +17,7 @@ type FotoVistoria = {
   ordem: number;
   tipoMime: string | null;
   tamanho: number | null;
+  origemImagem: string;
   criadoEm: string;
 };
 
@@ -57,7 +58,7 @@ const TIPOS_PERMITIDOS = [
   "image/webp",
 ];
 
-const TAMANHO_MAXIMO = 10 * 1024 * 1024;
+const TAMANHO_MAXIMO = 4 * 1024 * 1024;
 const QUANTIDADE_MAXIMA = 20;
 
 function formatarData(data: string) {
@@ -106,6 +107,8 @@ export default function GerenciadorFotos({
   descricaoGaleria = "Use os botões Subir e Descer para definir a ordem das fotos. Essa sequência poderá ser usada nos relatórios e laudos.",
   descricaoEstadoVazio = "Selecione as imagens acima para iniciar o registro fotográfico desta vistoria.",
 }: Props) {
+  const [origemImagem, setOrigemImagem] =
+    useState("ORIGINAL");
   const router = useRouter();
 
   const inputRef =
@@ -248,7 +251,7 @@ export default function GerenciadorFotos({
         TAMANHO_MAXIMO
       ) {
         erros.push(
-          `"${arquivo.name}" ultrapassa o limite de 10 MB.`,
+          `"${arquivo.name}" ultrapassa o limite de 4 MB.`,
         );
       }
     }
@@ -314,6 +317,11 @@ export default function GerenciadorFotos({
     limparMensagens();
 
     const formData = new FormData();
+
+    formData.append(
+      "origemImagem",
+      origemImagem,
+    );
 
     arquivosSelecionados.forEach(
       ({ arquivo }) => {
@@ -705,7 +713,7 @@ export default function GerenciadorFotos({
 
           <p className="mt-1 text-sm text-slate-500">
             Envie imagens JPG, PNG ou
-            WEBP, com até 10 MB cada. É
+            WEBP, com até 4 MB cada. É
             possível enviar até 20 imagens
             por vez.
           </p>
@@ -715,6 +723,25 @@ export default function GerenciadorFotos({
           onSubmit={enviarFotos}
           className="mt-6 space-y-5"
         >
+          <div className="max-w-md">
+            <label htmlFor="origemImagem" className="block text-sm font-medium text-slate-700">
+              Natureza das imagens selecionadas
+            </label>
+            <select
+              id="origemImagem"
+              value={origemImagem}
+              onChange={(evento) => setOrigemImagem(evento.target.value)}
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
+            >
+              <option value="ORIGINAL">Registro original, sem tratamento generativo</option>
+              <option value="TRATADA_IA">Cópia tratada por IA para apoio visual</option>
+              <option value="TRATADA_CONVENCIONAL">Cópia com ajuste convencional</option>
+            </select>
+            <p className="mt-1 text-xs text-slate-500">
+              Cópias tratadas complementam, mas não substituem, os registros originais preservados.
+            </p>
+          </div>
+
           <input
             ref={inputRef}
             type="file"

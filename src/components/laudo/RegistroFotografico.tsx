@@ -3,6 +3,7 @@ type FotoRegistro = {
   arquivo: string;
   legenda: string | null;
   ambiente: string | null;
+  origemImagem?: string | null;
 };
 
 type RegistroFotograficoProps = {
@@ -57,6 +58,14 @@ export function RegistroFotografico({
                   {foto.legenda}
                 </p>
               ) : null}
+
+              <p className="mt-1 text-[9px] font-semibold uppercase tracking-wide text-zinc-500">
+                {foto.origemImagem === "TRATADA_IA"
+                  ? "Cópia tratada por IA - apenas apoio visual"
+                  : foto.origemImagem === "TRATADA_CONVENCIONAL"
+                    ? "Cópia com ajuste convencional"
+                    : "Registro original - sem tratamento generativo declarado"}
+              </p>
             </figcaption>
           </figure>
         );

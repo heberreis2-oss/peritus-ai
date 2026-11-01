@@ -19,7 +19,7 @@ type PatologiasVistoriaPageProps = {
 };
 
 const TAMANHO_MAXIMO_ARQUIVO =
-  5 * 1024 * 1024;
+  4 * 1024 * 1024;
 
 const TIPOS_PERMITIDOS = [
   "image/jpeg",
@@ -353,7 +353,7 @@ export default async function PatologiasVistoriaPage({
         TAMANHO_MAXIMO_ARQUIVO
       ) {
         throw new Error(
-          "Cada fotografia deve possuir no máximo 5 MB.",
+          "Cada fotografia deve possuir no máximo 4 MB.",
         );
       }
     }
@@ -550,7 +550,7 @@ export default async function PatologiasVistoriaPage({
         throw new Error("As evidências devem ser imagens JPG, PNG ou WEBP.");
       }
       if (arquivo.size > TAMANHO_MAXIMO_ARQUIVO) {
-        throw new Error("Cada fotografia deve possuir no máximo 5 MB.");
+        throw new Error("Cada fotografia deve possuir no máximo 4 MB.");
       }
     }
 
@@ -940,7 +940,7 @@ export default async function PatologiasVistoriaPage({
                       />
 
                       <p className="mt-2 text-xs text-slate-500">
-                        Selecione uma ou várias fotos já existentes. JPG, PNG ou WEBP, até 5 MB por imagem.
+                        Selecione uma ou várias fotos já existentes. JPG, PNG ou WEBP, até 4 MB por imagem.
                       </p>
                     </div>
                   </div>

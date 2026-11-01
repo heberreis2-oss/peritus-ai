@@ -1,0 +1,13 @@
+.env*
+.cursor/
+.netlify/
+.next/
+.open-next/
+node_modules/
+tmp/
+public/uploads/
+*-atual*.txt
+*.backup-*.txt
+diff-openai.txt
+resultado-page*.txt
+teste-classificacao.ts

@@ -41,6 +41,23 @@ test('criação prepara somente buckets ausentes e verifica sua configuração a
   assert.equal(requests.join(','), 'GET,POST,GET,GET,POST,GET');
 });
 
+test('criação reconhece resposta legada 400 para bucket ausente', async () => {
+  const existentes = new Map(), requests = [];
+  await executar(['--create'], async (url, init) => {
+    requests.push(init.method || 'GET');
+    if (init.method === 'POST') {
+      const bucket = JSON.parse(init.body);
+      existentes.set(bucket.id, bucket);
+      return Response.json({ name: bucket.id });
+    }
+    const id = url.split('/').at(-1);
+    return existentes.has(id)
+      ? Response.json(existentes.get(id))
+      : Response.json({ statusCode: '404', error: 'Bucket not found', message: 'Bucket not found' }, { status: 400 });
+  });
+  assert.equal(requests.join(','), 'GET,POST,GET,GET,POST,GET');
+});
+
 test('bucket existente público ou divergente não é alterado silenciosamente', async () => {
   const metodos = [];
   await assert.rejects(executar(['--create'], async (_, init) => {

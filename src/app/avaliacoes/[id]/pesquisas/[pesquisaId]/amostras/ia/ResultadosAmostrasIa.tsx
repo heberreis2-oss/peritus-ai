@@ -124,12 +124,23 @@ function formatarLocalizacao(
 function transformarParaImportacao(
   amostra: AmostraCandidataIa,
 ): AmostraIaParaImportacao {
-  return {
-    fonte: amostra.fonte,
-
-    dataColeta: converterDataParaIso(
+  const dataFonte =
+    converterDataParaIso(
       amostra.dataColeta ?? undefined,
-    ),
+    );
+
+  return {
+    titulo: amostra.titulo,
+    fonte: amostra.fonte,
+    origem: amostra.origem ?? undefined,
+
+    situacaoFonte: "OFERTA_ATIVA",
+
+    dataVerificacaoFonte:
+      dataFonte ||
+      new Date().toISOString().slice(0, 10),
+
+    dataColeta: dataFonte,
 
     endereco: amostra.endereco ?? undefined,
 
@@ -158,9 +169,13 @@ function transformarParaImportacao(
     area:
       amostra.areaConstruida ??
       amostra.areaTerreno,
+    areaTerreno: amostra.areaTerreno,
+    areaConstruida: amostra.areaConstruida,
 
     valorOferta: amostra.valorOferta,
     link: amostra.url,
+    dataPublicacao: amostra.dataPublicacao ?? undefined,
+    observacoesFonte: amostra.observacoesFonte ?? undefined,
 
     /*
      * IMPORTANTE:

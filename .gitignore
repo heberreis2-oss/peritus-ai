@@ -36,6 +36,13 @@ yarn-error.log*
 # vercel
 .vercel
 
+# netlify
+.netlify
+
+# arquivos locais e uploads legados
+/public/uploads/
+/tmp/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

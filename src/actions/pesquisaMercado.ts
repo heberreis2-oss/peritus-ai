@@ -654,6 +654,9 @@ export async function obterPesquisaPrincipal(
       include: {
         amostras: {
           include: {
+            evidenciasFonte: {
+              orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
+            },
             fatoresHomogeneizacao: {
               orderBy: {
                 ordem: "asc",
@@ -681,6 +684,9 @@ export async function obterPesquisaPrincipal(
     include: {
       amostras: {
         include: {
+          evidenciasFonte: {
+            orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
+          },
           fatoresHomogeneizacao: {
             orderBy: {
               ordem: "asc",

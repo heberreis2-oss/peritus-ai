@@ -19,6 +19,9 @@ import { useFormStatus } from "react-dom";
 
 export type AmostraFormValores = {
   fonte?: string;
+  codigoFonte?: string;
+  situacaoFonte?: string;
+  dataVerificacaoFonte?: string;
   dataColeta?: string;
 
   endereco?: string;
@@ -34,6 +37,8 @@ export type AmostraFormValores = {
   vagas?: string;
 
   area?: string;
+  areaTerreno?: string;
+  areaConstruida?: string;
   valorOferta?: string;
   valorMetroQuadrado?: string;
 
@@ -43,6 +48,10 @@ export type AmostraFormValores = {
 
   link?: string;
   telefoneContato?: string;
+  papelComparativo?: string;
+  decisaoUso?: string;
+  motivoExclusao?: string;
+  analiseComparativa?: string;
 
   observacoes?: string;
 };
@@ -455,6 +464,77 @@ export default function AmostraForm({
                   ?.fonte
               }
             />
+          </div>
+
+          <div>
+            <label htmlFor="codigoFonte" className="block text-sm font-medium text-slate-700">
+              Código ou referência do anúncio
+            </label>
+            <input
+              id="codigoFonte"
+              name="codigoFonte"
+              type="text"
+              defaultValue={estado.valores?.codigoFonte ?? valoresIniciais.codigoFonte ?? ""}
+              placeholder="Ex.: CA231, ref. 00000563"
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            />
+            <MensagemErro mensagens={estado.erros?.codigoFonte} />
+          </div>
+
+          <div>
+            <label htmlFor="situacaoFonte" className="block text-sm font-medium text-slate-700">
+              Situação verificada da fonte
+            </label>
+            <select
+              id="situacaoFonte"
+              name="situacaoFonte"
+              defaultValue={estado.valores?.situacaoFonte ?? valoresIniciais.situacaoFonte ?? ""}
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            >
+              <option value="">Selecione</option>
+              <option value="OFERTA_ATIVA">Oferta ativa</option>
+              <option value="TRANSACAO_CONFIRMADA">Transação confirmada</option>
+              <option value="INDISPONIVEL">Anúncio vendido ou indisponível</option>
+              <option value="SEM_PRECO_CONFIRMADO">Preço não confirmado</option>
+              <option value="NAO_CONFIRMADA">Disponibilidade não confirmada</option>
+            </select>
+            <MensagemErro mensagens={estado.erros?.situacaoFonte} />
+          </div>
+
+          <div>
+            <label htmlFor="decisaoUso" className="block text-sm font-medium text-slate-700">Uso desta fonte na avaliação</label>
+            <select id="decisaoUso" name="decisaoUso" defaultValue={estado.valores?.decisaoUso ?? valoresIniciais.decisaoUso ?? "ADOTADA"} className="mt-2 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100">
+              <option value="ADOTADA">Adotada na amostra principal</option>
+              <option value="APOIO">Apoio ou contraste qualitativo</option>
+              <option value="DESCARTADA">Examinada, mas descartada</option>
+            </select>
+            <MensagemErro mensagens={estado.erros?.decisaoUso} />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label htmlFor="papelComparativo" className="block text-sm font-medium text-slate-700">Papel da referência na análise</label>
+            <input id="papelComparativo" name="papelComparativo" defaultValue={estado.valores?.papelComparativo ?? valoresIniciais.papelComparativo ?? ""} placeholder="Ex.: referência territorial, contraste de conservação ou comparável principal" className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100" />
+            <MensagemErro mensagens={estado.erros?.papelComparativo} />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label htmlFor="motivoExclusao" className="block text-sm font-medium text-slate-700">Motivo de descarte ou limitação da fonte</label>
+            <textarea id="motivoExclusao" name="motivoExclusao" rows={3} defaultValue={estado.valores?.motivoExclusao ?? valoresIniciais.motivoExclusao ?? ""} placeholder="Obrigatório quando a fonte for descartada; útil também para registrar indisponibilidade, duplicidade ou preço não confirmado." className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100" />
+            <MensagemErro mensagens={estado.erros?.motivoExclusao} />
+          </div>
+
+          <div>
+            <label htmlFor="dataVerificacaoFonte" className="block text-sm font-medium text-slate-700">
+              Data de verificação da fonte
+            </label>
+            <input
+              id="dataVerificacaoFonte"
+              name="dataVerificacaoFonte"
+              type="date"
+              defaultValue={estado.valores?.dataVerificacaoFonte ?? valoresIniciais.dataVerificacaoFonte ?? ""}
+              className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            />
+            <MensagemErro mensagens={estado.erros?.dataVerificacaoFonte} />
           </div>
 
           <div>
@@ -916,6 +996,16 @@ export default function AmostraForm({
 
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           <div>
+            <label htmlFor="areaTerreno" className="block text-sm font-medium text-slate-700">Área do terreno (m²)</label>
+            <input id="areaTerreno" name="areaTerreno" inputMode="decimal" defaultValue={estado.valores?.areaTerreno ?? valoresIniciais.areaTerreno ?? ""} placeholder="0,00" className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100" />
+            <MensagemErro mensagens={estado.erros?.areaTerreno} />
+          </div>
+          <div>
+            <label htmlFor="areaConstruida" className="block text-sm font-medium text-slate-700">Área construída (m²)</label>
+            <input id="areaConstruida" name="areaConstruida" inputMode="decimal" defaultValue={estado.valores?.areaConstruida ?? valoresIniciais.areaConstruida ?? ""} placeholder="0,00" className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100" />
+            <MensagemErro mensagens={estado.erros?.areaConstruida} />
+          </div>
+          <div>
             <label
               htmlFor="area"
               className="block text-sm font-medium text-slate-700"
@@ -1168,6 +1258,15 @@ export default function AmostraForm({
             justificar a diferença.
           </p>
         </div>
+
+        <label
+          htmlFor="analiseComparativa"
+          className="mt-5 block text-sm font-semibold text-slate-800"
+        >
+          Leitura desta referência em relação ao imóvel avaliando
+        </label>
+        <textarea id="analiseComparativa" name="analiseComparativa" rows={5} defaultValue={estado.valores?.analiseComparativa ?? valoresIniciais.analiseComparativa ?? ""} placeholder="Explique por que esta referência sustenta, limita ou apenas contextualiza a conclusão." className="mt-2 w-full rounded-lg border border-amber-300 bg-white px-3 py-3 text-sm leading-6 text-slate-900 outline-none transition focus:border-amber-600 focus:ring-2 focus:ring-amber-100" />
+        <MensagemErro mensagens={estado.erros?.analiseComparativa} />
 
         <label
           htmlFor="observacoes"

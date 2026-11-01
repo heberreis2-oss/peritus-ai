@@ -101,6 +101,13 @@ export default async function ImovelPage({
 
           <div className="flex flex-wrap gap-3">
             <Link
+              href={`/imoveis/${imovel.id}/documentos`}
+              className="inline-flex items-center justify-center rounded-lg border border-blue-600 bg-white px-4 py-2.5 font-medium text-blue-600 transition hover:bg-blue-50"
+            >
+              📄 Documentos do imóvel
+            </Link>
+
+            <Link
               href={`/imoveis/${imovel.id}/fotos`}
               className="inline-flex items-center justify-center rounded-lg border border-blue-600 bg-white px-4 py-2.5 font-medium text-blue-600 transition hover:bg-blue-50"
             >

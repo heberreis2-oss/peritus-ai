@@ -823,6 +823,7 @@ export async function finalizarPesquisaMercado(
           principal: true,
 
           amostras: {
+            where: { decisaoUso: "ADOTADA" },
             orderBy: {
               criadoEm:
                 "asc",

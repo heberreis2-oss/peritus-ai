@@ -23,6 +23,7 @@ analisarPesquisaMercado,
 } from "@/lib/avaliacoes/comparativo";
 import { concluirAvaliacao } from "@/lib/calculos/conclusaoAvaliacao";
 import { obterPendenciasEmissaoLaudo } from "@/lib/laudos/validarEmissaoLaudo";
+import { labelTipoDocumento } from "@/lib/documentos/tipos";
 import { prisma } from "@/lib/prisma";
 
 type LaudoPageProps = {
@@ -493,13 +494,47 @@ export default async function LaudoPage({
               latitude: true,
               longitude: true,
 
+              matricula: true,
+              cnm: true,
+              cartorioRegistro: true,
+              titularDocumental: true,
+              cadastroMunicipal: true,
+              zonaFiscal: true,
+              quadra: true,
+              lote: true,
+              loteamento: true,
+              testada: true,
+              fundos: true,
+              lateralDireita: true,
+              lateralEsquerda: true,
+              areaConstrucaoPrincipal: true,
+              areaConstrucaoComplementar: true,
+              areaAverbada: true,
+              numeroAverbacao: true,
+              dataAverbacao: true,
+              conciliacaoDocumental: true,
+              gravamesInformados: true,
+
               areaTerreno: true,
 areaConstruida: true,
 areaPrivativa: true,
 quartos: true,
 suites: true,
 banheiros: true,
-vagas: true,
+              vagas: true,
+              documentos: {
+                orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
+                select: {
+                  id: true,
+                  tipo: true,
+                  titulo: true,
+                  descricao: true,
+                  analise: true,
+                  dataDocumento: true,
+                  nomeArquivo: true,
+                  incluirNoLaudo: true,
+                },
+              },
             },
           },
 
@@ -695,6 +730,7 @@ vagas: true,
                           arquivo: true,
                           legenda: true,
                           nomeArquivo: true,
+                          origemImagem: true,
                         },
                       },
                     },
@@ -715,6 +751,7 @@ vagas: true,
                   id: true,
                   arquivo: true,
                   legenda: true,
+                  origemImagem: true,
                   ambiente: true,
                   ambienteVistoria: {
                     select: {
@@ -862,6 +899,9 @@ vagas: true,
               select: {
                 id: true,
                 fonte: true,
+                codigoFonte: true,
+                situacaoFonte: true,
+                dataVerificacaoFonte: true,
                 dataColeta: true,
                 endereco: true,
                 bairro: true,
@@ -869,10 +909,30 @@ vagas: true,
                 estado: true,
                 tipoImovel: true,
                 area: true,
+                areaTerreno: true,
+                areaConstruida: true,
                 valorOferta: true,
                 valorMetroQuadrado: true,
                 fatorOferta: true,
                 valorHomogeneizado: true,
+                papelComparativo: true,
+                decisaoUso: true,
+                motivoExclusao: true,
+                analiseComparativa: true,
+                observacoes: true,
+                evidenciasFonte: {
+                  where: { incluirNoLaudo: true },
+                  orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
+                  select: {
+                    id: true,
+                    titulo: true,
+                    descricao: true,
+                    nomeArquivo: true,
+                    arquivo: true,
+                    tipoMime: true,
+                    hashSha256: true,
+                  },
+                },
                 fatoresHomogeneizacao: {
                   orderBy: {
                     ordem: "asc",
@@ -963,7 +1023,9 @@ vagas: true,
             area.valor,
 
           amostras:
-            pesquisa.amostras.map(
+            pesquisa.amostras
+              .filter((amostra) => (amostra.decisaoUso ?? "ADOTADA") === "ADOTADA")
+              .map(
               (amostra) => ({
                 id: amostra.id,
 
@@ -1256,6 +1318,7 @@ vagas: true,
         id: foto.id,
         arquivo: foto.arquivo,
         legenda: foto.legenda,
+        origemImagem: foto.origemImagem,
         ambiente:
           foto.ambienteVistoria?.nome ??
           foto.ambiente ??
@@ -1578,7 +1641,7 @@ vagas: true,
       ? [
           ["1", "Identificação da avaliação"],
           ["2", "Identificação do solicitante"],
-          ["3", "Identificação do imóvel avaliando"],
+          ["3", "Identificação e documentação do imóvel avaliando"],
           ["4", "Objetivo e finalidade"],
           ["5", "Metodologia"],
           ["6", "Pesquisa de mercado para locação"],
@@ -1591,7 +1654,7 @@ vagas: true,
         ? [
           ["1", "Identificação da avaliação"],
           ["2", "Identificação do solicitante"],
-          ["3", "Identificação do imóvel avaliando"],
+          ["3", "Identificação e documentação do imóvel avaliando"],
           ["4", "Objetivo e finalidade"],
           ["5", "Metodologia"],
           [
@@ -1610,7 +1673,7 @@ vagas: true,
         ? [
             ["1", "Identificação da avaliação"],
             ["2", "Identificação do solicitante"],
-            ["3", "Identificação do imóvel avaliando"],
+            ["3", "Identificação e documentação do imóvel avaliando"],
             ["4", "Objetivo e finalidade"],
             ["5", "Metodologia"],
             [
@@ -1629,7 +1692,7 @@ vagas: true,
           ? [
               ["1", "Identificação da avaliação"],
               ["2", "Identificação do solicitante"],
-              ["3", "Identificação do imóvel avaliando"],
+              ["3", "Identificação e documentação do imóvel avaliando"],
               ["4", "Objetivo e finalidade"],
               ["5", "Metodologia"],
               [
@@ -1651,7 +1714,7 @@ vagas: true,
           : [
               ["1", "Identificação da avaliação"],
               ["2", "Identificação do solicitante"],
-              ["3", "Identificação do imóvel avaliando"],
+              ["3", "Identificação e documentação do imóvel avaliando"],
               ["4", "Objetivo e finalidade"],
               ["5", "Metodologia"],
               ["6", "Pesquisa de mercado"],
@@ -2515,6 +2578,73 @@ vagas: true,
                   valor={endereco}
                 />
 
+                <LinhaLaudo
+                  titulo="Matrícula / CNM"
+                  valor={
+                    [avaliacao.imovel?.matricula, avaliacao.imovel?.cnm]
+                      .filter(Boolean)
+                      .join(" / ") || "Não informado"
+                  }
+                />
+
+                <LinhaLaudo
+                  titulo="Circunscrição registral"
+                  valor={avaliacao.imovel?.cartorioRegistro ?? "Não informado"}
+                />
+
+                <LinhaLaudo
+                  titulo="Titular documental"
+                  valor={avaliacao.imovel?.titularDocumental ?? "Não informado"}
+                />
+
+                <LinhaLaudo
+                  titulo="Cadastro municipal"
+                  valor={avaliacao.imovel?.cadastroMunicipal ?? "Não informado"}
+                />
+
+                <LinhaLaudo
+                  titulo="Zona / quadra / lote"
+                  valor={[
+                    avaliacao.imovel?.zonaFiscal,
+                    avaliacao.imovel?.quadra ? `Quadra ${avaliacao.imovel.quadra}` : null,
+                    avaliacao.imovel?.lote ? `Lote ${avaliacao.imovel.lote}` : null,
+                  ].filter(Boolean).join(" · ") || "Não informado"}
+                />
+
+                <LinhaLaudo titulo="Loteamento registral" valor={avaliacao.imovel?.loteamento ?? "Não informado"} />
+
+                <LinhaLaudo
+                  titulo="Dimensões documentais do terreno"
+                  valor={[
+                    converterNumero(avaliacao.imovel?.testada) !== null ? `testada ${formatarArea(converterNumero(avaliacao.imovel?.testada)).replace("m²", "m")}` : null,
+                    converterNumero(avaliacao.imovel?.fundos) !== null ? `fundos ${formatarArea(converterNumero(avaliacao.imovel?.fundos)).replace("m²", "m")}` : null,
+                    converterNumero(avaliacao.imovel?.lateralDireita) !== null ? `lateral direita ${formatarArea(converterNumero(avaliacao.imovel?.lateralDireita)).replace("m²", "m")}` : null,
+                    converterNumero(avaliacao.imovel?.lateralEsquerda) !== null ? `lateral esquerda ${formatarArea(converterNumero(avaliacao.imovel?.lateralEsquerda)).replace("m²", "m")}` : null,
+                  ].filter(Boolean).join(" · ") || "Não informadas"}
+                />
+
+                <LinhaLaudo
+                  titulo="Composição documental da construção"
+                  valor={[
+                    converterNumero(avaliacao.imovel?.areaConstrucaoPrincipal) !== null ? `principal ${formatarArea(converterNumero(avaliacao.imovel?.areaConstrucaoPrincipal))}` : null,
+                    converterNumero(avaliacao.imovel?.areaConstrucaoComplementar) !== null ? `complementar ${formatarArea(converterNumero(avaliacao.imovel?.areaConstrucaoComplementar))}` : null,
+                    converterNumero(avaliacao.imovel?.areaAverbada) !== null ? `total averbado ${formatarArea(converterNumero(avaliacao.imovel?.areaAverbada))}` : null,
+                  ].filter(Boolean).join(" · ") || "Não informada"}
+                />
+
+                <LinhaLaudo
+                  titulo="Averbação da construção"
+                  valor={[
+                    avaliacao.imovel?.numeroAverbacao,
+                    avaliacao.imovel?.dataAverbacao ? formatarData(avaliacao.imovel.dataAverbacao) : null,
+                  ].filter(Boolean).join(" · ") || "Não informada"}
+                />
+
+                <LinhaLaudo
+                  titulo="Gravames e situação documental informada"
+                  valor={avaliacao.imovel?.gravamesInformados ?? "Não verificados ou não informados"}
+                />
+
                 {ehUnidadeAutonoma ? (
                   <LinhaLaudo
                     titulo="Área privativa"
@@ -2652,6 +2782,46 @@ vagas: true,
                   </p>
                 </div>
               ) : null}
+
+              {avaliacao.imovel?.conciliacaoDocumental ? (
+                <div className="mt-6 border border-blue-200 bg-blue-50 p-5 print:break-inside-avoid">
+                  <p className="text-xs font-black uppercase tracking-wide text-blue-800">Conciliação documental</p>
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-blue-950">{avaliacao.imovel.conciliacaoDocumental}</p>
+                </div>
+              ) : null}
+
+              <div className="mt-8 print:break-inside-avoid">
+                <h3 className="text-lg font-black text-zinc-950">Documentos examinados</h3>
+                {avaliacao.imovel?.documentos.length ? (
+                  <div className="mt-4 space-y-3">
+                    {avaliacao.imovel.documentos.map((documento) => (
+                      <div key={documento.id} className="border border-zinc-300 bg-zinc-50 p-4">
+                        <div className="flex items-start justify-between gap-4">
+                          <div>
+                            <p className="text-sm font-black text-zinc-950">{documento.titulo}</p>
+                            <p className="mt-1 text-xs font-bold uppercase tracking-wide text-zinc-500">
+                              {labelTipoDocumento(documento.tipo)}
+                              {documento.dataDocumento ? ` • ${formatarData(documento.dataDocumento)}` : ""}
+                            </p>
+                          </div>
+                          <span className="text-[10px] font-black uppercase text-zinc-500">
+                            {documento.incluirNoLaudo ? "Cópia no anexo" : "Preservado no dossiê"}
+                          </span>
+                        </div>
+                        {documento.descricao ? <p className="mt-3 text-sm leading-6 text-zinc-800"><strong>Dados verificados:</strong> {documento.descricao}</p> : null}
+                        {documento.analise ? <p className="mt-2 text-sm leading-6 text-zinc-800"><strong>Análise, divergências e limitações:</strong> {documento.analise}</p> : null}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-3 border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+                    Nenhum arquivo documental foi anexado ao dossiê. Os dados registrais e tributários reproduzem somente as informações cadastradas pelo avaliador.
+                  </p>
+                )}
+                <p className="mt-4 text-xs leading-5 text-zinc-600">
+                  A reprodução de matrícula, IPTU, escritura ou certidão documenta a informação examinada, mas não substitui certidão atualizada, levantamento cadastral, análise jurídica dominial ou verificação de ônus, salvo declaração expressa em sentido contrário.
+                </p>
+              </div>
 
               <MemorialDescritivoLaudo
                 titulo={avaliacao.imovel?.titulo}
@@ -2877,6 +3047,21 @@ vagas: true,
                                             {amostra.fonte || "Fonte não informada"}
                                           </div>
 
+                                          <div className="mt-1 text-[9px] text-zinc-600">
+                                            {amostra.codigoFonte
+                                              ? `Referência: ${amostra.codigoFonte} · `
+                                              : ""}
+                                            {amostra.situacaoFonte === "TRANSACAO_CONFIRMADA"
+                                              ? "Transação confirmada"
+                                              : amostra.situacaoFonte === "OFERTA_ATIVA"
+                                                ? "Oferta ativa"
+                                                : amostra.situacaoFonte === "INDISPONIVEL"
+                                                  ? "Anúncio vendido ou indisponível"
+                                                  : amostra.situacaoFonte === "SEM_PRECO_CONFIRMADO"
+                                                    ? "Preço não confirmado"
+                                                    : "Disponibilidade não confirmada"}
+                                          </div>
+
                                           <div className="mt-1">
                                             {excluidaPorIntervalo ? (
                                               <span className="inline-flex rounded border border-red-300 bg-red-100 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wide text-red-800">
@@ -2894,6 +3079,8 @@ vagas: true,
                                           </div>
                                           <div className="mt-1 text-[9px] text-zinc-500">
                                             Coleta: {formatarData(amostra.dataColeta)}
+                                            {" · Verificação: "}
+                                            {formatarData(amostra.dataVerificacaoFonte)}
                                           </div>
                                         </td>
 
@@ -3178,6 +3365,29 @@ vagas: true,
                 }
               />
             )}
+
+            <SecaoLaudo
+              numero="7.1"
+              titulo="Alcance, premissas e limitações"
+            >
+              <div className="space-y-3 text-justify">
+                <p>
+                  Este parecer identifica o valor de mercado na data de referência informada e nas condições registradas no cadastro, na vistoria e nas fontes efetivamente consultadas. Não constitui diagnóstico estrutural, ensaio de instalações, levantamento cadastral, medição topográfica, certidão de ônus ou orçamento de reparos, salvo quando um desses serviços estiver expressamente documentado no próprio trabalho.
+                </p>
+
+                <p>
+                  As áreas e a situação registral reproduzem os documentos e informações cadastrados pelo avaliador. Divergências entre área documental, área observada e ocupação existente devem ser declaradas e podem exigir revisão da conclusão.
+                </p>
+
+                <p>
+                  Os dados dos elementos comparáveis são declarações das respectivas fontes. Oferta ativa não equivale a transação concluída; anúncios vendidos, indisponíveis, sem preço confirmado ou com disponibilidade não comprovada não devem formar o quadro adotado como referências atuais.
+                </p>
+
+                <p>
+                  Fotografias documentam apenas o que é visível no momento do registro. Não autorizam presumir causas, extensão oculta, estabilidade ou custo de correção de manifestações patológicas sem inspeção especializada. Imagens eventualmente tratadas devem permanecer identificadas como apoio visual e nunca substituir os arquivos originais usados como evidência.
+                </p>
+              </div>
+            </SecaoLaudo>
 
             <SecaoLaudo
               numero={

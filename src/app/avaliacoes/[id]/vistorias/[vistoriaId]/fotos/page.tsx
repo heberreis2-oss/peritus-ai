@@ -29,7 +29,7 @@ type FotosVistoriaPageProps = {
 };
 
 const TAMANHO_MAXIMO_ARQUIVO =
-  5 * 1024 * 1024;
+  4 * 1024 * 1024;
 
 const TIPOS_PERMITIDOS = [
   "image/jpeg",
@@ -187,6 +187,7 @@ export default async function FotosVistoriaPage({
             ordem: true,
             tipoMime: true,
             tamanho: true,
+            origemImagem: true,
 
             ambienteVistoria: {
               select: {
@@ -256,7 +257,7 @@ export default async function FotosVistoriaPage({
         TAMANHO_MAXIMO_ARQUIVO
       ) {
         throw new Error(
-          "Cada fotografia deve possuir no máximo 5 MB.",
+          "Cada fotografia deve possuir no máximo 4 MB.",
         );
       }
     }
@@ -897,7 +898,7 @@ export default async function FotosVistoriaPage({
 
                       <p className="mt-2 text-xs text-slate-500">
                         JPG, PNG ou
-                        WEBP, até 5 MB
+                        WEBP, até 4 MB
                         por fotografia.
                       </p>
                     </div>

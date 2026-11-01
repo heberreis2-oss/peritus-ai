@@ -25,7 +25,7 @@ interface AmbientesPageProps {
   }>;
 }
 
-const TAMANHO_MAXIMO_ARQUIVO = 5 * 1024 * 1024;
+const TAMANHO_MAXIMO_ARQUIVO = 4 * 1024 * 1024;
 
 const TIPOS_PERMITIDOS = [
   "image/jpeg",
@@ -189,7 +189,7 @@ export default async function AmbientesPage({
 
       if (arquivo.size > TAMANHO_MAXIMO_ARQUIVO) {
         throw new Error(
-          "Cada fotografia deve possuir no máximo 5 MB.",
+          "Cada fotografia deve possuir no máximo 4 MB.",
         );
       }
     }
@@ -628,7 +628,7 @@ export default async function AmbientesPage({
                             />
 
                             <p className="mt-2 text-xs text-gray-500">
-                              Selecione uma ou várias fotos. Até 5 MB
+                              Selecione uma ou várias fotos. Até 4 MB
                               por imagem.
                             </p>
                           </div>

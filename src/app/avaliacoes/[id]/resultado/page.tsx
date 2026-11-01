@@ -346,7 +346,9 @@ export default async function ResultadoPage({
       ? concluirAvaliacao({
           areaAvalianda: area.valor,
 
-          amostras: pesquisa.amostras.map(
+          amostras: pesquisa.amostras
+            .filter((amostra) => amostra.decisaoUso === "ADOTADA")
+            .map(
             (amostra) => ({
               id: amostra.id,
               valorHomogeneizado:
@@ -394,6 +396,7 @@ export default async function ResultadoPage({
             amostras: {
               select: {
                 id: true,
+                decisaoUso: true,
                 valorHomogeneizado:
                   true,
               },

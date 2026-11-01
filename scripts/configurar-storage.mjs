@@ -10,11 +10,22 @@ const buckets = [
   { id: 'peritus-fotos', name: 'peritus-fotos', public: false, file_size_limit: 10 * 1024 * 1024, allowed_mime_types: ['image/jpeg', 'image/png', 'image/webp'] },
   { id: 'peritus-laudos', name: 'peritus-laudos', public: false, file_size_limit: 25 * 1024 * 1024, allowed_mime_types: ['application/pdf', 'application/json'] },
 ];
+async function bucketAusente(response) {
+  if (response.status === 404) return true;
+  if (response.status !== 400) return false;
+  try {
+    const erro = await response.clone().json();
+    return erro?.code === 'NoSuchBucket' ||
+      [erro?.error, erro?.message].some((valor) => String(valor).toLowerCase() === 'bucket not found');
+  } catch {
+    return false;
+  }
+}
 const create = process.argv.includes('--create');
 if (process.argv.slice(2).some((arg) => !['--create', '--check'].includes(arg))) throw new Error('Use --check ou --create.');
 for (const bucket of buckets) {
   let response = await fetch(`${url}/storage/v1/bucket/${bucket.id}`, { headers, redirect: 'error', signal: AbortSignal.timeout(20000) });
-  if (response.status === 404 && create) {
+  if (!response.ok && create && await bucketAusente(response)) {
     response = await fetch(`${url}/storage/v1/bucket`, { method: 'POST', headers, body: JSON.stringify(bucket), redirect: 'error', signal: AbortSignal.timeout(20000) });
     if (!response.ok) throw new Error(`Falha ao criar ${bucket.id}: HTTP ${response.status}`);
     response = await fetch(`${url}/storage/v1/bucket/${bucket.id}`, { headers, redirect: 'error', signal: AbortSignal.timeout(20000) });

@@ -154,6 +154,26 @@ model Imovel {
   anoConstrucao     Int?
   padraoConstrutivo String?
   conservacao       String?
+  matricula          String?
+  cnm                String?
+  cartorioRegistro   String?
+  titularDocumental  String?
+  cadastroMunicipal  String?
+  zonaFiscal         String?
+  quadra             String?
+  lote               String?
+  loteamento         String?
+  testada             Decimal?       @db.Decimal(12, 2)
+  fundos              Decimal?       @db.Decimal(12, 2)
+  lateralDireita      Decimal?       @db.Decimal(12, 2)
+  lateralEsquerda     Decimal?       @db.Decimal(12, 2)
+  areaConstrucaoPrincipal     Decimal? @db.Decimal(12, 2)
+  areaConstrucaoComplementar Decimal? @db.Decimal(12, 2)
+  areaAverbada               Decimal? @db.Decimal(12, 2)
+  numeroAverbacao            String?
+  dataAverbacao              DateTime?
+  conciliacaoDocumental      String?
+  gravamesInformados String?
   descricao         String?
   observacoes       String?
   status            StatusCadastro @default(ATIVO)
@@ -163,10 +183,37 @@ model Imovel {
   avaliacoes Avaliacao[]
   laudos     Laudo[]
   fotos      FotoImovel[]
+  documentos DocumentoImovel[]
   vistorias  Vistoria[]
 
   @@index([clienteId])
   @@index([cidade, bairro])
+  @@index([tipo])
+}
+
+model DocumentoImovel {
+  id       String @id @default(cuid())
+  imovelId String
+  imovel   Imovel @relation(fields: [imovelId], references: [id], onDelete: Cascade)
+
+  tipo            String
+  titulo          String
+  descricao       String?
+  analise         String?
+  dataDocumento   DateTime?
+  nomeArquivo     String
+  arquivo         String
+  tipoMime        String @default("application/pdf")
+  tamanho         Int
+  hashSha256      String
+  incluirNoLaudo  Boolean @default(true)
+  ordem           Int     @default(0)
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@index([imovelId])
+  @@index([imovelId, incluirNoLaudo, ordem])
   @@index([tipo])
 }
 
@@ -207,6 +254,7 @@ model FotoVistoria {
   ordem    Int     @default(0)
   tipoMime String?
   tamanho  Int?
+  origemImagem String @default("ORIGINAL")
 
   patologiasExistentes PatologiaVistoria[]      @relation("FotoPrincipalPatologia")
   evidenciasPatologia  EvidenciaFotoPatologia[]
@@ -601,6 +649,9 @@ model AmostraMercado {
   pesquisa   PesquisaMercado @relation(fields: [pesquisaId], references: [id], onDelete: Cascade)
 
   fonte      String?
+  codigoFonte String?
+  situacaoFonte String?
+  dataVerificacaoFonte DateTime?
   dataColeta DateTime?
   endereco   String?
   bairro     String?
@@ -614,6 +665,8 @@ model AmostraMercado {
   vagas     Int?
 
   area               Decimal? @db.Decimal(12, 2)
+  areaTerreno        Decimal? @db.Decimal(12, 2)
+  areaConstruida     Decimal? @db.Decimal(12, 2)
   valorOferta        Decimal? @db.Decimal(15, 2)
   valorMetroQuadrado Decimal? @db.Decimal(15, 2)
   fatorOferta        Decimal? @db.Decimal(8, 4)
@@ -621,16 +674,43 @@ model AmostraMercado {
 
   link            String?
   telefoneContato String?
+  papelComparativo String?
+  decisaoUso       String? @default("ADOTADA")
+  motivoExclusao   String?
+  analiseComparativa String?
   observacoes     String?
 
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
 
   fatoresHomogeneizacao FatorHomogeneizacao[]
+  evidenciasFonte       EvidenciaFonteAmostra[]
 
   @@index([pesquisaId])
   @@index([cidade, bairro])
   @@index([dataColeta])
+}
+
+model EvidenciaFonteAmostra {
+  id        String          @id @default(cuid())
+  amostraId String
+  amostra   AmostraMercado  @relation(fields: [amostraId], references: [id], onDelete: Cascade)
+
+  titulo         String
+  descricao      String?
+  nomeArquivo    String
+  arquivo        String
+  tipoMime       String
+  tamanho        Int
+  hashSha256     String
+  incluirNoLaudo Boolean @default(true)
+  ordem          Int     @default(0)
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@index([amostraId])
+  @@index([amostraId, incluirNoLaudo, ordem])
 }
 
 model FatorHomogeneizacao {

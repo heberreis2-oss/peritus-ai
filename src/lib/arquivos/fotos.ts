@@ -8,8 +8,8 @@ import { gravarArquivo, removerFoto, validarChave } from "./storage";
 const FORMATOS = { "image/jpeg": "jpeg", "image/png": "png", "image/webp": "webp" } as const;
 
 export async function gravarFotoPrivada(arquivo: File, pasta: string) {
-  if (arquivo.size <= 0 || arquivo.size > 10 * 1024 * 1024 || !(arquivo.type in FORMATOS)) {
-    throw new Error("Envie imagens JPG, PNG ou WEBP com até 10 MB.");
+  if (arquivo.size <= 0 || arquivo.size > 4 * 1024 * 1024 || !(arquivo.type in FORMATOS)) {
+    throw new Error("Envie imagens JPG, PNG ou WEBP com até 4 MB.");
   }
   validarChave(pasta);
   const bytes = Buffer.from(await arquivo.arrayBuffer());

@@ -30,12 +30,30 @@ type PesquisaComparativa = {
     cidade: string | null;
 
     area: number | ValorDecimal | null;
+    areaTerreno?: number | ValorDecimal | null;
+    areaConstruida?: number | ValorDecimal | null;
     valorOferta: number | ValorDecimal | null;
     valorMetroQuadrado: number | ValorDecimal | null;
     fatorOferta: number | ValorDecimal | null;
     valorHomogeneizado: number | ValorDecimal | null;
 
     fonte: string | null;
+    codigoFonte?: string | null;
+    situacaoFonte?: string | null;
+    dataVerificacaoFonte?: Date | string | null;
+    papelComparativo?: string | null;
+    decisaoUso?: string | null;
+    motivoExclusao?: string | null;
+    analiseComparativa?: string | null;
+    evidenciasFonte?: Array<{
+      id: string;
+      titulo: string;
+      descricao?: string | null;
+      nomeArquivo: string;
+      arquivo: string;
+      tipoMime: string;
+      hashSha256: string;
+    }>;
     observacoes?: string | null;
     dataColeta?: Date | string | null;
 
@@ -435,6 +453,9 @@ export function MetodoComparativoLaudo({
                       amostra.area,
                     ),
 
+                  areaTerreno: converterNumero(amostra.areaTerreno),
+                  areaConstruida: converterNumero(amostra.areaConstruida),
+
                   valorOferta:
                     converterNumero(
                       amostra.valorOferta,
@@ -458,8 +479,23 @@ export function MetodoComparativoLaudo({
                   fonte:
                     amostra.fonte,
 
+                  codigoFonte:
+                    amostra.codigoFonte,
+
+                  situacaoFonte:
+                    amostra.situacaoFonte,
+
+                  dataVerificacaoFonte:
+                    amostra.dataVerificacaoFonte,
+
                   dataColeta:
                     amostra.dataColeta,
+
+                  papelComparativo: amostra.papelComparativo,
+                  decisaoUso: amostra.decisaoUso,
+                  motivoExclusao: amostra.motivoExclusao,
+                  analiseComparativa: amostra.analiseComparativa,
+                  evidenciasFonte: amostra.evidenciasFonte,
 
                   fatores:
                     amostra
@@ -485,7 +521,11 @@ export function MetodoComparativoLaudo({
                       ) ?? [],
 
                   situacao:
-                    idsAmostrasExcluidas.has(
+                    amostra.decisaoUso === "DESCARTADA"
+                      ? "DESCARTADA_FONTE"
+                      : amostra.decisaoUso === "APOIO"
+                        ? "APOIO_QUALITATIVO"
+                        : idsAmostrasExcluidas.has(
                       amostra.id,
                     )
                       ? "EXCLUIDA_INTERVALO"

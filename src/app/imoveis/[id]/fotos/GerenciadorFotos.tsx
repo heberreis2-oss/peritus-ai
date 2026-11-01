@@ -49,7 +49,7 @@ const TIPOS_PERMITIDOS = [
   "image/webp",
 ];
 
-const TAMANHO_MAXIMO = 10 * 1024 * 1024;
+const TAMANHO_MAXIMO = 4 * 1024 * 1024;
 const QUANTIDADE_MAXIMA = 20;
 
 function formatarData(data: string) {
@@ -189,7 +189,7 @@ export default function GerenciadorFotos({
 
       if (arquivo.size > TAMANHO_MAXIMO) {
         erros.push(
-          `"${arquivo.name}" ultrapassa o limite de 10 MB.`,
+          `"${arquivo.name}" ultrapassa o limite de 4 MB.`,
         );
       }
     }
@@ -536,7 +536,7 @@ export default function GerenciadorFotos({
 
           <p className="mt-1 text-sm text-slate-500">
             Envie imagens JPG, PNG ou WEBP, com até
-            10 MB cada. É possível enviar até 20
+            4 MB cada. É possível enviar até 20
             imagens por vez.
           </p>
         </div>

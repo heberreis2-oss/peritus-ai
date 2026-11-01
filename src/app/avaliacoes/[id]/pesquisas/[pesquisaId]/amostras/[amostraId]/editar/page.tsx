@@ -15,7 +15,13 @@ type EditarAmostraPageProps = {
     pesquisaId: string;
     amostraId: string;
   }>;
+  searchParams: Promise<{ evidencia?: string }>;
 };
+
+function formatarTamanho(bytes: number) {
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 type ValorNumerico =
   | number
@@ -424,6 +430,7 @@ function montarDiferencas({
 
 export default async function EditarAmostraPage({
   params,
+  searchParams,
 }: EditarAmostraPageProps) {
   await exigirSessaoPagina();
 
@@ -432,6 +439,7 @@ export default async function EditarAmostraPage({
     pesquisaId,
     amostraId,
   } = await params;
+  const { evidencia: resultadoEvidencia } = await searchParams;
 
   const [
     amostra,
@@ -1063,6 +1071,24 @@ export default async function EditarAmostraPage({
               amostra.fonte ??
               "",
 
+            codigoFonte:
+              amostra.codigoFonte ??
+              "",
+
+            situacaoFonte:
+              amostra.situacaoFonte ??
+              "",
+
+            decisaoUso: amostra.decisaoUso ?? "ADOTADA",
+            papelComparativo: amostra.papelComparativo ?? "",
+            motivoExclusao: amostra.motivoExclusao ?? "",
+            analiseComparativa: amostra.analiseComparativa ?? "",
+
+            dataVerificacaoFonte:
+              formatarDataInput(
+                amostra.dataVerificacaoFonte,
+              ),
+
             dataColeta:
               formatarDataInput(
                 amostra.dataColeta,
@@ -1125,6 +1151,9 @@ export default async function EditarAmostraPage({
                 amostra.area,
               ),
 
+            areaTerreno: formatarNumero(amostra.areaTerreno),
+            areaConstruida: formatarNumero(amostra.areaConstruida),
+
             valorOferta:
               formatarNumero(
                 amostra.valorOferta,
@@ -1163,6 +1192,53 @@ export default async function EditarAmostraPage({
           }}
         />
       </div>
+
+      <section id="evidencias-fonte" className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="text-lg font-semibold text-slate-900">Evidências vinculadas à fonte</h2>
+        <p className="mt-1 text-sm text-slate-600">Preserve a captura do anúncio, ficha da imobiliária ou documento consultado. O arquivo fica ligado diretamente a esta amostra e protegido por hash.</p>
+
+        {resultadoEvidencia ? (
+          <p className={`mt-4 rounded-lg border px-4 py-3 text-sm ${resultadoEvidencia.startsWith("erro:") ? "border-red-200 bg-red-50 text-red-700" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
+            {resultadoEvidencia.startsWith("erro:") ? resultadoEvidencia.slice(5) : "Evidência atualizada com sucesso."}
+          </p>
+        ) : null}
+
+        <form action={`/api/avaliacoes/${avaliacaoId}/pesquisas/${pesquisaId}/amostras/${amostraId}/evidencias`} method="post" encType="multipart/form-data" className="mt-5 grid gap-4 lg:grid-cols-2">
+          <label className="text-sm font-semibold text-slate-700">Título
+            <input name="titulo" required maxLength={160} placeholder="Ex.: captura do anúncio consultado em 25/10/2026" className="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 font-normal" />
+          </label>
+          <label className="text-sm font-semibold text-slate-700">Arquivo
+            <input name="arquivo" type="file" required accept="application/pdf,image/jpeg,image/png,image/webp" className="mt-2 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal" />
+          </label>
+          <label className="text-sm font-semibold text-slate-700 lg:col-span-2">Descrição da evidência
+            <textarea name="descricao" rows={3} maxLength={2000} placeholder="Informe o que a captura comprova, a data da consulta e eventuais limitações." className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal" />
+          </label>
+          <label className="flex items-center gap-3 text-sm font-semibold text-slate-700 lg:col-span-2">
+            <input name="incluirNoLaudo" type="checkbox" defaultChecked className="h-4 w-4" /> Identificar esta evidência no PTAM
+          </label>
+          <div className="lg:col-span-2"><button className="rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-800">Adicionar evidência</button></div>
+        </form>
+
+        <div className="mt-6 space-y-3">
+          {amostra.evidenciasFonte.length === 0 ? <p className="text-sm text-slate-500">Nenhuma evidência vinculada.</p> : amostra.evidenciasFonte.map((evidencia) => (
+            <article key={evidencia.id} className="rounded-lg border border-slate-200 p-4">
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                <div>
+                  <p className="font-bold text-slate-900">{evidencia.titulo}</p>
+                  <p className="mt-1 text-xs text-slate-500">{evidencia.nomeArquivo} · {formatarTamanho(evidencia.tamanho)} · {evidencia.tipoMime}</p>
+                  {evidencia.descricao ? <p className="mt-2 text-sm leading-6 text-slate-700">{evidencia.descricao}</p> : null}
+                  <span className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${evidencia.incluirNoLaudo ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{evidencia.incluirNoLaudo ? "Identificada no PTAM" : "Somente no dossiê"}</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <a href={evidencia.arquivo} target="_blank" rel="noreferrer" className="rounded-lg border border-blue-200 px-3 py-2 text-xs font-bold text-blue-700">Abrir</a>
+                  <form action={`/api/avaliacoes/${avaliacaoId}/pesquisas/${pesquisaId}/amostras/${amostraId}/evidencias/${evidencia.id}`} method="post"><input type="hidden" name="acao" value="alternar" /><button className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700">{evidencia.incluirNoLaudo ? "Retirar do PTAM" : "Incluir no PTAM"}</button></form>
+                  <form action={`/api/avaliacoes/${avaliacaoId}/pesquisas/${pesquisaId}/amostras/${amostraId}/evidencias/${evidencia.id}`} method="post"><input type="hidden" name="acao" value="remover" /><button className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700">Remover</button></form>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
 
       <div id="fatores-homogeneizacao">
         <FatoresHomogeneizacao

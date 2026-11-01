@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
-const TAMANHO_MAXIMO_POR_ARQUIVO = 10 * 1024 * 1024;
+const TAMANHO_MAXIMO_POR_ARQUIVO = 4 * 1024 * 1024;
 const QUANTIDADE_MAXIMA_POR_ENVIO = 20;
 
 const TIPOS_PERMITIDOS = new Map<string, string>([
@@ -81,7 +81,7 @@ function validarArquivo(arquivo: File) {
   }
 
   if (arquivo.size > TAMANHO_MAXIMO_POR_ARQUIVO) {
-    return `O arquivo "${arquivo.name}" ultrapassa o limite de 10 MB.`;
+    return `O arquivo "${arquivo.name}" ultrapassa o limite de 4 MB.`;
   }
 
   return null;

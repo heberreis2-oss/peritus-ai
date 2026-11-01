@@ -15,6 +15,16 @@ const campoTextoOpcional = z
   )
   .optional();
 
+const campoDataOpcional = z
+  .string()
+  .trim()
+  .transform((valor) => (valor === "" ? undefined : valor))
+  .refine(
+    (valor) => valor === undefined || /^\d{4}-\d{2}-\d{2}$/.test(valor),
+    { message: "Informe uma data válida." },
+  )
+  .optional();
+
 const campoDecimalOpcional = z
   .string()
   .trim()
@@ -215,6 +225,26 @@ const imovelSchema = z.object({
 
   padraoConstrutivo: campoTextoOpcional,
   conservacao: campoTextoOpcional,
+  matricula: campoTextoOpcional,
+  cnm: campoTextoOpcional,
+  cartorioRegistro: campoTextoOpcional,
+  titularDocumental: campoTextoOpcional,
+  cadastroMunicipal: campoTextoOpcional,
+  zonaFiscal: campoTextoOpcional,
+  quadra: campoTextoOpcional,
+  lote: campoTextoOpcional,
+  loteamento: campoTextoOpcional,
+  testada: campoDecimalOpcional,
+  fundos: campoDecimalOpcional,
+  lateralDireita: campoDecimalOpcional,
+  lateralEsquerda: campoDecimalOpcional,
+  areaConstrucaoPrincipal: campoDecimalOpcional,
+  areaConstrucaoComplementar: campoDecimalOpcional,
+  areaAverbada: campoDecimalOpcional,
+  numeroAverbacao: campoTextoOpcional,
+  dataAverbacao: campoDataOpcional,
+  conciliacaoDocumental: campoTextoOpcional,
+  gravamesInformados: campoTextoOpcional,
   descricao: campoTextoOpcional,
   observacoes: campoTextoOpcional,
 });
@@ -332,6 +362,26 @@ function obterDadosFormulario(
       formData,
       "conservacao",
     ),
+    matricula: obterTexto(formData, "matricula"),
+    cnm: obterTexto(formData, "cnm"),
+    cartorioRegistro: obterTexto(formData, "cartorioRegistro"),
+    titularDocumental: obterTexto(formData, "titularDocumental"),
+    cadastroMunicipal: obterTexto(formData, "cadastroMunicipal"),
+    zonaFiscal: obterTexto(formData, "zonaFiscal"),
+    quadra: obterTexto(formData, "quadra"),
+    lote: obterTexto(formData, "lote"),
+    loteamento: obterTexto(formData, "loteamento"),
+    testada: obterTexto(formData, "testada"),
+    fundos: obterTexto(formData, "fundos"),
+    lateralDireita: obterTexto(formData, "lateralDireita"),
+    lateralEsquerda: obterTexto(formData, "lateralEsquerda"),
+    areaConstrucaoPrincipal: obterTexto(formData, "areaConstrucaoPrincipal"),
+    areaConstrucaoComplementar: obterTexto(formData, "areaConstrucaoComplementar"),
+    areaAverbada: obterTexto(formData, "areaAverbada"),
+    numeroAverbacao: obterTexto(formData, "numeroAverbacao"),
+    dataAverbacao: obterTexto(formData, "dataAverbacao"),
+    conciliacaoDocumental: obterTexto(formData, "conciliacaoDocumental"),
+    gravamesInformados: obterTexto(formData, "gravamesInformados"),
     descricao: obterTexto(
       formData,
       "descricao",
@@ -466,6 +516,28 @@ function montarDadosImovel(
     padraoConstrutivo:
       dados.padraoConstrutivo ?? null,
     conservacao: dados.conservacao ?? null,
+    matricula: dados.matricula ?? null,
+    cnm: dados.cnm ?? null,
+    cartorioRegistro: dados.cartorioRegistro ?? null,
+    titularDocumental: dados.titularDocumental ?? null,
+    cadastroMunicipal: dados.cadastroMunicipal ?? null,
+    zonaFiscal: dados.zonaFiscal ?? null,
+    quadra: dados.quadra ?? null,
+    lote: dados.lote ?? null,
+    loteamento: dados.loteamento ?? null,
+    testada: converterDecimal(dados.testada),
+    fundos: converterDecimal(dados.fundos),
+    lateralDireita: converterDecimal(dados.lateralDireita),
+    lateralEsquerda: converterDecimal(dados.lateralEsquerda),
+    areaConstrucaoPrincipal: converterDecimal(dados.areaConstrucaoPrincipal),
+    areaConstrucaoComplementar: converterDecimal(dados.areaConstrucaoComplementar),
+    areaAverbada: converterDecimal(dados.areaAverbada),
+    numeroAverbacao: dados.numeroAverbacao ?? null,
+    dataAverbacao: dados.dataAverbacao
+      ? new Date(`${dados.dataAverbacao}T12:00:00.000Z`)
+      : null,
+    conciliacaoDocumental: dados.conciliacaoDocumental ?? null,
+    gravamesInformados: dados.gravamesInformados ?? null,
     descricao: dados.descricao ?? null,
     observacoes: dados.observacoes ?? null,
   };

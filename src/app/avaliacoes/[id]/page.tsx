@@ -3,6 +3,7 @@ import AppLayout from "@/components/AppLayout";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { obterPendenciasEmissaoLaudo } from "@/lib/laudos/validarEmissaoLaudo";
 
 type AvaliacaoDetalhesPageProps = {
   params: Promise<{
@@ -28,6 +29,8 @@ type Etapa = {
   href: string;
   acao: string;
   detalhes?: string;
+  orientacao?: string;
+  pendencias?: string[];
 };
 
 const naturezaTrabalhoLabels: Record<string, string> = {
@@ -297,6 +300,30 @@ function CardEtapa({
             </p>
           ) : null}
 
+          {etapa.orientacao ? (
+            <p className="mt-3 rounded-lg bg-blue-50 px-3 py-2 text-xs font-medium leading-5 text-blue-800">
+              {etapa.orientacao}
+            </p>
+          ) : null}
+
+          {etapa.pendencias?.length ? (
+            <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5">
+              <p className="text-xs font-bold text-amber-900">
+                Para concluir esta etapa:
+              </p>
+              <ul className="mt-1.5 space-y-1 text-xs leading-5 text-amber-900">
+                {etapa.pendencias.slice(0, 3).map((pendencia) => (
+                  <li key={pendencia}>• {pendencia}</li>
+                ))}
+              </ul>
+              {etapa.pendencias.length > 3 ? (
+                <p className="mt-1.5 text-xs font-semibold text-amber-800">
+                  + {etapa.pendencias.length - 3} outra(s) pendência(s)
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
           <Link
             href={etapa.href}
             className={`mt-4 inline-flex items-center text-sm font-semibold transition ${
@@ -464,17 +491,18 @@ export default async function AvaliacaoDetalhesPage({
   const ultimoLaudo =
     avaliacao.laudos[0] ?? null;
 
-  const temDadosBasicos =
-    Boolean(avaliacao.titulo) &&
-    Boolean(avaliacao.finalidade) &&
-    Boolean(avaliacao.clienteId) &&
-    Boolean(avaliacao.imovelId);
+  const pendenciasDadosBasicos = [
+    !avaliacao.titulo ? "Informe o título da avaliação." : null,
+    !avaliacao.finalidade ? "Informe a finalidade do trabalho." : null,
+    !avaliacao.clienteId ? "Vincule o cliente solicitante." : null,
+    !avaliacao.imovelId ? "Vincule o imóvel avaliando." : null,
+  ].filter((item): item is string => Boolean(item));
+
+  const temDadosBasicos = pendenciasDadosBasicos.length === 0;
 
   const vistoriaConcluida =
     avaliacao.vistorias.some(
-      (vistoria) =>
-        vistoria.status === "REALIZADA" ||
-        vistoria.dataRealizada !== null,
+      (vistoria) => vistoria.status === "REALIZADA",
     );
 
   const vistoriaIniciada =
@@ -545,6 +573,34 @@ export default async function AvaliacaoDetalhesPage({
     !exigePesquisaMercado ||
     (pesquisaConcluida && quantidadeAmostras >= 1);
 
+  const pendenciasVistoria = [
+    !vistoriaIniciada ? "Inicie a vistoria do imóvel." : null,
+    vistoriaIniciada && !vistoriaConcluida
+      ? "Finalize a vistoria para registrar sua conclusão."
+      : null,
+    quantidadeFotos < 1 ? "Adicione pelo menos uma fotografia." : null,
+  ].filter((item): item is string => Boolean(item));
+
+  const pendenciasPesquisa = exigePesquisaMercado
+    ? [
+        !pesquisaIniciada ? "Inicie a pesquisa de mercado." : null,
+        quantidadeAmostras < 1 ? "Cadastre pelo menos uma amostra." : null,
+        pesquisaIniciada && !pesquisaConcluida
+          ? "Revise as amostras e conclua a pesquisa."
+          : null,
+      ].filter((item): item is string => Boolean(item))
+    : [];
+
+  const pendenciasResultado = [
+    !resultadoConcluido ? "Calcule e confira o resultado da avaliação." : null,
+    avaliacao.valorAvaliado === null ? "Defina o valor final adotado." : null,
+  ].filter((item): item is string => Boolean(item));
+
+  const pendenciasEmissao =
+    laudoIniciado && !laudoConcluido
+      ? await obterPendenciasEmissaoLaudo(avaliacao.id)
+      : [];
+
   const laudoProntoParaEmissao =
     laudoIniciado &&
     !laudoConcluido &&
@@ -554,7 +610,8 @@ export default async function AvaliacaoDetalhesPage({
     resultadoConcluido &&
     avaliacao.valorAvaliado !== null &&
     Boolean(avaliacao.responsavelTecnico) &&
-    Boolean(avaliacao.registroProfissional);
+    Boolean(avaliacao.registroProfissional) &&
+    pendenciasEmissao.length === 0;
 
 
   const financeiroConcluido =
@@ -595,6 +652,10 @@ export default async function AvaliacaoDetalhesPage({
         avaliacao.cliente && avaliacao.imovel
           ? `${avaliacao.cliente.nome} • ${avaliacao.imovel.titulo}`
           : undefined,
+      orientacao: temDadosBasicos
+        ? "Confira os dados antes de iniciar a coleta técnica."
+        : "Complete a identificação do trabalho para avançar com segurança.",
+      pendencias: pendenciasDadosBasicos,
     },
     {
       id: "vistoria",
@@ -619,13 +680,18 @@ export default async function AvaliacaoDetalhesPage({
             ultimaVistoria.criadoEm,
           )}`
         : undefined,
+      orientacao:
+        "Registre o que foi efetivamente observado no imóvel e finalize a vistoria ao terminar.",
+      pendencias: vistoriaConcluida && quantidadeFotos >= 1
+        ? []
+        : pendenciasVistoria,
     },
     {
       id: "pesquisa",
       titulo: "Pesquisa de mercado",
       descricao:
         "Elementos comparativos, amostras e fundamentação mercadológica.",
-      status: pesquisaConcluida
+      status: pesquisaObrigatoriaConcluida
         ? "CONCLUIDA"
         : pesquisaIniciada
           ? "EM_ANDAMENTO"
@@ -643,6 +709,9 @@ export default async function AvaliacaoDetalhesPage({
               : "amostras cadastradas"
           }`
         : undefined,
+      orientacao:
+        "Cadastre fontes rastreáveis, confira as amostras e só então conclua a pesquisa.",
+      pendencias: pesquisaObrigatoriaConcluida ? [] : pendenciasPesquisa,
     },
     {
       id: "resultado",
@@ -660,6 +729,11 @@ export default async function AvaliacaoDetalhesPage({
       detalhes: resultadoConcluido
         ? `Valor avaliado: ${formatarMoeda(avaliacao.valorAvaliado)}`
         : undefined,
+      orientacao:
+        "Revise a memória de cálculo e registre expressamente o valor final adotado.",
+      pendencias: resultadoConcluido && avaliacao.valorAvaliado !== null
+        ? []
+        : pendenciasResultado,
     },
     {
       id: "laudo",
@@ -696,6 +770,14 @@ export default async function AvaliacaoDetalhesPage({
                     : "Rascunho"
               }`
         : undefined,
+      orientacao: laudoConcluido
+        ? "O PDF oficial está preservado. Qualquer alteração deve gerar uma nova versão."
+        : "Revise todas as informações e pendências antes da emissão oficial.",
+      pendencias: laudoConcluido
+        ? []
+        : laudoIniciado
+          ? pendenciasEmissao
+          : ["Gere o rascunho do laudo para iniciar a revisão."],
     },
     {
       id: "financeiro",
@@ -727,6 +809,8 @@ export default async function AvaliacaoDetalhesPage({
               },
             ).format(receitaTotal)}`
           : undefined,
+      orientacao:
+        "Controle administrativo: o financeiro não bloqueia o cálculo nem a emissão técnica do laudo.",
     },
   ];
 

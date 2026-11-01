@@ -1,5 +1,6 @@
 "use server";
 
+import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { obterUsuarioSessao } from "@/lib/auth";
 import {
@@ -21,6 +22,8 @@ import {
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { gravarArquivo, removerDocumento } from "@/lib/arquivos/storage";
+import { gerarRegistroColetaPdf } from "@/lib/ia/pesquisaAmostras/registroColetaPdf";
 
 export type AmostraMercadoActionState = {
   sucesso: boolean;
@@ -80,6 +83,24 @@ function obterValoresFormulario(
       obterTexto(
         formData,
         "fonte",
+      ),
+
+    codigoFonte:
+      obterTexto(
+        formData,
+        "codigoFonte",
+      ),
+
+    situacaoFonte:
+      obterTexto(
+        formData,
+        "situacaoFonte",
+      ),
+
+    dataVerificacaoFonte:
+      obterTexto(
+        formData,
+        "dataVerificacaoFonte",
       ),
 
     dataColeta:
@@ -148,6 +169,9 @@ function obterValoresFormulario(
         "area",
       ),
 
+    areaTerreno: obterTexto(formData, "areaTerreno"),
+    areaConstruida: obterTexto(formData, "areaConstruida"),
+
     valorOferta:
       obterTexto(
         formData,
@@ -183,6 +207,11 @@ function obterValoresFormulario(
         formData,
         "telefoneContato",
       ),
+
+    papelComparativo: obterTexto(formData, "papelComparativo"),
+    decisaoUso: obterTexto(formData, "decisaoUso") || "ADOTADA",
+    motivoExclusao: obterTexto(formData, "motivoExclusao"),
+    analiseComparativa: obterTexto(formData, "analiseComparativa"),
 
     observacoes:
       obterTexto(
@@ -426,6 +455,17 @@ function montarDadosAmostra(
     fonte:
       dados.fonte ?? null,
 
+    codigoFonte:
+      dados.codigoFonte ?? null,
+
+    situacaoFonte:
+      dados.situacaoFonte ?? null,
+
+    dataVerificacaoFonte:
+      converterData(
+        dados.dataVerificacaoFonte,
+      ),
+
     dataColeta:
       converterData(
         dados.dataColeta,
@@ -466,6 +506,9 @@ function montarDadosAmostra(
     area:
       area ?? null,
 
+    areaTerreno: dados.areaTerreno ?? null,
+    areaConstruida: dados.areaConstruida ?? null,
+
     valorOferta:
       valorOferta ?? null,
 
@@ -485,6 +528,11 @@ function montarDadosAmostra(
     telefoneContato:
       dados.telefoneContato ??
       null,
+
+    papelComparativo: dados.papelComparativo ?? null,
+    decisaoUso: dados.decisaoUso,
+    motivoExclusao: dados.motivoExclusao ?? null,
+    analiseComparativa: dados.analiseComparativa ?? null,
 
     observacoes:
       dados.observacoes ??
@@ -1339,6 +1387,7 @@ export async function excluirAmostraMercado(
 
       select: {
         id: true,
+        evidenciasFonte: { select: { arquivo: true } },
       },
     });
 
@@ -1347,6 +1396,9 @@ export async function excluirAmostraMercado(
   }
 
   try {
+    for (const evidencia of amostra.evidenciasFonte ?? []) {
+      await removerDocumento(evidencia.arquivo);
+    }
     await prisma.amostraMercado.delete({
       where: {
         id:
@@ -1437,6 +1489,10 @@ export async function obterAmostraMercado(
             },
           ],
         },
+
+        evidenciasFonte: {
+          orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
+        },
       },
     });
 
@@ -1466,7 +1522,12 @@ export async function obterAmostraMercado(
   return amostra;
 }
 export type AmostraIaParaImportacao = {
+  titulo?: string;
   fonte?: string;
+  origem?: string;
+  codigoFonte?: string;
+  situacaoFonte?: string;
+  dataVerificacaoFonte?: string;
   dataColeta?: string;
   endereco?: string;
   bairro?: string;
@@ -1480,10 +1541,14 @@ export type AmostraIaParaImportacao = {
   vagas?: number | null;
 
   area?: number | null;
+  areaTerreno?: number | null;
+  areaConstruida?: number | null;
   valorOferta?: number | null;
 
   link?: string;
   telefoneContato?: string;
+  dataPublicacao?: string;
+  observacoesFonte?: string;
   observacoes?: string;
 };
 
@@ -1575,8 +1640,13 @@ export async function importarAmostrasIa(
     };
   }
 
-  const amostrasValidadas: AmostraMercadoInput[] = [];
+  const amostrasValidadas: Array<{
+    dados: AmostraMercadoInput;
+    origem: AmostraIaParaImportacao;
+  }> = [];
   const erros: string[] = [];
+  const dataVerificacaoPadrao =
+    new Date().toISOString().slice(0, 10);
 
   for (
     let indice = 0;
@@ -1585,11 +1655,29 @@ export async function importarAmostrasIa(
   ) {
     const amostra = amostras[indice];
 
+    try {
+      const urlFonte = new URL(amostra.link ?? "");
+      if (urlFonte.protocol !== "https:" && urlFonte.protocol !== "http:") {
+        throw new Error();
+      }
+    } catch {
+      erros.push(`Amostra ${indice + 1}: informe uma URL HTTP ou HTTPS válida para a fonte.`);
+      continue;
+    }
+
     const valores = {
       avaliacaoId: idAvaliacao,
       pesquisaId: idPesquisa,
 
       fonte: amostra.fonte ?? "",
+      codigoFonte: amostra.codigoFonte ?? "",
+      situacaoFonte:
+        amostra.situacaoFonte ??
+        "OFERTA_ATIVA",
+      dataVerificacaoFonte:
+        amostra.dataVerificacaoFonte ??
+        amostra.dataColeta ??
+        dataVerificacaoPadrao,
       dataColeta: amostra.dataColeta ?? "",
       endereco: amostra.endereco ?? "",
       bairro: amostra.bairro ?? "",
@@ -1603,6 +1691,8 @@ export async function importarAmostrasIa(
       vagas: amostra.vagas ?? "",
 
       area: amostra.area ?? "",
+      areaTerreno: amostra.areaTerreno ?? "",
+      areaConstruida: amostra.areaConstruida ?? "",
       valorOferta: amostra.valorOferta ?? "",
 
       /*
@@ -1623,6 +1713,10 @@ export async function importarAmostrasIa(
       link: amostra.link ?? "",
       telefoneContato:
         amostra.telefoneContato ?? "",
+      papelComparativo: "",
+      decisaoUso: "ADOTADA",
+      motivoExclusao: "",
+      analiseComparativa: "",
       observacoes:
         amostra.observacoes ?? "",
     };
@@ -1645,9 +1739,10 @@ export async function importarAmostrasIa(
       continue;
     }
 
-    amostrasValidadas.push(
-      validacao.data,
-    );
+    amostrasValidadas.push({
+      dados: validacao.data,
+      origem: amostra,
+    });
   }
 
   /*
@@ -1667,21 +1762,64 @@ export async function importarAmostrasIa(
     };
   }
 
+  const arquivosGravados: string[] = [];
+
   try {
+    const registros = [];
+    for (const item of amostrasValidadas) {
+      const amostraId = randomUUID();
+      const pdf = await gerarRegistroColetaPdf({
+        titulo: item.origem.titulo,
+        fonte: item.origem.fonte,
+        origem: item.origem.origem,
+        url: item.origem.link ?? "",
+        dataColeta: item.origem.dataColeta,
+        dataPublicacao: item.origem.dataPublicacao,
+        endereco: item.origem.endereco,
+        bairro: item.origem.bairro,
+        cidade: item.origem.cidade,
+        estado: item.origem.estado,
+        tipoImovel: item.origem.tipoImovel,
+        areaTerreno: item.origem.areaTerreno,
+        areaConstruida: item.origem.areaConstruida,
+        valorOferta: item.origem.valorOferta,
+        observacoesFonte: item.origem.observacoesFonte,
+      });
+      const bytes = Buffer.from(pdf);
+      const hashSha256 = createHash("sha256").update(bytes).digest("hex");
+      const chave = `fontes/${amostraId}/${randomUUID()}-${hashSha256}.pdf`;
+      const arquivo = await gravarArquivo("documentos", chave, bytes, "application/pdf");
+      arquivosGravados.push(arquivo);
+      registros.push({ item, amostraId, arquivo, hashSha256, tamanho: bytes.length });
+    }
+
     await prisma.$transaction(
-      amostrasValidadas.map(
-        (dados) =>
-          prisma.amostraMercado.create({
-            data: {
-              pesquisaId: pesquisa.id,
-              ...montarDadosAmostra(
-                dados,
-              ),
+      registros.map(({ item, amostraId, arquivo, hashSha256, tamanho }) =>
+        prisma.amostraMercado.create({
+          data: {
+            id: amostraId,
+            pesquisaId: pesquisa.id,
+            ...montarDadosAmostra(item.dados),
+            evidenciasFonte: {
+              create: {
+                titulo: `Registro de coleta — ${item.origem.fonte || "fonte pesquisada"}`.slice(0, 160),
+                descricao: "Registro automático dos dados e da URL retornados pela PERITUS IA. Não substitui uma captura da página original.",
+                nomeArquivo: "registro-coleta-peritus-ia.pdf",
+                arquivo,
+                tipoMime: "application/pdf",
+                tamanho,
+                hashSha256,
+                incluirNoLaudo: true,
+              },
             },
-          }),
+          },
+        }),
       ),
     );
   } catch (error) {
+    await Promise.all(
+      arquivosGravados.map((arquivo) => removerDocumento(arquivo).catch(() => undefined)),
+    );
     console.error(
       "Erro ao importar amostras da PERITUS IA:",
       error,

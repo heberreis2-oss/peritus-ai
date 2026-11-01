@@ -37,6 +37,26 @@ export type ImovelFormData = {
 
   padraoConstrutivo: string;
   conservacao: string;
+  matricula: string;
+  cnm: string;
+  cartorioRegistro: string;
+  titularDocumental: string;
+  cadastroMunicipal: string;
+  zonaFiscal: string;
+  quadra: string;
+  lote: string;
+  loteamento: string;
+  testada: string;
+  fundos: string;
+  lateralDireita: string;
+  lateralEsquerda: string;
+  areaConstrucaoPrincipal: string;
+  areaConstrucaoComplementar: string;
+  areaAverbada: string;
+  numeroAverbacao: string;
+  dataAverbacao: string;
+  conciliacaoDocumental: string;
+  gravamesInformados: string;
   descricao: string;
   observacoes: string;
 };

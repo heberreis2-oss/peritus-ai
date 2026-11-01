@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
-const TAMANHO_MAXIMO_POR_ARQUIVO = 10 * 1024 * 1024;
+const TAMANHO_MAXIMO_POR_ARQUIVO = 4 * 1024 * 1024;
 const QUANTIDADE_MAXIMA_POR_ENVIO = 20;
 
 const TIPOS_PERMITIDOS = new Map<string, string>([
@@ -95,6 +95,15 @@ function obterAmbienteId(formData: FormData) {
     : null;
 }
 
+function obterOrigemImagem(formData: FormData) {
+  const valor = formData.get("origemImagem");
+
+  return valor === "TRATADA_IA" ||
+    valor === "TRATADA_CONVENCIONAL"
+    ? valor
+    : "ORIGINAL";
+}
+
 function validarArquivo(arquivo: File) {
   if (!TIPOS_PERMITIDOS.has(arquivo.type)) {
     return `O arquivo "${arquivo.name}" possui um formato não permitido. Envie imagens JPG, PNG ou WEBP.`;
@@ -104,7 +113,7 @@ function validarArquivo(arquivo: File) {
     arquivo.size >
     TAMANHO_MAXIMO_POR_ARQUIVO
   ) {
-    return `O arquivo "${arquivo.name}" ultrapassa o limite de 10 MB.`;
+    return `O arquivo "${arquivo.name}" ultrapassa o limite de 4 MB.`;
   }
 
   return null;
@@ -232,6 +241,9 @@ export async function POST(
   );
 
 
+  const origemImagem =
+    obterOrigemImagem(formData);
+
   const arquivosSalvos: ArquivoSalvo[] =
     [];
 
@@ -278,6 +290,7 @@ for (const arquivo of arquivos) {
                 tipoMime:
                   arquivo.tipoMime,
                 tamanho: arquivo.tamanho,
+                origemImagem,
                 ordem:
                   primeiraOrdem + indice,
               },
@@ -289,6 +302,7 @@ for (const arquivo of arquivos) {
                 ordem: true,
                 tipoMime: true,
                 tamanho: true,
+                origemImagem: true,
                 ambienteId: true,
                 criadoEm: true,
                 atualizadoEm: true,

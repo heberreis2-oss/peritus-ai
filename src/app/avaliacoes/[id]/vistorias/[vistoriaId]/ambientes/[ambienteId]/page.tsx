@@ -56,6 +56,7 @@ export default async function AmbienteDetalhesPage({
             ordem: true,
             tipoMime: true,
             tamanho: true,
+            origemImagem: true,
             criadoEm: true,
           },
         },

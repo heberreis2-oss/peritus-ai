@@ -139,6 +139,7 @@ export async function salvarResultadoAvaliacao(
 
             select: {
               amostras: {
+                where: { decisaoUso: "ADOTADA" },
                 select: {
                   id: true,
                   valorHomogeneizado: true,

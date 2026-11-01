@@ -1,11 +1,16 @@
 import chromium from "@sparticuz/chromium";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { degrees, PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import puppeteer, {
   type Browser,
   type CookieData,
   type Page,
 } from "puppeteer-core";
+import { interpretarReferencia, lerArquivo } from "@/lib/arquivos/storage";
+import { labelTipoDocumento } from "@/lib/documentos/tipos";
+import { prisma } from "@/lib/prisma";
 
 type ModoPdf =
   | "rascunho"
@@ -20,6 +25,107 @@ type GerarLaudoPdfParams = {
   modo?: ModoPdf;
   pendencias?: string[];
 };
+
+function quebrarTexto(texto: string, limite = 88) {
+  const palavras = texto.replace(/\s+/g, " ").trim().split(" ");
+  const linhas: string[] = [];
+  let linha = "";
+  for (const palavra of palavras) {
+    const candidata = linha ? `${linha} ${palavra}` : palavra;
+    if (candidata.length > limite && linha) {
+      linhas.push(linha);
+      linha = palavra;
+    } else {
+      linha = candidata;
+    }
+  }
+  if (linha) linhas.push(linha);
+  return linhas;
+}
+
+async function anexarDocumentosImovel(pdfBase: Buffer, avaliacaoId: string, modoRascunho: boolean) {
+  const avaliacao = await prisma.avaliacao.findUnique({
+    where: { id: avaliacaoId },
+    select: {
+      imovel: {
+        select: {
+          documentos: {
+            where: { incluirNoLaudo: true },
+            orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
+          },
+        },
+      },
+    },
+  });
+  const documentos = avaliacao?.imovel?.documentos ?? [];
+  if (documentos.length === 0) return pdfBase;
+
+  const destino = await PDFDocument.load(pdfBase);
+  const fonte = await destino.embedFont(StandardFonts.Helvetica);
+  const fonteNegrito = await destino.embedFont(StandardFonts.HelveticaBold);
+
+  for (const [indice, documento] of documentos.entries()) {
+    const referencia = interpretarReferencia(documento.arquivo);
+    if (!referencia || referencia.categoria !== "documentos") {
+      throw new Error(`O anexo documental "${documento.titulo}" possui uma referência inválida.`);
+    }
+    const { bytes } = await lerArquivo("documentos", referencia.chave);
+    const hash = createHash("sha256").update(bytes).digest("hex");
+    if (hash !== documento.hashSha256) {
+      throw new Error(`A integridade do anexo documental "${documento.titulo}" não pôde ser confirmada.`);
+    }
+
+    const capa = destino.addPage([595.28, 841.89]);
+    capa.drawText(`ANEXO DOCUMENTAL ${indice + 1}`, { x: 48, y: 770, size: 11, font: fonteNegrito, color: rgb(0.12, 0.29, 0.55) });
+    capa.drawText(documento.titulo, { x: 48, y: 720, size: 20, font: fonteNegrito, color: rgb(0.08, 0.1, 0.15), maxWidth: 500 });
+    capa.drawText(labelTipoDocumento(documento.tipo), { x: 48, y: 685, size: 11, font: fonteNegrito, color: rgb(0.3, 0.34, 0.42) });
+    let y = 640;
+    for (const bloco of [
+      documento.descricao ? `Dados verificados: ${documento.descricao}` : null,
+      documento.analise ? `Análise e limitações: ${documento.analise}` : null,
+      `Arquivo original preservado no dossiê. Integridade SHA-256: ${documento.hashSha256}`,
+    ].filter((item): item is string => Boolean(item))) {
+      for (const linha of quebrarTexto(bloco)) {
+        capa.drawText(linha, { x: 48, y, size: 10, font: fonte, color: rgb(0.18, 0.2, 0.25) });
+        y -= 15;
+      }
+      y -= 14;
+    }
+
+    let origem: PDFDocument;
+    try {
+      origem = await PDFDocument.load(bytes);
+    } catch {
+      throw new Error(`O anexo documental "${documento.titulo}" não pôde ser incorporado ao PDF.`);
+    }
+    const paginas = await destino.copyPages(origem, origem.getPageIndices());
+    for (const pagina of paginas) {
+      destino.addPage(pagina);
+      const { width, height } = pagina.getSize();
+      pagina.drawText(`ANEXO DOCUMENTAL ${indice + 1} — ${documento.titulo}`, {
+        x: 24,
+        y: 14,
+        size: 7,
+        font: fonte,
+        color: rgb(0.25, 0.28, 0.34),
+        maxWidth: Math.max(width - 48, 100),
+      });
+      if (modoRascunho) {
+        pagina.drawText("RASCUNHO", {
+          x: width * 0.18,
+          y: height * 0.42,
+          size: Math.max(38, Math.min(width, height) * 0.1),
+          font: fonteNegrito,
+          color: rgb(0.75, 0.1, 0.1),
+          opacity: 0.18,
+          rotate: degrees(35),
+        });
+      }
+    }
+  }
+
+  return Buffer.from(await destino.save());
+}
 
 function escaparHtml(
   valor: string,
@@ -921,8 +1027,10 @@ export async function gerarLaudoPdf({
           ),
       });
 
-    return Buffer.from(
-      pdf,
+    return anexarDocumentosImovel(
+      Buffer.from(pdf),
+      avaliacaoId,
+      modoRascunho,
     );
   } catch (error) {
     console.error(

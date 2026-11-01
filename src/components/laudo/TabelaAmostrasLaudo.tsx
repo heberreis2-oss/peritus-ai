@@ -11,14 +11,32 @@ type AmostraLaudo = {
   bairro?: string | null;
   cidade?: string | null;
   area?: number | null;
+  areaTerreno?: number | null;
+  areaConstruida?: number | null;
   valorOferta?: number | null;
   valorMetroQuadrado?: number | null;
   fatorOferta?: number | null;
   valorHomogeneizado?: number | null;
   fonte?: string | null;
+  codigoFonte?: string | null;
+  situacaoFonte?: string | null;
+  dataVerificacaoFonte?: Date | string | null;
   dataColeta?: Date | string | null;
+  papelComparativo?: string | null;
+  decisaoUso?: string | null;
+  motivoExclusao?: string | null;
+  analiseComparativa?: string | null;
+  evidenciasFonte?: Array<{
+    id: string;
+    titulo: string;
+    descricao?: string | null;
+    nomeArquivo: string;
+    arquivo: string;
+    tipoMime: string;
+    hashSha256: string;
+  }>;
   fatores?: FatorAmostraLaudo[];
-  situacao?: "ACEITA" | "EXCLUIDA_CHAUVENET" | "EXCLUIDA_INTERVALO";
+  situacao?: "ACEITA" | "EXCLUIDA_CHAUVENET" | "EXCLUIDA_INTERVALO" | "APOIO_QUALITATIVO" | "DESCARTADA_FONTE";
 };
 
 type TabelaAmostrasLaudoProps = {
@@ -96,7 +114,8 @@ export function TabelaAmostrasLaudo({
               {amostras.map((amostra, indice) => {
                 const excluida =
                   amostra.situacao === "EXCLUIDA_CHAUVENET" ||
-                  amostra.situacao === "EXCLUIDA_INTERVALO";
+                  amostra.situacao === "EXCLUIDA_INTERVALO" ||
+                  amostra.situacao === "DESCARTADA_FONTE";
 
                 const fatoresAdicionais = amostra.fatores ?? [];
 
@@ -130,14 +149,36 @@ export function TabelaAmostrasLaudo({
                         </p>
                       ) : null}
 
+                      {(amostra.codigoFonte || amostra.situacaoFonte) ? (
+                        <p className="mt-0.5 text-[7px] text-zinc-500">
+                          {amostra.codigoFonte ? `Ref.: ${amostra.codigoFonte} · ` : ""}
+                          {amostra.situacaoFonte === "TRANSACAO_CONFIRMADA"
+                            ? "Transação confirmada"
+                            : amostra.situacaoFonte === "OFERTA_ATIVA"
+                              ? "Oferta ativa"
+                              : amostra.situacaoFonte === "INDISPONIVEL"
+                                ? "Anúncio vendido ou indisponível"
+                                : amostra.situacaoFonte === "SEM_PRECO_CONFIRMADO"
+                                  ? "Preço não confirmado"
+                                  : "Disponibilidade não confirmada"}
+                        </p>
+                      ) : null}
+
                       <p className="mt-0.5 text-[7px] text-zinc-500">
-                        Coleta: {data(amostra.dataColeta)}
+                        Coleta: {data(amostra.dataColeta)} · Verificação: {data(amostra.dataVerificacaoFonte)}
                       </p>
 
+                      {amostra.papelComparativo ? <p className="mt-1 text-[7px] font-semibold text-zinc-700">Papel: {amostra.papelComparativo}</p> : null}
+                      {amostra.evidenciasFonte?.length ? <p className="mt-1 text-[7px] text-blue-700">{amostra.evidenciasFonte.length} evidência(s) preservada(s)</p> : null}
+
                       <p className="mt-1">
-                        {excluida ? (
+                        {amostra.situacao === "APOIO_QUALITATIVO" ? (
+                          <span className="inline-flex rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[7px] font-black uppercase tracking-wide text-amber-800">Apoio qualitativo</span>
+                        ) : excluida ? (
                           <span className="inline-flex rounded border border-red-300 bg-red-100 px-1.5 py-0.5 text-[7px] font-black uppercase tracking-wide text-red-800">
-                            {amostra.situacao === "EXCLUIDA_INTERVALO"
+                            {amostra.situacao === "DESCARTADA_FONTE"
+                              ? "Fonte examinada e descartada"
+                              : amostra.situacao === "EXCLUIDA_INTERVALO"
                               ? "Excluída — fora do intervalo ±20%"
                               : "Excluída — Chauvenet"}
                           </span>
@@ -198,6 +239,33 @@ export function TabelaAmostrasLaudo({
           </table>
         </div>
       </div>
+
+      {amostras.some((amostra) => amostra.analiseComparativa || amostra.motivoExclusao || amostra.evidenciasFonte?.length) ? (
+        <div className="space-y-3">
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-500">Leitura qualitativa e controle das fontes</p>
+          {amostras.map((amostra, indice) =>
+            amostra.analiseComparativa || amostra.motivoExclusao || amostra.evidenciasFonte?.length ? (
+              <div key={amostra.id} className="border border-zinc-300 bg-white p-3 text-xs leading-5 text-zinc-700 print:break-inside-avoid">
+                <p className="font-bold text-zinc-950">AM-{String(indice + 1).padStart(2, "0")} {amostra.papelComparativo ? `— ${amostra.papelComparativo}` : ""}</p>
+                {amostra.analiseComparativa ? <p className="mt-1">{amostra.analiseComparativa}</p> : null}
+                {amostra.motivoExclusao ? <p className="mt-1"><strong>Limitação/motivo de descarte:</strong> {amostra.motivoExclusao}</p> : null}
+                {amostra.evidenciasFonte?.length ? (
+                  <div className="mt-2 border-t border-zinc-200 pt-2">
+                    <p className="font-bold text-zinc-900">Evidências vinculadas</p>
+                    {amostra.evidenciasFonte.map((evidencia) => (
+                      <p key={evidencia.id} className="mt-1">
+                        <a href={evidencia.arquivo} className="font-semibold text-blue-700 underline">{evidencia.titulo}</a>
+                        {evidencia.descricao ? ` — ${evidencia.descricao}` : ""}
+                        {` · SHA-256 ${evidencia.hashSha256.slice(0, 12)}…`}
+                      </p>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null,
+          )}
+        </div>
+      ) : null}
 
       <div className="border border-zinc-300 bg-zinc-50 p-4">
         <p className="text-xs font-bold uppercase tracking-[0.14em] text-zinc-700">
