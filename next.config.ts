@@ -3,24 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   serverExternalPackages: [
     "pg-cloudflare",
-    "@sparticuz/chromium",
+    "@sparticuz/chromium-min",
     "sharp",
   ],
-
-  outputFileTracingIncludes: {
-    "/api/laudo/*/pdf": [
-      "./node_modules/@sparticuz/chromium/bin/**/*",
-      "./node_modules/@sparticuz/chromium/package.json",
-    ],
-    "/laudos/*": [
-      "./node_modules/@sparticuz/chromium/bin/**/*",
-      "./node_modules/@sparticuz/chromium/package.json",
-    ],
-    "/avaliacoes/*/laudo": [
-      "./node_modules/@sparticuz/chromium/bin/**/*",
-      "./node_modules/@sparticuz/chromium/package.json",
-    ],
-  },
 
   experimental: {
     serverActions: {

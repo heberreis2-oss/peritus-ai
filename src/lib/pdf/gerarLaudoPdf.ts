@@ -1,4 +1,4 @@
-import chromium from "@sparticuz/chromium";
+import chromium from "@sparticuz/chromium-min";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -492,17 +492,25 @@ type ConfiguracaoNavegador = {
   args: string[];
 };
 
+const CHROMIUM_PACK_PADRAO =
+  "https://github.com/Sparticuz/chromium/releases/download/v149.0.0/chromium-v149.0.0-pack.x64.tar";
+
 async function obterConfiguracaoNavegador(): Promise<ConfiguracaoNavegador> {
   /*
-   * @sparticuz/chromium é usado no ambiente Linux/serverless
-   * (Netlify). Em desenvolvimento local no Windows, ele não
+   * @sparticuz/chromium-min é usado no ambiente Linux/serverless
+   * (Netlify). O pacote binário fica fora da Function e é obtido
+   * do release oficial na primeira execução de cada instância.
+   * Em desenvolvimento local no Windows, ele não
    * fornece um executável Windows válido; por isso utilizamos
    * Chrome/Edge já instalado na máquina.
    */
   if (process.platform !== "win32") {
     return {
       executablePath:
-        await chromium.executablePath(),
+        await chromium.executablePath(
+          process.env.CHROMIUM_PACK_URL?.trim() ||
+            CHROMIUM_PACK_PADRAO,
+        ),
       args:
         chromium.args,
     };
