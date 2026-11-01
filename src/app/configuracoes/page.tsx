@@ -1,5 +1,6 @@
 import { exigirSessaoPagina } from "@/lib/auth";
 import AppLayout from "@/components/AppLayout";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export default async function ConfiguracoesPage() {
   await exigirSessaoPagina();
@@ -51,10 +52,7 @@ export default async function ConfiguracoesPage() {
 
           <div className="space-y-4">
 
-            <label className="flex items-center justify-between">
-              <span>Modo Escuro</span>
-              <input type="checkbox" />
-            </label>
+            <ThemeToggle />
 
             <label className="flex items-center justify-between">
               <span>Receber notificações</span>
