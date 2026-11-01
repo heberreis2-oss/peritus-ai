@@ -24,7 +24,7 @@ function redirecionarParaLogin(
   return resposta;
 }
 
-export function middleware(
+export function proxy(
   request: NextRequest,
 ) {
   const { pathname } =
@@ -45,9 +45,8 @@ export function middleware(
   }
 
   /*
-   * O middleware Edge faz somente a
-   * verificação inicial/otimista da
-   * existência do cookie.
+   * O proxy faz somente a verificação
+   * inicial/otimista da existência do cookie.
    *
    * A validação real da sessão continua
    * sendo feita no servidor pelo
@@ -58,10 +57,6 @@ export function middleware(
    * - expiração;
    * - usuário ativo;
    * - persistência no banco.
-   *
-   * Não fazemos consulta Prisma aqui
-   * porque o middleware precisa ser
-   * compatível com Edge/Cloudflare.
    */
   const token =
     request.cookies.get(
