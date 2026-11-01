@@ -128,7 +128,9 @@ test('todos os endpoints de usuário retornam 401 sem consultar dados ou serviç
 });
 
 test('todas as páginas privadas e ações inline exigem sessão antes do trabalho', () => {
-  const files = arquivos(path.join(root, 'src/app')).filter((p) => p.endsWith('/page.tsx') && !p.endsWith('/login/page.tsx'));
+  const paginasPublicas = ['/login/page.tsx', '/esqueci-senha/page.tsx', '/redefinir-senha/page.tsx'];
+  const files = arquivos(path.join(root, 'src/app')).filter((p) =>
+    p.endsWith('/page.tsx') && !paginasPublicas.some((pagina) => p.endsWith(pagina)));
   assert.ok(files.length > 0, 'Nenhuma página privada foi encontrada para testar');
   for (const file of files) {
     const ast = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -152,7 +154,9 @@ test('renderização não importa rotinas de retenção destrutivas', () => {
 });
 
 test('funções exportadas de módulos use server exigem sessão antes de qualquer consulta', () => {
-  for (const file of arquivos(path.join(root, 'src')).filter((p) => p.endsWith('.ts') && !p.endsWith('/login/actions.ts'))) {
+  const acoesPublicas = ['/login/actions.ts', '/esqueci-senha/actions.ts', '/redefinir-senha/actions.ts'];
+  for (const file of arquivos(path.join(root, 'src')).filter((p) =>
+    p.endsWith('.ts') && !acoesPublicas.some((acao) => p.endsWith(acao)))) {
     const source = fs.readFileSync(file, 'utf8');
     if (!source.startsWith('"use server";')) continue;
     const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
@@ -162,6 +166,17 @@ test('funções exportadas de módulos use server exigem sessão antes de qualqu
       }
     }
   }
+});
+
+test('recuperação de senha usa token aleatório, hash, expiração e uso único', () => {
+  const solicitar = fs.readFileSync(path.join(root, 'src/app/esqueci-senha/actions.ts'), 'utf8');
+  const redefinir = fs.readFileSync(path.join(root, 'src/app/redefinir-senha/actions.ts'), 'utf8');
+  assert.match(solicitar, /randomBytes\(32\)/);
+  assert.match(solicitar, /createHash\("sha256"\)/);
+  assert.match(solicitar, /30 \* 60_000/);
+  assert.match(redefinir, /usadoEm: null/);
+  assert.match(redefinir, /expiraEm: \{ gt: agora \}/);
+  assert.match(redefinir, /sessao\.deleteMany/);
 });
 
 test('cron continua autenticado por Bearer e não executa com credenciais incorretas', async () => {

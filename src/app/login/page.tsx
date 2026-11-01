@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 
 import {
   entrar,
@@ -99,6 +100,12 @@ export default function LoginPage() {
                 {state.errors.senha}
               </p>
             ) : null}
+          </div>
+
+          <div className="text-right">
+            <Link href="/esqueci-senha" className="text-sm font-semibold text-blue-700 hover:underline">
+              Esqueci minha senha
+            </Link>
           </div>
 
           <button
