@@ -20,10 +20,6 @@ const nextConfig: NextConfig = {
       "./node_modules/@sparticuz/chromium/bin/**/*",
       "./node_modules/@sparticuz/chromium/package.json",
     ],
-    "/*": [
-      "./node_modules/pg-cloudflare/dist/**/*",
-      "./node_modules/pg-cloudflare/package.json",
-    ],
   },
 
   experimental: {
