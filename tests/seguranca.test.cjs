@@ -197,3 +197,19 @@ test('cron continua autenticado por Bearer e não executa com credenciais incorr
   assert.equal((await protegida.POST({ headers: new Headers({ authorization: 'Bearer segredo-simulado' }) })).status, 200);
   assert.equal(execucoes, 1);
 });
+
+test('função agendada chama somente o endpoint autenticado de retenção', () => {
+  const funcao = fs.readFileSync(path.join(root, 'netlify/functions/retencao-agendada.mjs'), 'utf8');
+  const config = fs.readFileSync(path.join(root, 'netlify.toml'), 'utf8');
+  assert.match(config, /\[functions\."retencao-agendada"\]\s+schedule = "@daily"/);
+  assert.match(funcao, /process\.env\.APP_URL/);
+  assert.match(funcao, /process\.env\.RETENCAO_CRON_SECRET/);
+  assert.match(funcao, /authorization: `Bearer \$\{segredo\}`/);
+  assert.match(funcao, /method: "POST"/);
+});
+
+test('catálogo público oferece somente métodos com fluxo completo', () => {
+  const metodos = fs.readFileSync(path.join(root, 'src/lib/avaliacoes/metodosPermitidos.ts'), 'utf8');
+  assert.match(metodos, /metodosComFluxoCompleto/);
+  assert.match(metodos, /\.filter\(\(metodo\) =>\s*metodosComFluxoCompleto\.has\(metodo\.value\)/);
+});

@@ -205,6 +205,13 @@ const matrizMetodos: Record<
   ],
 };
 
+const metodosComFluxoCompleto = new Set<MetodoAvaliacao>([
+  METODO_COMPARATIVO,
+  METODO_EVOLUTIVO,
+  METODO_INVOLUTIVO,
+  METODO_QUANTIFICACAO_CUSTO,
+]);
+
 export function obterMetodosPermitidos(
   tipoImovel?: string | null,
 ): OpcaoMetodoAvaliacao[] {
@@ -220,6 +227,8 @@ export function obterMetodosPermitidos(
   return (
     matrizMetodos[tipo] ??
     matrizMetodos.OUTRO
+  ).filter((metodo) =>
+    metodosComFluxoCompleto.has(metodo.value),
   ).map((metodo) => ({
     ...metodo,
 
