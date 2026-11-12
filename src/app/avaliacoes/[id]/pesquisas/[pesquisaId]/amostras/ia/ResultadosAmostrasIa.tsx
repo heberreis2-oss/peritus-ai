@@ -159,18 +159,21 @@ function transformarParaImportacao(
      * O modelo atual de AmostraMercado possui apenas
      * um campo genérico "area".
      *
-     * Nesta etapa, utilizamos a área construída quando
-     * ela estiver disponível. Caso contrário, utilizamos
-     * a área do terreno.
+     * Nesta etapa, utilizamos primeiro a área privativa,
+     * que é a referência adequada para apartamentos.
+     * Para as demais tipologias, usamos como alternativas
+     * a área construída e a área do terreno.
      *
      * Nenhuma informação adicional de área é gravada
      * automaticamente em observações técnicas.
      */
     area:
+      amostra.areaPrivativa ??
       amostra.areaConstruida ??
       amostra.areaTerreno,
     areaTerreno: amostra.areaTerreno,
     areaConstruida: amostra.areaConstruida,
+    areaPrivativa: amostra.areaPrivativa,
 
     valorOferta: amostra.valorOferta,
     link: amostra.url,

@@ -14,6 +14,7 @@ export type DadosRegistroColetaIa = {
   tipoImovel?: string;
   areaTerreno?: number | null;
   areaConstruida?: number | null;
+  areaPrivativa?: number | null;
   valorOferta?: number | null;
   observacoesFonte?: string;
 };
@@ -87,6 +88,7 @@ export async function gerarRegistroColetaPdf(dados: DadosRegistroColetaIa) {
     ["Cidade/UF", [dados.cidade, dados.estado].filter(Boolean).join("/")],
     ["Área do terreno (m²)", dados.areaTerreno],
     ["Área construída (m²)", dados.areaConstruida],
+    ["Área privativa (m²)", dados.areaPrivativa],
     ["Valor de oferta (R$)", dados.valorOferta],
     ["Informações factuais da fonte", dados.observacoesFonte],
   ];

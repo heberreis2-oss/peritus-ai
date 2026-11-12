@@ -1578,6 +1578,7 @@ export type AmostraIaParaImportacao = {
   area?: number | null;
   areaTerreno?: number | null;
   areaConstruida?: number | null;
+  areaPrivativa?: number | null;
   valorOferta?: number | null;
 
   link?: string;
@@ -1827,6 +1828,7 @@ export async function importarAmostrasIa(
         tipoImovel: item.origem.tipoImovel,
         areaTerreno: item.origem.areaTerreno,
         areaConstruida: item.origem.areaConstruida,
+        areaPrivativa: item.origem.areaPrivativa,
         valorOferta: item.origem.valorOferta,
         observacoesFonte: item.origem.observacoesFonte,
       });
