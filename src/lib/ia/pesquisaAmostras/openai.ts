@@ -403,7 +403,7 @@ export async function pesquisarAmostrasComOpenAi(
         max_tool_calls: 4,
 
         reasoning: {
-          effort: "none",
+          effort: "low",
         },
 
         store: false,
