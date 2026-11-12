@@ -283,7 +283,7 @@ function validarAmostraParaConclusao(
     area <= 0
   ) {
     pendencias.push(
-      "área válida",
+      "área maior que zero",
     );
   }
 
@@ -297,7 +297,7 @@ function validarAmostraParaConclusao(
     valorOferta <= 0
   ) {
     pendencias.push(
-      "valor da oferta válido",
+      "valor da oferta maior que zero",
     );
   }
 
@@ -311,7 +311,7 @@ function validarAmostraParaConclusao(
     valorMetroQuadrado <= 0
   ) {
     pendencias.push(
-      "valor por m² válido",
+      "valor por m² maior que zero",
     );
   }
 
@@ -325,7 +325,7 @@ function validarAmostraParaConclusao(
     valorHomogeneizado <= 0
   ) {
     pendencias.push(
-      "valor homogeneizado válido",
+      "valor homogeneizado maior que zero",
     );
   }
 
@@ -379,7 +379,7 @@ function montarMensagemPendencias(
       )
       .map(
         (pendencia) =>
-          `Amostra ${pendencia.indice}: ${pendencia.pendencias.join(
+          `Amostra ${pendencia.indice} — faltam ou estão inválidos: ${pendencia.pendencias.join(
             ", ",
           )}.`,
       );
@@ -395,7 +395,7 @@ function montarMensagemPendencias(
   }
 
   return (
-    "A pesquisa não pode ser concluída porque existem amostras documentalmente incompletas. " +
+    "A pesquisa não pode ser concluída. Corrija os campos indicados nas amostras: " +
     linhas.join(" ")
   );
 }
