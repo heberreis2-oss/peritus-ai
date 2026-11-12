@@ -780,6 +780,7 @@ export async function excluirPesquisaMercado(
 export async function finalizarPesquisaMercado(
   avaliacaoId: string,
   pesquisaId: string,
+  redirecionar = true,
 ): Promise<void> {
   await exigirUsuarioAutenticado();
 
@@ -991,9 +992,13 @@ export async function finalizarPesquisaMercado(
       idPesquisa,
     );
 
-    redirect(
-      `/avaliacoes/${idAvaliacao}`,
-    );
+    if (redirecionar) {
+      redirect(
+        `/avaliacoes/${idAvaliacao}`,
+      );
+    }
+
+    return;
   }
 
   /*
@@ -1273,7 +1278,9 @@ export async function finalizarPesquisaMercado(
     idPesquisa,
   );
 
-  redirect(
-    `/avaliacoes/${idAvaliacao}`,
-  );
+  if (redirecionar) {
+    redirect(
+      `/avaliacoes/${idAvaliacao}`,
+    );
+  }
 }

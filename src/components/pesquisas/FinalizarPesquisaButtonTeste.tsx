@@ -1,27 +1,8 @@
 "use client";
 
 import { CheckCircle2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-
-import { finalizarPesquisaMercado } from "@/app/avaliacoes/[id]/pesquisas/actions";
-
-const ERRO_PAGINA_DESATUALIZADA =
-  "O sistema foi atualizado enquanto esta página estava aberta. Recarregue a página e tente novamente.";
-
-function mensagemErroFinalizacao(error: unknown): string {
-  if (!(error instanceof Error)) {
-    return "Não foi possível finalizar a pesquisa.";
-  }
-
-  if (
-    error.message.includes("Server Components render") ||
-    error.message.includes("Failed to find Server Action")
-  ) {
-    return ERRO_PAGINA_DESATUALIZADA;
-  }
-
-  return error.message;
-}
 
 type FinalizarPesquisaButtonProps = {
   avaliacaoId: string;
@@ -38,6 +19,7 @@ export default function FinalizarPesquisaButton({
   quantidadeAmostras,
   status,
 }: FinalizarPesquisaButtonProps) {
+  const router = useRouter();
   const [pendente, iniciarTransicao] =
     useTransition();
 
@@ -71,17 +53,38 @@ export default function FinalizarPesquisaButton({
 
     iniciarTransicao(async () => {
       try {
-        await finalizarPesquisaMercado(
-          avaliacaoId,
-          pesquisaId,
+        const resposta = await fetch(
+          `/api/avaliacoes/${encodeURIComponent(avaliacaoId)}/pesquisas/${encodeURIComponent(pesquisaId)}/finalizar`,
+          {
+            method: "POST",
+          },
         );
+
+        const resultado = (await resposta.json()) as {
+          sucesso?: boolean;
+          mensagem?: string;
+        };
+
+        if (!resposta.ok || !resultado.sucesso) {
+          throw new Error(
+            resultado.mensagem ??
+              "Não foi possível finalizar a pesquisa.",
+          );
+        }
+
+        router.push(`/avaliacoes/${avaliacaoId}`);
+        router.refresh();
       } catch (error) {
         console.error(
           "Erro ao finalizar pesquisa:",
           error,
         );
 
-        setErro(mensagemErroFinalizacao(error));
+        setErro(
+          error instanceof Error
+            ? error.message
+            : "Não foi possível finalizar a pesquisa.",
+        );
       }
     });
   }
@@ -128,21 +131,9 @@ export default function FinalizarPesquisaButton({
       ) : null}
 
       {erro ? (
-        <div className="flex max-w-sm flex-col items-start gap-2 sm:items-end">
-          <p role="alert" className="text-xs text-red-600">
-            {erro}
-          </p>
-
-          {erro === ERRO_PAGINA_DESATUALIZADA ? (
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="text-xs font-semibold text-blue-700 underline underline-offset-2"
-            >
-              Recarregar página
-            </button>
-          ) : null}
-        </div>
+        <p role="alert" className="max-w-sm text-xs text-red-600">
+          {erro}
+        </p>
       ) : null}
     </div>
   );
