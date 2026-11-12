@@ -5,6 +5,24 @@ import { useState, useTransition } from "react";
 
 import { finalizarPesquisaMercado } from "@/app/avaliacoes/[id]/pesquisas/actions";
 
+const ERRO_PAGINA_DESATUALIZADA =
+  "O sistema foi atualizado enquanto esta página estava aberta. Recarregue a página e tente novamente.";
+
+function mensagemErroFinalizacao(error: unknown): string {
+  if (!(error instanceof Error)) {
+    return "Não foi possível finalizar a pesquisa.";
+  }
+
+  if (
+    error.message.includes("Server Components render") ||
+    error.message.includes("Failed to find Server Action")
+  ) {
+    return ERRO_PAGINA_DESATUALIZADA;
+  }
+
+  return error.message;
+}
+
 type FinalizarPesquisaButtonProps = {
   avaliacaoId: string;
   pesquisaId: string;
@@ -63,11 +81,7 @@ export default function FinalizarPesquisaButton({
           error,
         );
 
-        setErro(
-          error instanceof Error
-            ? error.message
-            : "Não foi possível finalizar a pesquisa.",
-        );
+        setErro(mensagemErroFinalizacao(error));
       }
     });
   }
@@ -114,12 +128,21 @@ export default function FinalizarPesquisaButton({
       ) : null}
 
       {erro ? (
-        <p
-          role="alert"
-          className="max-w-sm text-xs text-red-600"
-        >
-          {erro}
-        </p>
+        <div className="flex max-w-sm flex-col items-start gap-2 sm:items-end">
+          <p role="alert" className="text-xs text-red-600">
+            {erro}
+          </p>
+
+          {erro === ERRO_PAGINA_DESATUALIZADA ? (
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="text-xs font-semibold text-blue-700 underline underline-offset-2"
+            >
+              Recarregar página
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );
