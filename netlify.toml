@@ -1,0 +1,16 @@
+[build]
+  command = "npm run build:netlify"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
+  PERITUS_AI_PROVIDER = "openai"
+  PERITUS_AI_MODEL = "gpt-5.6-luna"
+  SECRETS_SCAN_OMIT_KEYS = "SUPABASE_URL,PERITUS_AI_PROVIDER,PERITUS_AI_MODEL"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
+
+[functions."retencao-agendada"]
+  schedule = "@daily"
