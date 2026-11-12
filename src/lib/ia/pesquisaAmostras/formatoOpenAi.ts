@@ -23,7 +23,11 @@ import { dadosAmostraEncontradaIaSchema } from "./validacao";
  * null, nunca ser inventadas.
  */
 export const dadosAmostraOpenAiSchema =
-  dadosAmostraEncontradaIaSchema.required();
+  dadosAmostraEncontradaIaSchema
+    .extend({
+      url: z.string().trim().min(1),
+    })
+    .required();
 
 /**
  * Estrutura raiz devolvida pela OpenAI.

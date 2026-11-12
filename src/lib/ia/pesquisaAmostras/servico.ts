@@ -27,6 +27,14 @@ function obterProvedorPesquisaIa(): ProvedorPesquisaAmostrasIa {
     return "openai";
   }
 
+  if (provedor === "mock") {
+    return "mock";
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    return "openai";
+  }
+
   return "mock";
 }
 
