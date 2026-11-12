@@ -33,6 +33,7 @@ test('importação da IA vincula evidência, hash e áreas à amostra criada', (
   assert.match(action, /hashSha256/);
   assert.match(action, /areaTerreno: amostra\.areaTerreno/);
   assert.match(action, /areaConstruida: amostra\.areaConstruida/);
+  assert.match(action, /normalizarTipoImovelIa/);
   assert.match(client, /titulo: amostra\.titulo/);
   assert.match(client, /observacoesFonte: amostra\.observacoesFonte/);
 });

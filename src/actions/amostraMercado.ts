@@ -36,6 +36,41 @@ type DecimalLike = {
   toString(): string;
 };
 
+const TIPOS_IMOVEL_ACEITOS = new Set([
+  "APARTAMENTO",
+  "CASA",
+  "SOBRADO",
+  "TERRENO",
+  "SALA_COMERCIAL",
+  "LOJA",
+  "GALPAO",
+  "PREDIO",
+  "RURAL",
+  "OUTRO",
+]);
+
+function normalizarTipoImovelIa(
+  valor?: string,
+) {
+  if (!valor?.trim()) {
+    return "";
+  }
+
+  const normalizado = valor
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+
+  return TIPOS_IMOVEL_ACEITOS.has(
+    normalizado,
+  )
+    ? normalizado
+    : "";
+}
+
 type DadosPesquisaValidacao = {
   metodoAvaliacao: string | null;
 
@@ -1683,7 +1718,10 @@ export async function importarAmostrasIa(
       bairro: amostra.bairro ?? "",
       cidade: amostra.cidade ?? "",
       estado: amostra.estado ?? "",
-      tipoImovel: amostra.tipoImovel ?? "",
+      tipoImovel:
+        normalizarTipoImovelIa(
+          amostra.tipoImovel,
+        ),
 
       quartos: amostra.quartos ?? "",
       suites: amostra.suites ?? "",
@@ -1729,7 +1767,14 @@ export async function importarAmostrasIa(
     if (!validacao.success) {
       const mensagens =
         validacao.error.issues.map(
-          (erro) => erro.message,
+          (erro) => {
+            const campo =
+              erro.path.join(".");
+
+            return campo
+              ? `${campo}: ${erro.message}`
+              : erro.message;
+          },
         );
 
       erros.push(
