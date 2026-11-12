@@ -31,11 +31,7 @@ function obterProvedorPesquisaIa(): ProvedorPesquisaAmostrasIa {
     return "mock";
   }
 
-  if (process.env.NODE_ENV === "production") {
-    return "openai";
-  }
-
-  return "mock";
+  return "openai";
 }
 
 function gerarIdTemporario(): string {
