@@ -1,4 +1,3 @@
-import { AMOSTRAS_SIMULADAS } from "./mock";
 import { pesquisarAmostrasComOpenAi } from "./openai";
 
 import {
@@ -12,27 +11,6 @@ import type {
   ImovelReferenciaPesquisaIa,
   ResultadoPesquisaAmostrasIa,
 } from "./tipos";
-
-type ProvedorPesquisaAmostrasIa =
-  | "mock"
-  | "openai";
-
-function obterProvedorPesquisaIa(): ProvedorPesquisaAmostrasIa {
-  const provedor =
-    process.env.PERITUS_AI_PROVIDER
-      ?.trim()
-      .toLowerCase();
-
-  if (provedor === "openai") {
-    return "openai";
-  }
-
-  if (provedor === "mock") {
-    return "mock";
-  }
-
-  return "openai";
-}
 
 function gerarIdTemporario(): string {
   return crypto.randomUUID();
@@ -146,50 +124,17 @@ function prepararRespostaDoProvedor(
   return resultadoInterno.data;
 }
 
-async function pesquisarComMock(
-  imovel: ImovelReferenciaPesquisaIa,
-  contexto: ContextoPesquisaAmostrasIa,
-): Promise<ResultadoPesquisaAmostrasIa> {
-  /*
-   * O mock permanece como provedor padrão.
-   *
-   * Nenhuma API externa é chamada.
-   * Isso permite desenvolver e testar a PERITUS IA
-   * sem consumir créditos.
-   */
-
-  void imovel;
-  void contexto;
-
-  return prepararRespostaDoProvedor({
-    sucesso: true,
-    mensagem:
-      "Resultados simulados utilizados para desenvolvimento da PERITUS IA.",
-    candidatos: AMOSTRAS_SIMULADAS,
-  });
-}
-
 export async function pesquisarAmostrasIa(
   imovel: ImovelReferenciaPesquisaIa,
   contexto: ContextoPesquisaAmostrasIa,
 ): Promise<ResultadoPesquisaAmostrasIa> {
-  const provedor =
-    obterProvedorPesquisaIa();
-
-  if (provedor === "openai") {
-    const resultadoOpenAi =
-      await pesquisarAmostrasComOpenAi(
-        imovel,
-        contexto,
-      );
-
-    return prepararRespostaDoProvedor(
-      resultadoOpenAi,
+  const resultadoOpenAi =
+    await pesquisarAmostrasComOpenAi(
+      imovel,
+      contexto,
     );
-  }
 
-  return pesquisarComMock(
-    imovel,
-    contexto,
+  return prepararRespostaDoProvedor(
+    resultadoOpenAi,
   );
 }
