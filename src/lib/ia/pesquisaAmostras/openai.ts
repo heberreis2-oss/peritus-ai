@@ -380,7 +380,7 @@ export async function pesquisarAmostrasComOpenAi(
   const client =
     new OpenAI({
       apiKey,
-      timeout: 50_000,
+      timeout: 24_000,
       maxRetries: 0,
     });
 
@@ -399,8 +399,12 @@ export async function pesquisarAmostrasComOpenAi(
           process.env.PERITUS_AI_MODEL?.trim() ||
           "gpt-5.6-luna",
 
-        max_output_tokens: 8000,
-        max_tool_calls: 10,
+        max_output_tokens: 4000,
+        max_tool_calls: 4,
+
+        reasoning: {
+          effort: "none",
+        },
 
         store: false,
 
@@ -408,7 +412,7 @@ export async function pesquisarAmostrasComOpenAi(
           {
             type: "web_search",
             external_web_access: true,
-            search_context_size: "medium",
+            search_context_size: "low",
           },
         ],
 
