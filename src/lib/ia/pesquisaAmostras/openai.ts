@@ -399,8 +399,8 @@ export async function pesquisarAmostrasComOpenAi(
           process.env.PERITUS_AI_MODEL?.trim() ||
           "gpt-5.6-luna",
 
-        max_output_tokens: 4000,
-        max_tool_calls: 8,
+        max_output_tokens: 5000,
+        max_tool_calls: 12,
 
         reasoning: {
           effort: "low",
@@ -412,7 +412,7 @@ export async function pesquisarAmostrasComOpenAi(
           {
             type: "web_search",
             external_web_access: true,
-            search_context_size: "low",
+            search_context_size: "medium",
           },
         ],
 
@@ -495,11 +495,12 @@ REGRAS OBRIGATÓRIAS:
 
 16. Priorize qualidade e pertinência, nunca quantidade. Retorne somente
     candidatos que tenham utilidade real para análise do avaliador.
-    O limite é de 5 candidatos, mas não existe quantidade mínima nem
-    obrigação de se aproximar desse limite. Se apenas poucos candidatos
-    adequados forem encontrados, retorne somente esses. Não amplie
-    excessivamente a busca nem inclua candidatos fracos apenas para
-    aumentar a quantidade de resultados.
+    O limite é de 5 candidatos. Procure preencher esse limite com fontes
+    confiáveis e comparáveis antes de encerrar, sem incluir candidatos
+    fracos ou inventar informações. Não encerre a pesquisa depois de
+    consultar apenas uma imobiliária, um portal ou uma combinação de busca.
+    Quando encontrar menos de 5 candidatos, tente outras fontes e variações
+    de consulta antes de concluir que não existem resultados suficientes.
 
 17. O endereço e o CEP do imóvel avaliando servem exclusivamente
     como referência geográfica para a pesquisa. Nunca copie o
@@ -545,6 +546,24 @@ REGRAS OBRIGATÓRIAS:
 
 24. Retorne somente páginas individuais de anúncios. Não retorne Google,
     páginas iniciais de imobiliárias nem listagens genéricas de portais.
+
+25. Diversifique obrigatoriamente a descoberta. Pesquise em imobiliárias
+    locais, portais imobiliários e agregadores, usando combinações com bairro,
+    cidade, tipologia, área aproximada, quartos, suítes, banheiros e vagas.
+    Use também sinônimos como quartos e dormitórios, vaga e garagem, área
+    privativa e área útil. Uma página de listagem pode ser usada para descobrir
+    imóveis, mas a URL final de cada candidato deve ser a página individual.
+
+26. Para cada candidato promissor, abra a página individual e confronte o
+    resumo estruturado com título e descrição. Registre na informação da fonte
+    qualquer divergência encontrada. Prefira candidatos documentalmente
+    consistentes e continue procurando alternativas quando uma fonte apresentar
+    contradições internas.
+
+27. Antes de finalizar com menos de 5 candidatos, faça novas consultas sem o
+    endereço exato e sem o nome do condomínio, mantendo cidade, bairro e
+    características físicas. Isso evita restringir a pesquisa ao próprio imóvel
+    avaliando ou a um único edifício.
 
 O PERITUS fará validações independentes após sua resposta.
 O avaliador decidirá quais amostras poderão efetivamente integrar
