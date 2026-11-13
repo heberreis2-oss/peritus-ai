@@ -23,6 +23,28 @@ export type JobPesquisaAmostrasIaResultado = {
   candidatos: ResultadoPesquisaAmostrasIa["candidatos"];
 };
 
+function extrairUrlsDeResultadosAnteriores(
+  resultados: unknown[],
+): string[] {
+  const urls = new Set<string>();
+
+  for (const resultado of resultados) {
+    if (!resultado || typeof resultado !== "object") continue;
+
+    const candidatos = (resultado as { candidatos?: unknown }).candidatos;
+    if (!Array.isArray(candidatos)) continue;
+
+    for (const candidato of candidatos) {
+      if (!candidato || typeof candidato !== "object") continue;
+
+      const url = (candidato as { url?: unknown }).url;
+      if (typeof url === "string" && url.trim()) urls.add(url.trim());
+    }
+  }
+
+  return [...urls];
+}
+
 async function exigirUsuarioAutenticado() {
   const usuario =
     await obterUsuarioSessao();
@@ -302,6 +324,33 @@ export async function executarPesquisaAmostrasIa(
         candidatos: [],
       };
     }
+
+    const [jobsAnteriores, amostrasCadastradas] = await Promise.all([
+      prisma.jobPesquisaAmostrasIa.findMany({
+        where: {
+          avaliacaoId: avaliacaoIdNormalizado,
+          pesquisaId: pesquisaIdNormalizado,
+        },
+        orderBy: { criadoEm: "desc" },
+        take: 20,
+        select: { resultado: true },
+      }),
+      prisma.amostraMercado.findMany({
+        where: { pesquisaId: pesquisaIdNormalizado },
+        select: { link: true },
+      }),
+    ]);
+
+    contextoPesquisa.urlsExcluidas = [
+      ...new Set([
+        ...extrairUrlsDeResultadosAnteriores(
+          jobsAnteriores.map((job) => job.resultado),
+        ),
+        ...amostrasCadastradas.flatMap((amostra) =>
+          amostra.link?.trim() ? [amostra.link.trim()] : [],
+        ),
+      ]),
+    ].slice(0, 100);
 
     const token = randomBytes(32).toString("hex");
     const tokenHash = createHash("sha256").update(token).digest("hex");

@@ -201,6 +201,9 @@ export type ContextoPesquisaAmostrasIa = {
    * null = não presumir o tipo de oferta.
    */
   tipoOferta: TipoOfertaPesquisaIa | null;
+
+  /** URLs já apresentadas ou cadastradas nesta pesquisa. */
+  urlsExcluidas?: string[];
 };
 
 export type ResultadoPesquisaAmostrasIa = {

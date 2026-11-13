@@ -392,6 +392,14 @@ export async function pesquisarAmostrasComOpenAi(
       contexto,
     );
 
+  const urlsExcluidas = contexto.urlsExcluidas ?? [];
+  const urlsExcluidasNormalizadas = new Set(
+    urlsExcluidas.map(normalizarUrl).filter((url): url is string => Boolean(url)),
+  );
+  const instrucaoUrlsExcluidas = urlsExcluidas.length > 0
+    ? `\nANÚNCIOS JÁ APRESENTADOS NESTA PESQUISA — NÃO RETORNE NENHUM DELES:\n${urlsExcluidas.map((url) => `- ${url}`).join("\n")}`
+    : "";
+
   try {
     const response =
       await client.responses.parse({
@@ -556,9 +564,10 @@ REGRAS OBRIGATÓRIAS:
 
 26. Para cada candidato promissor, abra a página individual e confronte o
     resumo estruturado com título e descrição. Registre na informação da fonte
-    qualquer divergência encontrada. Prefira candidatos documentalmente
-    consistentes e continue procurando alternativas quando uma fonte apresentar
-    contradições internas.
+    qualquer divergência encontrada. Não retorne candidatos cuja ficha, título
+    ou descrição apresentem contradições internas de área, quartos, suítes,
+    banheiros ou vagas. Continue procurando alternativas documentalmente
+    consistentes.
 
 27. Antes de finalizar com menos de 5 candidatos, faça novas consultas sem o
     endereço exato e sem o nome do condomínio, mantendo cidade, bairro e
@@ -589,6 +598,8 @@ ${descricaoImovel}
 INSTRUÇÃO SOBRE A NATUREZA DA OFERTA:
 
 ${instrucaoTipoOferta}
+
+${instrucaoUrlsExcluidas}
 
 Localize anúncios ou outras fontes públicas adequadas para uma
 análise posterior pelo avaliador.
@@ -655,9 +666,16 @@ análise posterior pelo avaliador.
             return false;
           }
 
-          return urlsConsultadas.has(
-            urlCandidato,
-          );
+          if (urlsExcluidasNormalizadas.has(urlCandidato)) return false;
+
+          const observacoes = candidato.observacoesFonte
+            ?.normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase() ?? "";
+
+          if (/diverg|inconsist|contradi/.test(observacoes)) return false;
+
+          return urlsConsultadas.has(urlCandidato);
         },
       );
 
