@@ -7,6 +7,7 @@ import {
 } from "react";
 
 import { executarPesquisaAmostrasIa } from "@/actions/pesquisaAmostrasIa";
+import { consultarPesquisaAmostrasIa } from "@/actions/pesquisaAmostrasIa";
 
 import type {
   AmostraCandidataIa,
@@ -77,15 +78,18 @@ export default function PesquisaAmostrasIa({
             pesquisaId,
           );
 
+        if (!("jobId" in resultado) || !resultado.jobId) throw new Error(resultado.mensagem);
+        setMensagemPesquisa(resultado.mensagem);
+        const limite = Date.now() + 75_000;
+        let conclusao = await consultarPesquisaAmostrasIa(resultado.jobId);
+        while ((conclusao.status === "PENDENTE" || conclusao.status === "PROCESSANDO") && Date.now() < limite) {
+          await new Promise((resolve) => setTimeout(resolve, 2_000));
+          conclusao = await consultarPesquisaAmostrasIa(resultado.jobId);
+          setMensagemPesquisa(conclusao.mensagem);
+        }
         setPesquisaExecutada(true);
-
-        setCandidatos(
-          resultado.candidatos,
-        );
-
-        setMensagemPesquisa(
-          resultado.mensagem,
-        );
+        setCandidatos(conclusao.candidatos);
+        setMensagemPesquisa(conclusao.mensagem);
 
         /*
          * Cada nova pesquisa recria o componente

@@ -1,8 +1,9 @@
 "use server";
 
+import { createHash, randomBytes } from "node:crypto";
+
 import { obterUsuarioSessao } from "@/lib/auth";
 import { METODO_INVOLUTIVO } from "@/lib/avaliacoes/metodosPermitidos";
-import { pesquisarAmostrasIa } from "@/lib/ia/pesquisaAmostras/servico";
 import { prisma } from "@/lib/prisma";
 
 import type {
@@ -13,6 +14,14 @@ import type {
 
 export type PesquisaAmostrasIaActionResultado =
   ResultadoPesquisaAmostrasIa;
+
+export type JobPesquisaAmostrasIaResultado = {
+  sucesso: boolean;
+  jobId?: string;
+  status?: "PENDENTE" | "PROCESSANDO" | "CONCLUIDO" | "ERRO";
+  mensagem: string;
+  candidatos: ResultadoPesquisaAmostrasIa["candidatos"];
+};
 
 async function exigirUsuarioAutenticado() {
   const usuario =
@@ -165,7 +174,7 @@ function montarContextoPesquisa(
 export async function executarPesquisaAmostrasIa(
   avaliacaoId: string,
   pesquisaId: string,
-): Promise<PesquisaAmostrasIaActionResultado> {
+): Promise<PesquisaAmostrasIaActionResultado | JobPesquisaAmostrasIaResultado> {
   await exigirUsuarioAutenticado();
 
   const avaliacaoIdNormalizado =
@@ -294,10 +303,25 @@ export async function executarPesquisaAmostrasIa(
       };
     }
 
-    return await pesquisarAmostrasIa(
-      imovelReferencia,
-      contextoPesquisa,
-    );
+    const token = randomBytes(32).toString("hex");
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const job = await prisma.jobPesquisaAmostrasIa.create({
+      data: {
+        avaliacaoId: avaliacaoIdNormalizado,
+        pesquisaId: pesquisaIdNormalizado,
+        tokenHash,
+        entrada: JSON.parse(JSON.stringify({ imovel: imovelReferencia, contexto: contextoPesquisa })),
+      },
+    });
+    const siteUrl = process.env.URL?.trim() || process.env.DEPLOY_PRIME_URL?.trim();
+    if (!siteUrl) throw new Error("URL do site não configurada.");
+    const resposta = await fetch(`${siteUrl}/.netlify/functions/pesquisa-amostras-background`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jobId: job.id, token }),
+    });
+    if (!resposta.ok) throw new Error("Não foi possível iniciar o processamento assíncrono.");
+    return { sucesso: true, mensagem: "Pesquisa iniciada. Isso pode levar até 1 minuto.", candidatos: [], jobId: job.id };
   } catch (erro) {
     console.error(
       "Erro ao executar pesquisa da PERITUS IA:",
@@ -313,4 +337,17 @@ export async function executarPesquisaAmostrasIa(
       candidatos: [],
     };
   }
+}
+
+export async function consultarPesquisaAmostrasIa(jobId: string): Promise<JobPesquisaAmostrasIaResultado> {
+  await exigirUsuarioAutenticado();
+  const job = await prisma.jobPesquisaAmostrasIa.findUnique({ where: { id: jobId.trim() }, select: { status: true, mensagem: true, resultado: true } });
+  if (!job) return { sucesso: false, status: "ERRO", mensagem: "Pesquisa não encontrada.", candidatos: [] };
+  const resultado = job.resultado as ResultadoPesquisaAmostrasIa | null;
+  return {
+    sucesso: job.status !== "ERRO",
+    status: job.status,
+    mensagem: job.mensagem ?? (job.status === "PROCESSANDO" ? "Pesquisando imóveis comparáveis..." : "Pesquisa aguardando processamento..."),
+    candidatos: resultado?.candidatos ?? [],
+  };
 }

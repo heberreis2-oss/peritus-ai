@@ -67,6 +67,13 @@ enum StatusPesquisa {
   CANCELADA
 }
 
+enum StatusJobPesquisaAmostrasIa {
+  PENDENTE
+  PROCESSANDO
+  CONCLUIDO
+  ERRO
+}
+
 enum StatusLaudo {
   RASCUNHO
   EM_ELABORACAO
@@ -640,6 +647,24 @@ model PesquisaMercado {
 
   @@index([avaliacaoId])
   @@index([cidade, bairroRegiao])
+  @@index([status])
+}
+
+model JobPesquisaAmostrasIa {
+  id           String                      @id @default(cuid())
+  avaliacaoId  String
+  pesquisaId   String
+  status       StatusJobPesquisaAmostrasIa @default(PENDENTE)
+  tokenHash    String
+  entrada      Json
+  resultado    Json?
+  mensagem     String?
+  criadoEm     DateTime                    @default(now())
+  atualizadoEm DateTime                    @updatedAt
+  iniciadoEm   DateTime?
+  concluidoEm  DateTime?
+
+  @@index([avaliacaoId, pesquisaId])
   @@index([status])
 }
 

@@ -380,7 +380,7 @@ export async function pesquisarAmostrasComOpenAi(
   const client =
     new OpenAI({
       apiKey,
-      timeout: 24_000,
+      timeout: 58_000,
       maxRetries: 0,
     });
 
@@ -400,7 +400,7 @@ export async function pesquisarAmostrasComOpenAi(
           "gpt-5.6-luna",
 
         max_output_tokens: 4000,
-        max_tool_calls: 4,
+        max_tool_calls: 8,
 
         reasoning: {
           effort: "low",
@@ -495,7 +495,7 @@ REGRAS OBRIGATÓRIAS:
 
 16. Priorize qualidade e pertinência, nunca quantidade. Retorne somente
     candidatos que tenham utilidade real para análise do avaliador.
-    O limite é de 20 candidatos, mas não existe quantidade mínima nem
+    O limite é de 5 candidatos, mas não existe quantidade mínima nem
     obrigação de se aproximar desse limite. Se apenas poucos candidatos
     adequados forem encontrados, retorne somente esses. Não amplie
     excessivamente a busca nem inclua candidatos fracos apenas para
@@ -708,7 +708,7 @@ análise posterior pelo avaliador.
         `${candidatosSemDuplicatas.length} candidato(s) encontrado(s) pela PERITUS IA e confirmado(s) com fontes públicas consultadas.${complemento}`,
 
       candidatos:
-        candidatosSemDuplicatas,
+        candidatosSemDuplicatas.slice(0, 5),
     };
   } catch (erro) {
     console.error(
