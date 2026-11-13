@@ -65,7 +65,27 @@ type AmostraFormProps = {
   amostraId?: string;
 
   valoresIniciais?: AmostraFormValores;
+
+  diferencasTratamento?: Array<{
+    campo: string;
+    rotulo: string;
+    avaliando: string;
+    amostra: string;
+  }>;
 };
+
+function gerarSugestaoTratamento(
+  diferencas: NonNullable<AmostraFormProps["diferencasTratamento"]>,
+): string {
+  const descricao = diferencas
+    .map(
+      (item) =>
+        `${item.rotulo.toLowerCase()} (${item.amostra} na amostra e ${item.avaliando} no imóvel avaliando)`,
+    )
+    .join(", ");
+
+  return `A amostra apresenta diferenças em relação ao imóvel avaliando quanto a ${descricao}. Não foram aplicados ajustes isolados para essas características por ausência de coeficientes mercadológicos específicos, confiáveis e verificáveis para a região e a data da pesquisa. As diferenças permanecem registradas e serão consideradas na análise comparativa, na dispersão dos valores unitários e no tratamento estatístico do conjunto amostral.`;
+}
 
 const estadoInicial: AmostraMercadoActionState = {
   sucesso: false,
@@ -214,6 +234,7 @@ export default function AmostraForm({
   amostraId,
 
   valoresIniciais = {},
+  diferencasTratamento = [],
 }: AmostraFormProps) {
   const action =
     useMemo(() => {
@@ -244,6 +265,15 @@ export default function AmostraForm({
       valores:
         valoresIniciais,
     },
+  );
+
+  const [
+    observacoes,
+    setObservacoes,
+  ] = useState(
+    estado.valores?.observacoes ??
+      valoresIniciais.observacoes ??
+      "",
   );
 
   const [
@@ -1276,17 +1306,34 @@ export default function AmostraForm({
           observações da amostra
         </label>
 
+        {diferencasTratamento.length > 0 ? (
+          <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-4">
+            <p className="text-sm leading-6 text-blue-950">
+              O sistema pode preparar uma sugestão com base nas diferenças identificadas. Revise o fundamento antes de salvar.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                const sugestao = gerarSugestaoTratamento(diferencasTratamento);
+                setObservacoes((textoAtual) =>
+                  textoAtual.trim()
+                    ? `${textoAtual.trim()}\n\n${sugestao}`
+                    : sugestao,
+                );
+              }}
+              className="mt-3 inline-flex h-10 items-center justify-center rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white transition hover:bg-blue-800"
+            >
+              Sugerir tratamento técnico
+            </button>
+          </div>
+        ) : null}
+
         <textarea
           id="observacoes"
           name="observacoes"
           rows={7}
-          defaultValue={
-            estado.valores
-              ?.observacoes ??
-            valoresIniciais
-              .observacoes ??
-            ""
-          }
+          value={observacoes}
+          onChange={(evento) => setObservacoes(evento.target.value)}
           placeholder="Ex.: Embora a amostra apresente uma vaga adicional em relação ao imóvel avaliando, não foi aplicado ajuste específico porque..."
           className="mt-2 w-full rounded-lg border border-amber-300 bg-white px-3 py-3 text-sm leading-6 text-slate-900 outline-none transition focus:border-amber-600 focus:ring-2 focus:ring-amber-100"
         />

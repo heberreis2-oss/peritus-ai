@@ -1066,6 +1066,9 @@ export default async function EditarAmostraPage({
             amostraId
           }
           modo="editar"
+          diferencasTratamento={
+            diferencasSemFator
+          }
           valoresIniciais={{
             fonte:
               amostra.fonte ??
