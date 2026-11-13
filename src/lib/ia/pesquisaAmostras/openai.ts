@@ -534,6 +534,18 @@ REGRAS OBRIGATÓRIAS:
     aprovação técnica da amostra. Não considere a proximidade entre os preços
     dos imóveis como critério de compatibilidade ou de preferência.
 
+22. Execute a busca em camadas. Primeiro procure correspondência exata de
+    tipologia, bairro, quartos, suítes, banheiros e vagas, com área próxima.
+    Somente quando não houver cinco resultados adequados, aceite diferença
+    de uma unidade nas características físicas e amplie para bairros próximos.
+    Não retorne candidato com diferença superior a um banheiro ou um quarto.
+
+23. Para área, priorize a faixa de até 20% para mais ou para menos. Somente
+    aceite diferença entre 20% e 35% quando faltarem candidatos melhores.
+
+24. Retorne somente páginas individuais de anúncios. Não retorne Google,
+    páginas iniciais de imobiliárias nem listagens genéricas de portais.
+
 O PERITUS fará validações independentes após sua resposta.
 O avaliador decidirá quais amostras poderão efetivamente integrar
 a pesquisa de mercado.

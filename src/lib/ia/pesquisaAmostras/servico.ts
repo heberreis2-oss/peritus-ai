@@ -34,11 +34,51 @@ function gerarDataColeta(): string {
 
 function prepararCandidatosParaPeritus(
   candidatos: DadosAmostraEncontradaIa[],
+  imovel: ImovelReferenciaPesquisaIa,
 ) {
   const dataColeta = gerarDataColeta();
 
-  return candidatos.map((candidato) => ({
+  const normalizar = (valor?: string | null) =>
+    valor?.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase() ?? "";
+
+  const areaReferencia = imovel.areaPrivativa ?? imovel.areaConstruida ?? imovel.areaTerreno;
+
+  const pontuar = (candidato: DadosAmostraEncontradaIa) => {
+    if (normalizar(candidato.tipoImovel) !== normalizar(imovel.tipo)) return null;
+    if (normalizar(candidato.cidade) !== normalizar(imovel.cidade)) return null;
+    if (normalizar(candidato.estado) !== normalizar(imovel.estado)) return null;
+    try {
+      const url = new URL(candidato.url);
+      if (url.hostname.includes("google.") || url.pathname === "/") return null;
+    } catch { return null; }
+
+    const area = candidato.areaPrivativa ?? candidato.areaConstruida ?? candidato.areaTerreno;
+    if (!area || !areaReferencia) return null;
+    const diferencaArea = Math.abs(area - areaReferencia) / areaReferencia;
+    if (diferencaArea > 0.35) return null;
+    if (imovel.quartos != null && candidato.quartos != null && Math.abs(candidato.quartos - imovel.quartos) > 1) return null;
+    if (imovel.banheiros != null && candidato.banheiros != null && Math.abs(candidato.banheiros - imovel.banheiros) > 1) return null;
+
+    let pontos = 100 - diferencaArea * 100;
+    pontos -= normalizar(candidato.bairro) === normalizar(imovel.bairro) ? 0 : 15;
+    for (const campo of ["quartos", "suites", "banheiros", "vagas"] as const) {
+      const referencia = imovel[campo];
+      const valor = candidato[campo];
+      if (referencia == null || valor == null) pontos -= 5;
+      else pontos -= Math.abs(valor - referencia) * (campo === "vagas" ? 8 : 10);
+    }
+    return pontos;
+  };
+
+  const classificados = candidatos
+    .map((candidato) => ({ candidato, pontos: pontuar(candidato) }))
+    .filter((item): item is { candidato: DadosAmostraEncontradaIa; pontos: number } => item.pontos !== null)
+    .sort((a, b) => b.pontos - a.pontos)
+    .slice(0, 5);
+
+  return classificados.map(({ candidato, pontos }) => ({
     ...candidato,
+    compatibilidade: pontos >= 80 ? "Alta" as const : pontos >= 60 ? "Média" as const : "Baixa" as const,
 
     /*
      * Estes campos são controlados pelo PERITUS.
@@ -53,6 +93,7 @@ function prepararCandidatosParaPeritus(
 
 function prepararRespostaDoProvedor(
   dados: unknown,
+  imovel: ImovelReferenciaPesquisaIa,
 ): ResultadoPesquisaAmostrasIa {
   /*
    * Primeira barreira:
@@ -93,6 +134,7 @@ function prepararRespostaDoProvedor(
     candidatos:
       prepararCandidatosParaPeritus(
         resultadoProvedor.data.candidatos,
+        imovel,
       ),
   };
 
@@ -136,5 +178,6 @@ export async function pesquisarAmostrasIa(
 
   return prepararRespostaDoProvedor(
     resultadoOpenAi,
+    imovel,
   );
 }
