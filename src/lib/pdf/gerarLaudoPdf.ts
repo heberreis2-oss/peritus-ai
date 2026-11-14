@@ -230,6 +230,10 @@ function criarCssPdf() {
       .laudo-rodape {
         display: none !important;
       }
+
+      [data-laudo-marca-rascunho="true"] {
+        display: none !important;
+      }
     }
   `;
 }

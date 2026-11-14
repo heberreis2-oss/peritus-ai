@@ -1778,6 +1778,7 @@ banheiros: true,
             <>
               <div
                 aria-hidden="true"
+                data-laudo-marca-rascunho="true"
                 className="pointer-events-none fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 -rotate-[32deg] select-none text-[72px] font-black tracking-[0.18em] text-red-700/10 print:text-[92px]"
               >
                 RASCUNHO
