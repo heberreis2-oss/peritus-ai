@@ -61,12 +61,16 @@ function prepararCandidatosParaPeritus(
 
     let pontos = 100 - diferencaArea * 100;
     pontos -= normalizar(candidato.bairro) === normalizar(imovel.bairro) ? 0 : 15;
+    let caracteristicasExatas = 0;
     for (const campo of ["quartos", "suites", "banheiros", "vagas"] as const) {
       const referencia = imovel[campo];
       const valor = candidato[campo];
       if (referencia == null || valor == null) pontos -= 5;
-      else pontos -= Math.abs(valor - referencia) * (campo === "vagas" ? 8 : 10);
+      else if (valor === referencia) caracteristicasExatas += 1;
+      else pontos -= Math.abs(valor - referencia) * (campo === "vagas" ? 12 : 15);
     }
+    if (caracteristicasExatas === 4) pontos += 25;
+    if (diferencaArea <= 0.2) pontos += 10;
     return pontos;
   };
 

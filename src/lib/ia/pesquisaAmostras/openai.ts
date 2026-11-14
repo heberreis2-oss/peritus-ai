@@ -214,8 +214,12 @@ function normalizarUrl(
      * funcionais continuam fazendo parte
      * da identidade da página.
      */
+    const host = url.host
+      .toLowerCase()
+      .replace(/^www\./, "");
+
     return (
-      `${url.host}` +
+      `${host}` +
       `${caminho}` +
       `${url.search}`
     );
@@ -491,7 +495,8 @@ REGRAS OBRIGATÓRIAS:
       menos comparável e existirem alternativas geograficamente melhores.
 
 12. A URL informada deve apontar para a fonte pública efetivamente
-    consultada.
+    consultada. Copie exatamente a URL da página individual aberta pela
+    ferramenta de pesquisa; não reconstrua, resuma ou altere essa URL.
 
 13. Prefira anúncios individuais ou páginas que permitam identificar
     claramente o imóvel encontrado.
@@ -654,6 +659,10 @@ análise posterior pelo avaliador.
         response.output,
       );
 
+    let quantidadeJaApresentada = 0;
+    let quantidadeComDivergencia = 0;
+    let quantidadeSemFonteConfirmada = 0;
+
     const candidatosComFonteValida =
       dadosEstruturados.candidatos.filter(
         (candidato) => {
@@ -663,19 +672,31 @@ análise posterior pelo avaliador.
             );
 
           if (!urlCandidato) {
+            quantidadeSemFonteConfirmada += 1;
             return false;
           }
 
-          if (urlsExcluidasNormalizadas.has(urlCandidato)) return false;
+          if (urlsExcluidasNormalizadas.has(urlCandidato)) {
+            quantidadeJaApresentada += 1;
+            return false;
+          }
 
           const observacoes = candidato.observacoesFonte
             ?.normalize("NFD")
             .replace(/[\u0300-\u036f]/g, "")
             .toLowerCase() ?? "";
 
-          if (/diverg|inconsist|contradi/.test(observacoes)) return false;
+          if (/diverg|inconsist|contradi/.test(observacoes)) {
+            quantidadeComDivergencia += 1;
+            return false;
+          }
 
-          return urlsConsultadas.has(urlCandidato);
+          if (!urlsConsultadas.has(urlCandidato)) {
+            quantidadeSemFonteConfirmada += 1;
+            return false;
+          }
+
+          return true;
         },
       );
 
@@ -710,11 +731,6 @@ análise posterior pelo avaliador.
         },
       );
 
-    const quantidadeSemFonteConfirmada =
-      dadosEstruturados
-        .candidatos.length -
-      candidatosComFonteValida.length;
-
     const quantidadeDuplicada =
       candidatosComFonteValida.length -
       candidatosSemDuplicatas.length;
@@ -744,6 +760,18 @@ análise posterior pelo avaliador.
     if (quantidadeDuplicada > 0) {
       complementos.push(
         ` ${quantidadeDuplicada} candidato(s) duplicado(s) foram removido(s) por apontarem para a mesma fonte.`,
+      );
+    }
+
+    if (quantidadeComDivergencia > 0) {
+      complementos.push(
+        ` ${quantidadeComDivergencia} candidato(s) foram descartado(s) porque a própria fonte apresentou dados divergentes.`,
+      );
+    }
+
+    if (quantidadeJaApresentada > 0) {
+      complementos.push(
+        ` ${quantidadeJaApresentada} candidato(s) já apresentado(s) anteriormente não foram repetido(s).`,
       );
     }
 
