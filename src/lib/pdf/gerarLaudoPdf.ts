@@ -234,15 +234,21 @@ function criarCssPdf(
           800;
 
         letter-spacing:
-          0.16em;
+          0.12em;
 
         color:
           rgba(
             185,
             28,
             28,
-            0.10
+            0.16
           );
+
+        -webkit-print-color-adjust:
+          exact;
+
+        print-color-adjust:
+          exact;
 
         pointer-events:
           none;
