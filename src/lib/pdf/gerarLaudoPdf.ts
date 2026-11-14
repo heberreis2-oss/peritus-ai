@@ -102,7 +102,7 @@ async function anexarDocumentosImovel(pdfBase: Buffer, avaliacaoId: string) {
     const paginas = await destino.copyPages(origem, origem.getPageIndices());
     for (const pagina of paginas) {
       destino.addPage(pagina);
-      const { width, height } = pagina.getSize();
+      const { width } = pagina.getSize();
       pagina.drawText(`ANEXO DOCUMENTAL ${indice + 1} — ${documento.titulo}`, {
         x: 24,
         y: 14,
