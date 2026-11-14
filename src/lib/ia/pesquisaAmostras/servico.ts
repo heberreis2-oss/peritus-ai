@@ -54,6 +54,7 @@ function prepararCandidatosParaPeritus(
 
     const area = candidato.areaPrivativa ?? candidato.areaConstruida ?? candidato.areaTerreno;
     if (!area || !areaReferencia) return null;
+    if (!candidato.valorOferta || candidato.valorOferta <= 0) return null;
     const diferencaArea = Math.abs(area - areaReferencia) / areaReferencia;
     if (diferencaArea > 0.35) return null;
     if (imovel.quartos != null && candidato.quartos != null && Math.abs(candidato.quartos - imovel.quartos) > 1) return null;
@@ -76,13 +77,15 @@ function prepararCandidatosParaPeritus(
 
   const classificados = candidatos
     .map((candidato) => ({ candidato, pontos: pontuar(candidato) }))
-    .filter((item): item is { candidato: DadosAmostraEncontradaIa; pontos: number } => item.pontos !== null)
+    .filter((item): item is { candidato: DadosAmostraEncontradaIa; pontos: number } =>
+      item.pontos !== null && item.pontos >= 60,
+    )
     .sort((a, b) => b.pontos - a.pontos)
     .slice(0, 5);
 
   return classificados.map(({ candidato, pontos }) => ({
     ...candidato,
-    compatibilidade: pontos >= 80 ? "Alta" as const : pontos >= 60 ? "Média" as const : "Baixa" as const,
+    compatibilidade: pontos >= 80 ? "Alta" as const : "Média" as const,
 
     /*
      * Estes campos são controlados pelo PERITUS.
@@ -128,18 +131,23 @@ function prepararRespostaDoProvedor(
    * Depois da validação externa, o PERITUS adiciona
    * seus próprios campos internos.
    */
+  const candidatosPreparados =
+    prepararCandidatosParaPeritus(
+      resultadoProvedor.data.candidatos,
+      imovel,
+    );
+
   const respostaPreparada = {
     sucesso:
       resultadoProvedor.data.sucesso,
 
     mensagem:
-      resultadoProvedor.data.mensagem,
+      resultadoProvedor.data.candidatos.length > 0 && candidatosPreparados.length === 0
+        ? "A pesquisa foi concluída, mas os imóveis encontrados não atingiram os critérios mínimos de compatibilidade e foram descartados."
+        : resultadoProvedor.data.mensagem,
 
     candidatos:
-      prepararCandidatosParaPeritus(
-        resultadoProvedor.data.candidatos,
-        imovel,
-      ),
+      candidatosPreparados,
   };
 
   /*

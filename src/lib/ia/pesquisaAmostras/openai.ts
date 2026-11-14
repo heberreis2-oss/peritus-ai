@@ -514,6 +514,8 @@ REGRAS OBRIGATÓRIAS:
     consultar apenas uma imobiliária, um portal ou uma combinação de busca.
     Quando encontrar menos de 5 candidatos, tente outras fontes e variações
     de consulta antes de concluir que não existem resultados suficientes.
+    Não retorne candidato de compatibilidade baixa apenas para preencher o
+    limite. É preferível retornar menos candidatos, desde que sejam úteis.
 
 17. O endereço e o CEP do imóvel avaliando servem exclusivamente
     como referência geográfica para a pesquisa. Nunca copie o
@@ -556,6 +558,9 @@ REGRAS OBRIGATÓRIAS:
 
 23. Para área, priorize a faixa de até 20% para mais ou para menos. Somente
     aceite diferença entre 20% e 35% quando faltarem candidatos melhores.
+
+23.1. O preço anunciado é obrigatório. Não retorne candidato sem valor de
+      oferta explicitamente confirmado na página individual consultada.
 
 24. Retorne somente páginas individuais de anúncios. Não retorne Google,
     páginas iniciais de imobiliárias nem listagens genéricas de portais.
