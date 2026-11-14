@@ -8,6 +8,7 @@ import puppeteer, {
   type CookieData,
   type Page,
 } from "puppeteer-core";
+import sharp from "sharp";
 import { interpretarReferencia, lerArquivo } from "@/lib/arquivos/storage";
 import { labelTipoDocumento } from "@/lib/documentos/tipos";
 import { prisma } from "@/lib/prisma";
@@ -43,7 +44,7 @@ function quebrarTexto(texto: string, limite = 88) {
   return linhas;
 }
 
-async function anexarDocumentosImovel(pdfBase: Buffer, avaliacaoId: string, modoRascunho: boolean) {
+async function anexarDocumentosImovel(pdfBase: Buffer, avaliacaoId: string) {
   const avaliacao = await prisma.avaliacao.findUnique({
     where: { id: avaliacaoId },
     select: {
@@ -110,21 +111,38 @@ async function anexarDocumentosImovel(pdfBase: Buffer, avaliacaoId: string, modo
         color: rgb(0.25, 0.28, 0.34),
         maxWidth: Math.max(width - 48, 100),
       });
-      if (modoRascunho) {
-        pagina.drawText("RASCUNHO", {
-          x: width * 0.18,
-          y: height * 0.42,
-          size: Math.max(38, Math.min(width, height) * 0.1),
-          font: fonteNegrito,
-          color: rgb(0.75, 0.1, 0.1),
-          opacity: 0.18,
-          rotate: degrees(35),
-        });
-      }
     }
   }
 
   return Buffer.from(await destino.save());
+}
+
+async function aplicarMarcaDaguaRascunho(pdfBase: Buffer) {
+  const documento = await PDFDocument.load(pdfBase);
+  const svg = Buffer.from(`
+    <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="240" viewBox="0 0 1200 240">
+      <text x="600" y="180" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="170" font-weight="700" letter-spacing="18" fill="#b91c1c">RASCUNHO</text>
+    </svg>
+  `);
+  const png = await sharp(svg).png().toBuffer();
+  const imagem = await documento.embedPng(png);
+
+  for (const pagina of documento.getPages()) {
+    const { width, height } = pagina.getSize();
+    const largura = width * 0.88;
+    const altura = largura * (imagem.height / imagem.width);
+
+    pagina.drawImage(imagem, {
+      x: width * 0.06,
+      y: height * 0.3,
+      width: largura,
+      height: altura,
+      opacity: 0.13,
+      rotate: degrees(32),
+    });
+  }
+
+  return Buffer.from(await documento.save());
 }
 
 function escaparHtml(
@@ -204,6 +222,10 @@ function criarCssPdf() {
     @media print {
       .laudo-cabecalho,
       .laudo-rodape {
+        display: none !important;
+      }
+
+      [data-laudo-marca-rascunho="true"] {
         display: none !important;
       }
 
@@ -990,11 +1012,14 @@ export async function gerarLaudoPdf({
           ),
       });
 
-    return anexarDocumentosImovel(
+    const pdfCompleto = await anexarDocumentosImovel(
       Buffer.from(pdf),
       avaliacaoId,
-      modoRascunho,
     );
+
+    return modoRascunho
+      ? aplicarMarcaDaguaRascunho(pdfCompleto)
+      : pdfCompleto;
   } catch (error) {
     console.error(
       "Erro ao gerar PDF com Chromium:",
