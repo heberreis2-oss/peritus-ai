@@ -127,6 +127,30 @@ async function anexarDocumentosImovel(pdfBase: Buffer, avaliacaoId: string, modo
   return Buffer.from(await destino.save());
 }
 
+async function aplicarMarcaDaguaRascunho(pdfBase: Buffer) {
+  const documento = await PDFDocument.load(pdfBase);
+  const fonte = await documento.embedFont(StandardFonts.HelveticaBold);
+  const texto = "RASCUNHO";
+
+  for (const pagina of documento.getPages()) {
+    const { width, height } = pagina.getSize();
+    const tamanho = Math.max(64, Math.min(width, height) * 0.13);
+    const larguraTexto = fonte.widthOfTextAtSize(texto, tamanho);
+
+    pagina.drawText(texto, {
+      x: (width - larguraTexto) / 2,
+      y: height * 0.43,
+      size: tamanho,
+      font: fonte,
+      color: rgb(0.73, 0.11, 0.11),
+      opacity: 0.14,
+      rotate: degrees(32),
+    });
+  }
+
+  return Buffer.from(await documento.save());
+}
+
 function escaparHtml(
   valor: string,
 ) {
@@ -199,62 +223,12 @@ function transformarCookie(
   return cookies;
 }
 
-function criarCssPdf(
-  modoRascunho: boolean,
-) {
+function criarCssPdf() {
   return `
     @media print {
       .laudo-cabecalho,
       .laudo-rodape {
         display: none !important;
-      }
-
-      ${
-        modoRascunho
-          ? `
-      body::before {
-        content: "RASCUNHO";
-        position: fixed;
-        top: 42%;
-        left: 8%;
-        z-index: 99999;
-
-        transform:
-          rotate(-32deg);
-
-        font-family:
-          Arial,
-          Helvetica,
-          sans-serif;
-
-        font-size:
-          92px;
-
-        font-weight:
-          800;
-
-        letter-spacing:
-          0.12em;
-
-        color:
-          rgba(
-            185,
-            28,
-            28,
-            0.16
-          );
-
-        -webkit-print-color-adjust:
-          exact;
-
-        print-color-adjust:
-          exact;
-
-        pointer-events:
-          none;
-      }
-      `
-          : ""
       }
     }
   `;
@@ -889,9 +863,7 @@ export async function gerarLaudoPdf({
      */
     await page.addStyleTag({
       content:
-        criarCssPdf(
-          modoRascunho,
-        ),
+        criarCssPdf(),
     });
 
     /*
@@ -1041,8 +1013,12 @@ export async function gerarLaudoPdf({
           ),
       });
 
+    const pdfComMarca = modoRascunho
+      ? await aplicarMarcaDaguaRascunho(Buffer.from(pdf))
+      : Buffer.from(pdf);
+
     return anexarDocumentosImovel(
-      Buffer.from(pdf),
+      pdfComMarca,
       avaliacaoId,
       modoRascunho,
     );
