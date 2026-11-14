@@ -127,30 +127,6 @@ async function anexarDocumentosImovel(pdfBase: Buffer, avaliacaoId: string, modo
   return Buffer.from(await destino.save());
 }
 
-async function aplicarMarcaDaguaRascunho(pdfBase: Buffer) {
-  const documento = await PDFDocument.load(pdfBase);
-  const fonte = await documento.embedFont(StandardFonts.HelveticaBold);
-  const texto = "RASCUNHO";
-
-  for (const pagina of documento.getPages()) {
-    const { width, height } = pagina.getSize();
-    const tamanho = Math.max(64, Math.min(width, height) * 0.13);
-    const larguraTexto = fonte.widthOfTextAtSize(texto, tamanho);
-
-    pagina.drawText(texto, {
-      x: (width - larguraTexto) / 2,
-      y: height * 0.43,
-      size: tamanho,
-      font: fonte,
-      color: rgb(0.73, 0.11, 0.11),
-      opacity: 0.14,
-      rotate: degrees(32),
-    });
-  }
-
-  return Buffer.from(await documento.save());
-}
-
 function escaparHtml(
   valor: string,
 ) {
@@ -231,9 +207,6 @@ function criarCssPdf() {
         display: none !important;
       }
 
-      [data-laudo-marca-rascunho="true"] {
-        display: none !important;
-      }
     }
   `;
 }
@@ -1017,12 +990,8 @@ export async function gerarLaudoPdf({
           ),
       });
 
-    const pdfComMarca = modoRascunho
-      ? await aplicarMarcaDaguaRascunho(Buffer.from(pdf))
-      : Buffer.from(pdf);
-
     return anexarDocumentosImovel(
-      pdfComMarca,
+      Buffer.from(pdf),
       avaliacaoId,
       modoRascunho,
     );
