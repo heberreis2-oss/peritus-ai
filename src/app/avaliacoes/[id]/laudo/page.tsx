@@ -3367,7 +3367,7 @@ banheiros: true,
             )}
 
             <SecaoLaudo
-              numero="7.1"
+              numero="8.1"
               titulo="Alcance, premissas e limitações"
             >
               <div className="space-y-3 text-justify">

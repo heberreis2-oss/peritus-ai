@@ -83,6 +83,27 @@ function data(valor: Date | string | null | undefined) {
     : dataConvertida.toLocaleDateString("pt-BR");
 }
 
+function normalizarLocalizacao(valor: string) {
+  return valor
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+function montarLocalizacao(amostra: AmostraLaudo) {
+  const partes: string[] = [];
+
+  for (const parte of [amostra.endereco, amostra.bairro, amostra.cidade]) {
+    const texto = parte?.trim();
+    if (!texto) continue;
+
+    const localizacaoAtual = normalizarLocalizacao(partes.join(", "));
+    if (!localizacaoAtual.includes(normalizarLocalizacao(texto))) partes.push(texto);
+  }
+
+  return partes.join(", ") || "Não informada";
+}
+
 export function TabelaAmostrasLaudo({
   amostras,
 }: TabelaAmostrasLaudoProps) {
@@ -138,9 +159,7 @@ export function TabelaAmostrasLaudo({
 
                     <td className="max-w-[170px] px-2 py-2 align-top">
                       <p className="font-medium">
-                        {[amostra.endereco, amostra.bairro, amostra.cidade]
-                          .filter(Boolean)
-                          .join(", ") || "Não informada"}
+                        {montarLocalizacao(amostra)}
                       </p>
 
                       {amostra.fonte ? (

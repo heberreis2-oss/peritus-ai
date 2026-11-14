@@ -10,7 +10,7 @@ export function LinhaLaudo({
   valor,
 }: LinhaLaudoProps) {
   return (
-    <div className="grid grid-cols-1 border-b border-zinc-200 py-1.5 last:border-b-0 sm:grid-cols-[200px_1fr]">
+    <div className="grid grid-cols-1 border-b border-zinc-200 py-1.5 last:border-b-0 sm:grid-cols-[220px_minmax(0,1fr)] sm:gap-x-4">
       <dt className="font-semibold text-zinc-700">
         {titulo}
       </dt>
