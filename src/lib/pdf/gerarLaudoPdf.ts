@@ -91,56 +91,12 @@ function transformarCookie(
   return cookies;
 }
 
-function criarCssPdf(
-  modoRascunho: boolean,
-) {
+function criarCssPdf() {
   return `
     @media print {
       .laudo-cabecalho,
       .laudo-rodape {
         display: none !important;
-      }
-
-      ${
-        modoRascunho
-          ? `
-      body::before {
-        content: "RASCUNHO";
-        position: fixed;
-        top: 42%;
-        left: 8%;
-        z-index: 99999;
-
-        transform:
-          rotate(-32deg);
-
-        font-family:
-          Arial,
-          Helvetica,
-          sans-serif;
-
-        font-size:
-          92px;
-
-        font-weight:
-          800;
-
-        letter-spacing:
-          0.16em;
-
-        color:
-          rgba(
-            185,
-            28,
-            28,
-            0.10
-          );
-
-        pointer-events:
-          none;
-      }
-      `
-          : ""
       }
     }
   `;
@@ -747,10 +703,7 @@ export async function gerarLaudoPdf({
      * específicos do PDF.
      */
     await page.addStyleTag({
-      content:
-        criarCssPdf(
-          modoRascunho,
-        ),
+        content: criarCssPdf(),
     });
 
     /*
