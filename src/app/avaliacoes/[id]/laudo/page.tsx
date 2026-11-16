@@ -1776,14 +1776,6 @@ banheiros: true,
         <article className="relative bg-white px-8 py-10 shadow-sm print:px-0 print:py-0 print:shadow-none sm:px-12">
           {laudoEmRascunho ? (
             <>
-              <div
-                aria-hidden="true"
-                data-laudo-marca-rascunho="true"
-                className="pointer-events-none fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 -rotate-[32deg] select-none text-[72px] font-black tracking-[0.18em] text-red-700/10 print:text-[92px]"
-              >
-                RASCUNHO
-              </div>
-
               <section className="mb-8 border border-red-200 border-l-4 border-l-red-600 bg-red-50 p-5 text-red-900 print:break-inside-avoid">
                 <p className="text-sm font-black uppercase tracking-wide">
                   Documento em rascunho — sem validade técnica
