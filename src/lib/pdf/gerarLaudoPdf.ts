@@ -221,7 +221,6 @@ function criarScriptPagina(
 
 function criarCabecalho(
   codigoAvaliacao: string,
-  modoRascunho: boolean,
 ) {
   return `
     <div style="
@@ -264,11 +263,6 @@ function criarCabecalho(
         ${escaparHtml(
           codigoAvaliacao,
         )}
-        ${
-          modoRascunho
-            ? " — RASCUNHO"
-            : ""
-        }
       </span>
     </div>
   `;
@@ -834,7 +828,6 @@ export async function gerarLaudoPdf({
         headerTemplate:
           criarCabecalho(
             codigoAvaliacao,
-            modoRascunho,
           ),
 
         footerTemplate:
