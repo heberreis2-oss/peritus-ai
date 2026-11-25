@@ -145,10 +145,8 @@ function criarScriptPagina(
 
       aviso.style.cssText = \`
         margin: 0 0 18px 0;
-        padding: 14px 16px;
-        border: 1px solid #fca5a5;
-        border-left: 5px solid #dc2626;
-        background: #fef2f2;
+        padding: 10px 0 12px;
+        border-bottom: 1px solid #fecaca;
         color: #7f1d1d;
         font-family: Arial, Helvetica, sans-serif;
         font-size: 12px;
@@ -161,10 +159,41 @@ function criarScriptPagina(
         );
 
       titulo.textContent =
-        "DOCUMENTO EM RASCUNHO — SEM VALIDADE TÉCNICA";
+        "RASCUNHO";
+
+      titulo.style.cssText = \`
+        display: inline-block;
+        padding: 4px 12px 3px;
+        border: 3px double #b91c1c;
+        color: #b91c1c;
+        font-size: 15px;
+        line-height: 1;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        transform: rotate(-1deg);
+        transform-origin: center;
+      \`;
 
       aviso.appendChild(
         titulo
+      );
+
+      const observacao =
+        document.createElement(
+          "div"
+        );
+
+      observacao.textContent =
+        "Documento sem validade técnica";
+
+      observacao.style.cssText = \`
+        margin-top: 8px;
+        font-weight: 700;
+        text-transform: uppercase;
+      \`;
+
+      aviso.appendChild(
+        observacao
       );
 
       if (
@@ -274,7 +303,7 @@ function criarRodape(
 ) {
   const descricao =
     modoRascunho
-      ? "RASCUNHO — Documento sem validade técnica"
+      ? "Documento sem validade técnica"
       : ehLaudoJudicial
         ? "Parecer Técnico de Avaliação Mercadológica — Judicial"
         : "Parecer Técnico de Avaliação Mercadológica";
